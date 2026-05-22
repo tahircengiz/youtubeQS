@@ -39,6 +39,10 @@
         <input type="checkbox" id="useSponsorBlock" />
         <span>SponsorBlock API'sini kullan (sponsor / intro / outro tespiti)</span>
       </label>
+      <label class="toggle">
+        <input type="checkbox" id="useMostReplayed" />
+        <span>Most Replayed (audience retention) sinyalini kullan</span>
+      </label>
     </section>
 
     <section class="card">
@@ -56,27 +60,32 @@
       <div class="slider-row">
         <label>Engagement Rate (likes/views)</label>
         <input type="range" id="w-engagement" min="0" max="100" />
-        <span class="value" id="w-engagement-val">30%</span>
+        <span class="value" id="w-engagement-val">27%</span>
       </div>
       <div class="slider-row">
         <label>Like Sentiment (RYD)</label>
         <input type="range" id="w-sentiment" min="0" max="100" />
-        <span class="value" id="w-sentiment-val">25%</span>
+        <span class="value" id="w-sentiment-val">22%</span>
       </div>
       <div class="slider-row">
         <label>Discussion (yorum yoğunluğu)</label>
         <input type="range" id="w-discussion" min="0" max="100" />
-        <span class="value" id="w-discussion-val">10%</span>
+        <span class="value" id="w-discussion-val">9%</span>
       </div>
       <div class="slider-row">
         <label>Kanal Performansı</label>
         <input type="range" id="w-channelPerf" min="0" max="100" />
-        <span class="value" id="w-channelPerf-val">15%</span>
+        <span class="value" id="w-channelPerf-val">14%</span>
       </div>
       <div class="slider-row">
         <label>Kanal Güvenirliği (abone × yaş)</label>
         <input type="range" id="w-channelTrust" min="0" max="100" />
-        <span class="value" id="w-channelTrust-val">20%</span>
+        <span class="value" id="w-channelTrust-val">18%</span>
+      </div>
+      <div class="slider-row">
+        <label>Most Replayed (replay value)</label>
+        <input type="range" id="w-replayValue" min="0" max="100" />
+        <span class="value" id="w-replayValue-val">10%</span>
       </div>
     </section>
 

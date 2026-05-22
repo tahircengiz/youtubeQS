@@ -27,6 +27,7 @@ function ttlFor(kind) {
     case "channel": return CACHE_TTL_MS.channelStats;
     case "dislike": return CACHE_TTL_MS.dislikeStats;
     case "sponsorblock": return CACHE_TTL_MS.sponsorBlock;
+    case "heatmap": return CACHE_TTL_MS.heatmap;
     default: return CACHE_TTL_MS.videoStats;
   }
 }

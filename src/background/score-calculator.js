@@ -112,6 +112,18 @@ function computeChannelPerfScore(video, channel) {
   return { ratio, channelAvg, score };
 }
 
+function computeReplayValueScore(heatmapStats) {
+  if (!heatmapStats || !heatmapStats.hasHeatmap) return null;
+  const s = heatmapStats.score;
+  if (s === null || s === undefined || !Number.isFinite(s)) return null;
+  return {
+    score: s,
+    stdDev: heatmapStats.stdDev,
+    peakCount: heatmapStats.peakCount,
+    bucketCount: heatmapStats.bucketCount,
+  };
+}
+
 function computeChannelTrustScore(channel) {
   if (!channel) return null;
   if (channel.hiddenSubscriberCount) {
@@ -138,7 +150,7 @@ function computeChannelTrustScore(channel) {
   return { subscriberCount: subs, channelAgeYears: ageYears, trustScalar, score };
 }
 
-function computeConfidence(video, channel) {
+function computeConfidence(video, channel, heatmapStats) {
   const ageDays = video.publishedAt
     ? Math.max(0, (Date.now() - new Date(video.publishedAt).getTime()) / 86400000)
     : null;
@@ -159,7 +171,10 @@ function computeConfidence(video, channel) {
     [30, 100],
   ]);
   const channelKnown = channel && channel.videoCount >= 3 ? 1.0 : 0.85;
-  const raw = (viewScore * 0.55 + ageScore * 0.45) * channelKnown;
+  // YouTube only ships Most Replayed for videos it considers established —
+  // its presence is itself a weak confidence signal on top of view/age.
+  const heatmapBoost = heatmapStats && heatmapStats.hasHeatmap ? 5 : 0;
+  const raw = (viewScore * 0.55 + ageScore * 0.45) * channelKnown + heatmapBoost;
   const confidence = Math.round(clamp(raw, 0, 100));
   let tier;
   if (confidence >= 70) tier = "high";
@@ -202,7 +217,7 @@ function computePenalties(video, clickbait, sponsorSummary) {
   return { penalty, reasons };
 }
 
-export function computeScore({ video, channel, dislikeCount, weights, clickbait, sponsorSummary }) {
+export function computeScore({ video, channel, dislikeCount, weights, clickbait, sponsorSummary, heatmapStats }) {
   const effectiveWeights = categoryAdjustedWeights(weights, video.categoryId);
 
   const factors = {
@@ -211,6 +226,7 @@ export function computeScore({ video, channel, dislikeCount, weights, clickbait,
     discussion: computeDiscussionScore(video),
     channelPerf: computeChannelPerfScore(video, channel),
     channelTrust: computeChannelTrustScore(channel),
+    replayValue: computeReplayValueScore(heatmapStats),
   };
 
   const usedFactors = {};
@@ -240,7 +256,7 @@ export function computeScore({ video, channel, dislikeCount, weights, clickbait,
   const penalties = computePenalties(video, clickbait, sponsorSummary);
   const finalScore = Math.round(clamp(baseScore - penalties.penalty, 0, 100));
 
-  const confidenceInfo = computeConfidence(video, channel);
+  const confidenceInfo = computeConfidence(video, channel, heatmapStats);
 
   const durationSec = parseDurationSeconds(video.duration);
 
@@ -256,6 +272,7 @@ export function computeScore({ video, channel, dislikeCount, weights, clickbait,
       penalties,
       clickbait,
       sponsorSummary,
+      heatmap: heatmapStats || null,
       confidenceInfo,
       durationSec,
       ageDays: confidenceInfo.ageDays !== null ? Math.floor(confidenceInfo.ageDays) : null,

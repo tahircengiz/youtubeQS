@@ -3,11 +3,11 @@ import { DEFAULT_SETTINGS, MESSAGES, DAILY_QUOTA_LIMIT } from "../shared/constan
 
 const $ = (id) => document.getElementById(id);
 
-const weightKeys = ["engagement", "sentiment", "discussion", "channelPerf", "channelTrust"];
+const weightKeys = ["engagement", "sentiment", "discussion", "channelPerf", "channelTrust", "replayValue"];
 const thresholdKeys = ["green", "yellow", "orange"];
 
 const showKeys = ["showOnHome", "showOnSearch", "showOnWatch", "showOnSidebar", "showOnChannel"];
-const toggleKeys = ["enabled", "useReturnYouTubeDislike", "useSponsorBlock", "hideFilterEnabled", "hideLowConfidence", "hideWatched", "dimWatched", "enableSponsorTimeline", ...showKeys];
+const toggleKeys = ["enabled", "useReturnYouTubeDislike", "useSponsorBlock", "useMostReplayed", "hideFilterEnabled", "hideLowConfidence", "hideWatched", "dimWatched", "enableSponsorTimeline", ...showKeys];
 
 async function load() {
   const settings = await getSettings();

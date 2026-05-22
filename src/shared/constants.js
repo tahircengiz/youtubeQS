@@ -1,9 +1,10 @@
 export const DEFAULT_WEIGHTS = {
-  engagement: 0.30,
-  sentiment: 0.25,
-  discussion: 0.10,
-  channelPerf: 0.15,
-  channelTrust: 0.20,
+  engagement: 0.27,
+  sentiment: 0.225,
+  discussion: 0.09,
+  channelPerf: 0.135,
+  channelTrust: 0.18,
+  replayValue: 0.10,
 };
 
 export const WEIGHT_LABELS = {
@@ -12,6 +13,7 @@ export const WEIGHT_LABELS = {
   discussion: "Discussion (yorum yoğunluğu)",
   channelPerf: "Kanal Performansı (kanal ort. ×)",
   channelTrust: "Kanal Güvenirliği (abone, yaş)",
+  replayValue: "Most Replayed (replay value)",
 };
 
 export const DEFAULT_THRESHOLDS = {
@@ -34,6 +36,7 @@ export const CACHE_TTL_MS = {
   channelStats: 24 * 60 * 60 * 1000,
   dislikeStats: 12 * 60 * 60 * 1000,
   sponsorBlock: 24 * 60 * 60 * 1000,
+  heatmap: 30 * 24 * 60 * 60 * 1000,
 };
 
 export const MAX_CACHE_ENTRIES = 10000;
@@ -53,6 +56,7 @@ export const DEFAULT_SETTINGS = {
   enabled: true,
   useReturnYouTubeDislike: false,
   useSponsorBlock: true,
+  useMostReplayed: true,
   weights: DEFAULT_WEIGHTS,
   thresholds: DEFAULT_THRESHOLDS,
   showOnHome: true,
@@ -79,4 +83,5 @@ export const MESSAGES = {
   CLEAR_CACHE: "CLEAR_CACHE",
   GET_QUOTA: "GET_QUOTA",
   GET_CHANNEL_INFO: "GET_CHANNEL_INFO",
+  HEATMAP_REPORT: "HEATMAP_REPORT",
 };

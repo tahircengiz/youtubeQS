@@ -11,13 +11,12 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 - 📋 **Sidebar** desteği — önerilen videolarda da skor
 - ⚖️ **Ağırlık ayarları** — 5 faktörün önemi kullanıcı tarafından ayarlanabilir
 - 👎 **Return YouTube Dislike** (opsiyonel) — tahmini like/dislike oranı
+- 🔥 **Most Replayed** entegrasyonu — YouTube'un audience retention heatmap'inden hesaplanan "replay value" sinyali
 - 💾 **Akıllı cache** — TTL'li + LRU, YouTube quota'sını korur
 - 📊 **Quota tracker** — günlük 10K limit izlenir, aşılırsa cache-only moda geçer
 - 🚫 **Edge case'ler** — Shorts, canlı yayın, yeni videolar otomatik handle edilir
 
 ## Geliştirme durumu
-
-Tüm aşamalar tamamlandı (v0.1.0):
 
 | Aşama | İçerik | Durum |
 |---|---|---|
@@ -26,7 +25,8 @@ Tüm aşamalar tamamlandı (v0.1.0):
 | 3 | Kompozit skor algoritması + renk kodlu badge | ✅ |
 | 4 | Watch page + sidebar entegrasyonu | ✅ |
 | 5 | Return YouTube Dislike + gelişmiş ayarlar | ✅ |
-| 6 | İkonlar, edge case'ler, README | ✅ |
+| 6 | İkonlar, edge case'ler, README (v0.1.0) | ✅ |
+| 7 | Most Replayed (audience retention) faktörü | ✅ |
 
 ## Kurulum (development)
 
@@ -123,17 +123,28 @@ prj_YoutubeExtention/
 
 ## Skor algoritması
 
-5 faktörden oluşan ağırlıklı kompozit skor. Her faktör log-normalize edilip 0-1 aralığına çekilir, ağırlıklı ortalama alınır, 0-100'e ölçeklenir.
+6 faktörden oluşan ağırlıklı kompozit skor. Her faktör log-normalize edilip 0-100 aralığına çekilir, ağırlıklı ortalama alınır, sonra penalti çıkarılır.
 
 | Faktör | Hesaplama | Varsayılan Ağırlık |
 |---|---|---|
-| **Engagement Rate** | likes / views (tipik ~%4) | 30% |
-| **Like Ratio** *(opsiyonel)* | likes / (likes + dislikes) — RYD API'den | 25% |
-| **Comment Density** | comments / views | 15% |
-| **Views vs Channel Avg** | video views / kanal ortalama views | 20% |
-| **Freshness** | yayın yaşı (yeni = yüksek) | 10% |
+| **Engagement** | likes / views | 27% |
+| **Like Sentiment** *(opsiyonel)* | likes / (likes + dislikes) — RYD API'den | 22.5% |
+| **Discussion** | comments / views | 9% |
+| **Channel Performance** | video views / kanal ortalama views | 13.5% |
+| **Channel Trust** | abone sayısı × kanal yaşı (log) | 18% |
+| **Most Replayed** *(varsa)* | audience retention heatmap'inin std-dev × log(1+peak) kompoziti | 10% |
 
-Bir faktör için veri yoksa (örn. RYD kapalıysa), o faktör atlanır ve diğer faktörlerin ağırlıkları otomatik yeniden normalize edilir.
+Bir faktör için veri yoksa (örn. RYD kapalıysa, video Most Replayed eşiğine ulaşmamışsa), o faktör atlanır ve diğer faktörlerin ağırlıkları otomatik yeniden normalize edilir.
+
+### Most Replayed (audience retention) faktörü
+
+Watch sayfası açıldığında eklenti, sayfanın kendi yüklediği `window.ytInitialData` içinden `frameworkUpdates...markersList[MARKER_TYPE_HEATMAP]` markörlerini okur — **ek network çağrısı yok**, ek API quota'sı tüketmez, ek auth gerekmez. 100 bucket'lık `intensityScoreNormalized` dizisi `[0,1]` aralığındadır ve video içinde 1.0'a self-normalize'dir, dolayısıyla cross-video karşılaştırma için **std-dev** (spikiness) ve **peak count** (0.7 eşiği üstü hotspot sayısı) türetilir, `score = piecewiseLinear(stdDev × log(1 + peakCount))` ile 0-100'e mappenir.
+
+**Önemli kısıtlar:**
+- Sadece watch sayfasında veri var. Anasayfa/arama thumbnail'larında bulunmaz → ilk izlemeden önce o video için `replayValue` faktörü atlanır.
+- Watch sayfasında okunduktan sonra videoId bazında **30 gün cache**'lenir. Aynı video sonra başka bir feed'de thumbnail olarak çıkarsa cache'ten kullanılır → yavaş yavaş zenginleşen veri tabanı.
+- YouTube tarafında Most Replayed yaklaşık ≥50K view + ~10 dk+ süre + birkaç gün yaş şartlarını sağlayan videolarda görünür. Shorts/canlı yayın/yeni videolarda yoktur — bu durumda faktör otomatik devre dışı kalır, skor distort olmaz.
+- Heatmap varlığı ayrıca confidence skoruna +5 boost verir (YouTube'un videoyu öne çıkardığının zayıf sinyali).
 
 **Renk eşikleri** (kullanıcı ayarlanabilir):
 - 🟢 80–100 — Kaliteli
@@ -171,7 +182,8 @@ Bir faktör için veri yoksa (örn. RYD kapalıysa), o faktör atlanır ve diğe
 - Service worker ve options/popup ES module kullanır
 - API key kullanıcının kendi anahtarı; eklenti içine gömülmez (Google ToS)
 - Cache: `chrome.storage.local` üzerinde TTL'li, 10K max entry LRU eviction
-- Video stats: 6s TTL, channel: 24s TTL, dislike: 12s TTL
+- Video stats: 6s TTL, channel: 24s TTL, dislike: 12s TTL, heatmap: 30 gün TTL (sadece türetilmiş istatistikler — `{hasHeatmap, stdDev, peakCount, score}`, ham bucket array'i değil)
+- Most Replayed extractor `web_accessible_resources` üzerinden page-world'e enjekte edilir → izole world content script'in `window.ytInitialData`'ya erişim sorununu çözer, ek izin gerekmez
 
 ## Detaylı plan dokümanı
 

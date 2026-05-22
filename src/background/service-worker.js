@@ -4,6 +4,7 @@ import { fetchVideos, fetchChannels, validateApiKey } from "./api-client.js";
 import { fetchDislikes } from "./dislike-client.js";
 import { fetchSponsorBlock, summarizeSegments } from "./sponsorblock-client.js";
 import { analyzeClickbait } from "./clickbait-detector.js";
+import { analyzeMarkers } from "./heatmap-analyzer.js";
 import {
   getMany as cacheGetMany,
   setMany as cacheSetMany,
@@ -89,10 +90,28 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         .catch((err) => sendResponse({ ok: false, error: err.message }));
       return true;
 
+    case MESSAGES.HEATMAP_REPORT:
+      handleHeatmapReport(message.videoId, message.markers, message.present)
+        .then(() => sendResponse({ ok: true }))
+        .catch((err) => sendResponse({ ok: false, error: err.message }));
+      return true;
+
     default:
       return false;
   }
 });
+
+async function handleHeatmapReport(videoId, markers, present) {
+  if (!videoId) return;
+  const stats = present ? analyzeMarkers(markers) : { hasHeatmap: false };
+  await cacheSetMany("heatmap", { [videoId]: stats });
+}
+
+async function loadHeatmaps(videoIds) {
+  if (videoIds.length === 0) return {};
+  const { hits } = await cacheGetMany("heatmap", videoIds);
+  return hits;
+}
 
 async function handleChannelInfoRequest(channelId, fetchChannelData) {
   if (!channelId) return null;
@@ -259,10 +278,11 @@ async function handleScoreRequest(videoIds) {
     .filter(([_, v]) => !isUnscorable(v))
     .map(([id]) => id);
 
-  const [channels, dislikes, sponsorBlock] = await Promise.all([
+  const [channels, dislikes, sponsorBlock, heatmaps] = await Promise.all([
     loadChannels(channelIds, settings.apiKey),
     settings.useReturnYouTubeDislike ? loadDislikes(scorableIds) : Promise.resolve({}),
     settings.useSponsorBlock ? loadSponsorBlock(scorableIds) : Promise.resolve({}),
+    settings.useMostReplayed ? loadHeatmaps(scorableIds) : Promise.resolve({}),
   ]);
 
   const out = {};
@@ -320,6 +340,7 @@ async function handleScoreRequest(videoIds) {
       weights: settings.weights,
       clickbait,
       sponsorSummary,
+      heatmapStats: heatmaps[id] || null,
     });
 
     out[id] = {

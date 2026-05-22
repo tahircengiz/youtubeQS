@@ -35,9 +35,40 @@
     discussion: "Discussion",
     channelPerf: "Channel perf.",
     channelTrust: "Channel trust",
+    replayValue: "Most Replayed",
   };
+  const FACTOR_ORDER = ["engagement", "sentiment", "discussion", "channelPerf", "channelTrust", "replayValue"];
 
   console.log("[yqs] content script loaded on", location.href);
+
+  // Inject the page-world heatmap extractor so we can read window.ytInitialData
+  // (content scripts run in an isolated world). One-shot per document.
+  (function injectHeatmapExtractor() {
+    if (document.querySelector('script[data-yqs="heatmap-extractor"]')) return;
+    try {
+      const s = document.createElement("script");
+      s.dataset.yqs = "heatmap-extractor";
+      s.src = chrome.runtime.getURL("src/content/heatmap-extractor.js");
+      s.onload = () => s.remove();
+      (document.head || document.documentElement).appendChild(s);
+    } catch (err) {
+      console.warn("[yqs] heatmap extractor inject failed:", err);
+    }
+  })();
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== window) return;
+    const d = event.data;
+    if (!d || d.source !== "yqs-heatmap" || !d.videoId) return;
+    try {
+      chrome.runtime.sendMessage({
+        type: "HEATMAP_REPORT",
+        videoId: d.videoId,
+        present: !!d.present,
+        markers: d.present ? d.markers : null,
+      }, () => { void chrome.runtime.lastError; });
+    } catch (_e) { /* ignore */ }
+  });
 
   // ===== Settings cache (read from chrome.storage.sync) =====
 
@@ -318,7 +349,7 @@
 
   function buildFactorRowsHTML(factors, used, effectiveWeights) {
     const rows = [];
-    for (const key of ["engagement", "sentiment", "discussion", "channelPerf", "channelTrust"]) {
+    for (const key of FACTOR_ORDER) {
       const f = factors?.[key];
       const score = f?.score;
       const has = score !== null && score !== undefined;
@@ -746,7 +777,7 @@
     const effectiveWeights = data.details?.effectiveWeights;
     const used = data.details?.usedFactors;
 
-    const factorRows = ["engagement", "sentiment", "discussion", "channelPerf", "channelTrust"].map(key => {
+    const factorRows = FACTOR_ORDER.map(key => {
       const f = factors?.[key];
       const score = f?.score;
       const has = score !== null && score !== undefined;
@@ -818,6 +849,26 @@
       penaltyHTML = `<div class="yqs-wp-penalty">⚠️ Toplam penaltı skoru: −${penalty.penalty}${items}</div>`;
     }
 
+    const heatmap = data.details?.heatmap;
+    let heatmapHTML = "";
+    if (heatmap && heatmap.hasHeatmap) {
+      const peakLabel = heatmap.peakCount === 0
+        ? "düz dağılım"
+        : heatmap.peakCount === 1
+        ? "1 belirgin hotspot"
+        : `${heatmap.peakCount} hotspot`;
+      const tierClass = heatmap.score >= 70 ? "ok" : heatmap.score >= 40 ? "warn" : "danger";
+      heatmapHTML = `
+        <div class="yqs-wp-section yqs-wp-replay" data-tier="${tierClass}">
+          <div class="yqs-wp-section-head">
+            <span class="yqs-wp-section-title">🔥 Most Replayed</span>
+            <span class="yqs-wp-section-badge">${heatmap.score}/100</span>
+          </div>
+          <div class="yqs-wp-section-note">${peakLabel} · std ${heatmap.stdDev.toFixed(2)}</div>
+        </div>
+      `;
+    }
+
     const durSec = data.details?.durationSec;
     const durLabel = formatDuration(durSec);
     const ageDays = data.details?.ageDays;
@@ -829,8 +880,8 @@
     if (durLabel) meta.push(`<span>⏱ <strong>${durLabel}</strong></span>`);
     if (ageDays !== null && ageDays !== undefined) meta.push(`<span>📅 <strong>${ageDays}</strong> gün önce</span>`);
 
-    const sectionsHTML = (clickbaitHTML || sponsorHTML)
-      ? `<div class="yqs-wp-sections-row">${clickbaitHTML}${sponsorHTML}</div>`
+    const sectionsHTML = (clickbaitHTML || sponsorHTML || heatmapHTML)
+      ? `<div class="yqs-wp-sections-row">${clickbaitHTML}${sponsorHTML}${heatmapHTML}</div>`
       : "";
 
     const flag = countryFlag(data.channelCountry);
