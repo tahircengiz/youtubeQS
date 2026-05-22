@@ -284,6 +284,30 @@
     </section>
 
     <section class="card">
+      <h2>Yedekleme & Restore</h2>
+      <p class="hint">Ayarlarınızı bir JSON dosyasına dışa aktarıp başka bir Chrome profilinde / makinede içeri aktarabilirsiniz.</p>
+      <details class="help">
+        <summary>Ne dahil, ne hariç?</summary>
+        <div class="help-body">
+          <p>Dışa aktarılan JSON dosyası tüm slider değerleri, eşikler, toggle'lar, kanal blocklist/favori listesini içerir. <strong>API key varsayılan olarak dahil edilmez</strong> — başkasıyla paylaşırsan veya umumi yere yüklersen kazara sızdırmamak için.</p>
+          <p>Eğer aynı kullanıcı kendi başka bir cihazına aktarıyorsa "API key'i dahil et" checkbox'ını işaretle.</p>
+          <p><strong>Import</strong> sırasında dosya formatı doğrulanır, geçersizse hiçbir şey değişmez. Mevcut ayarların üzerine yazılır.</p>
+          <p>Cache & quota durumu hesap-spesifik olduğu için dışa aktarılmaz — yeni ortamda sıfırdan birikir.</p>
+        </div>
+      </details>
+      <label class="toggle">
+        <input type="checkbox" id="includeApiKey" />
+        <span>API key'i dahil et (sadece kendi cihazların arasında transfer için)</span>
+      </label>
+      <div class="row" style="margin-top: 8px;">
+        <button id="exportSettings" class="ghost">⬇ Dışa aktar (JSON)</button>
+        <button id="importSettings" class="ghost">⬆ İçe aktar (JSON)</button>
+        <input type="file" id="importFile" accept="application/json,.json" style="display:none" />
+      </div>
+      <div id="ioStatus" class="status"></div>
+    </section>
+
+    <section class="card">
       <h2>Cache & Quota</h2>
       <div id="quotaInfo" class="info">Yükleniyor…</div>
       <details class="help">

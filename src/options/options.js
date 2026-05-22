@@ -157,6 +157,86 @@ function onToggleApiKeyVisibility() {
   }
 }
 
+// ===== Export / Import settings =====
+
+const EXPORT_FORMAT = "youtubeQS-settings";
+const EXPORT_VERSION = 1;
+
+function ioStatus(msg, kind) {
+  const el = $("ioStatus");
+  el.className = "status" + (kind ? " " + kind : "");
+  el.textContent = msg;
+}
+
+async function onExportSettings() {
+  try {
+    const settings = await getSettings();
+    const includeApiKey = $("includeApiKey").checked;
+    const payload = { ...settings };
+    if (!includeApiKey) delete payload.apiKey;
+
+    const file = {
+      _format: EXPORT_FORMAT,
+      _version: EXPORT_VERSION,
+      _exportedAt: new Date().toISOString(),
+      settings: payload,
+    };
+    const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    a.href = url;
+    a.download = `youtubeQS-settings-${ts}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    ioStatus(`✓ ${a.download} indirildi${includeApiKey ? " (API key dahil)" : " (API key hariç)"}`, "ok");
+  } catch (err) {
+    ioStatus("Hata: " + err.message, "err");
+  }
+}
+
+function onImportClick() {
+  $("importFile").click();
+}
+
+async function onImportFileChosen(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  event.target.value = ""; // reset so same file can be re-picked later
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if (data?._format !== EXPORT_FORMAT) {
+      throw new Error("Geçersiz format: youtubeQS export dosyası değil");
+    }
+    if (typeof data._version !== "number" || data._version > EXPORT_VERSION) {
+      throw new Error(`Desteklenmeyen versiyon: ${data._version}`);
+    }
+    if (!data.settings || typeof data.settings !== "object") {
+      throw new Error("settings alanı eksik veya geçersiz");
+    }
+    // Merge with defaults so missing keys fill in from defaults.
+    const current = await getSettings();
+    const next = {
+      ...DEFAULT_SETTINGS,
+      ...current,
+      ...data.settings,
+      weights: { ...DEFAULT_SETTINGS.weights, ...(data.settings.weights || {}) },
+      thresholds: { ...DEFAULT_SETTINGS.thresholds, ...(data.settings.thresholds || {}) },
+    };
+    // If the export didn't include apiKey, keep the current one.
+    if (data.settings.apiKey === undefined) next.apiKey = current.apiKey;
+
+    await saveSettings(next);
+    await load();
+    ioStatus(`✓ İçeri aktarıldı (${data._exportedAt ? "kaynak tarih: " + new Date(data._exportedAt).toLocaleString() : "tarihsiz"})`, "ok");
+  } catch (err) {
+    ioStatus("Hata: " + err.message, "err");
+  }
+}
+
 async function refreshQuotaInfo() {
   try {
     const resp = await chrome.runtime.sendMessage({ type: MESSAGES.GET_QUOTA });
@@ -174,5 +254,8 @@ document.addEventListener("DOMContentLoaded", () => {
   $("clearCache").addEventListener("click", onClearCache);
   $("resetDefaults").addEventListener("click", onResetDefaults);
   $("toggleApiKeyVisibility").addEventListener("click", onToggleApiKeyVisibility);
+  $("exportSettings").addEventListener("click", onExportSettings);
+  $("importSettings").addEventListener("click", onImportClick);
+  $("importFile").addEventListener("change", onImportFileChosen);
   load();
 });
