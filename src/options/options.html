@@ -10,6 +10,26 @@
     <h1>YouTube Quality Score</h1>
     <p class="subtitle">YouTube videolarını herkese açık metriklerle puanlar.</p>
 
+    <section class="card overview-card">
+      <h2>📖 Skor sistemi nasıl çalışır?</h2>
+      <details class="help">
+        <summary>Tam açıklama</summary>
+        <div class="help-body">
+          <p>Eklenti, izlediğin her YouTube videosu için <strong>0-100 arası bir kalite skoru</strong> hesaplar ve thumbnail üzerinde renk kodlu bir rozet olarak gösterir. Hesaplama tamamen lokal — videolar YouTube'dan silinmez veya değiştirilmez, sadece görüntüleme önceliklendirilir.</p>
+          <p><strong>Akış:</strong></p>
+          <ul>
+            <li><strong>Veri toplama</strong> — YouTube Data API v3 (kendi anahtarın) + isteğe bağlı 3 community kaynağı: <code>Return YouTube Dislike</code>, <code>SponsorBlock</code>, <code>DeArrow</code>. Watch sayfasında ayrıca sayfanın kendi <code>ytInitialData</code>'sından Most Replayed heatmap'i okunur.</li>
+            <li><strong>7 faktör skorlama</strong> — Engagement, Like sentiment, Discussion, Channel performance, Channel trust, Most Replayed, Description quality. Her biri 0-100 arası kendi piecewise lineer formülüyle.</li>
+            <li><strong>Ağırlıklı ortalama</strong> — Aşağıdaki "Ağırlıklar" bölümündeki yüzdelerle. Toplam ne olursa olsun otomatik 1.0'a normalize edilir. Veri eksikse o faktör atlanır.</li>
+            <li><strong>Penaltı çıkarma</strong> — Clickbait başlık (heuristic + DeArrow), yüksek bot-view sinyali, ağır sponsor reklamı.</li>
+            <li><strong>Confidence ayrı hesaplanır</strong> — Skor güvenilirliği. Yeni / az view'lu video → düşük confidence. Bu skoru değiştirmez, sadece bilgi için.</li>
+          </ul>
+          <p><strong>Cache:</strong> Tüm veriler <code>chrome.storage.local</code>'da TTL'li olarak saklanır (video 6sa, channel 24sa, heatmap 30 gün vs.). Aynı sayfayı yenilemek API çağrısı yapmaz.</p>
+          <p><strong>Quota:</strong> YouTube Data API günlük 10.000 birim ücretsiz quota verir. Bizim batch + cache stratejisiyle bu pratikte günde ~500.000 video lookup'a denk gelir.</p>
+        </div>
+      </details>
+    </section>
+
     <section class="card">
       <h2>API Key</h2>
       <p class="hint">
@@ -18,6 +38,20 @@
           Google Cloud Console'dan al
         </a>
       </p>
+      <details class="help">
+        <summary>Niye gerekli, nasıl alınır?</summary>
+        <div class="help-body">
+          <p>Eklenti her videonun istatistiklerini (view, like, comment, snippet, channel) YouTube'un resmi API'sinden çeker. Google'ın Terms of Service'i gereği API anahtarı eklenti içine gömülemez — <strong>her kullanıcı kendi anahtarını alır</strong>. Tamamen ücretsizdir.</p>
+          <p><strong>Adımlar:</strong></p>
+          <ul>
+            <li>Google Cloud Console → <em>New Project</em></li>
+            <li><em>APIs &amp; Services → Library</em> → "YouTube Data API v3" → <em>Enable</em></li>
+            <li><em>Credentials → Create Credentials → API key</em></li>
+            <li>(Önerilen) Anahtarı düzenle → <em>API restrictions</em>: yalnızca "YouTube Data API v3" seçili olsun. Application restriction "None" kalabilir (Chrome extension HTTP referrer göndermez).</li>
+          </ul>
+          <p><strong>Güvenlik:</strong> Anahtar <code>chrome.storage.sync</code>'te saklanır (Chrome hesabınla şifreli sync). Sadece YouTube Data API v3'e kısıtlıysa sızsa bile zararsızdır — sadece public istatistik okur, faturalandırma yoktur.</p>
+        </div>
+      </details>
       <div class="row">
         <input type="password" id="apiKey" placeholder="AIza..." autocomplete="off" />
         <button id="toggleApiKeyVisibility" class="ghost">Göster</button>
@@ -27,6 +61,19 @@
 
     <section class="card">
       <h2>Genel</h2>
+      <details class="help">
+        <summary>Toggle'lar ne işe yarar?</summary>
+        <div class="help-body">
+          <ul>
+            <li><strong>Eklenti açık</strong> — Master switch. Kapatınca hiçbir skor hesaplanmaz, badge gösterilmez. Geçici olarak devre dışı bırakmak için pratik.</li>
+            <li><strong>Return YouTube Dislike</strong> — YouTube 2021'de dislike sayısını gizledi. Bu community API tahmini değeri verir (3rd party, <code>returnyoutubedislikeapi.com</code>). Kapalıysa <strong>Like Sentiment</strong> faktörü çalışmaz.</li>
+            <li><strong>SponsorBlock</strong> — Community videoları izleyip sponsor / intro / outro / self-promo gibi segmentleri işaretler. Eklenti bunu hem skora <em>penalty</em> olarak hem de player'da <em>timeline overlay</em>'i olarak kullanır.</li>
+            <li><strong>Most Replayed</strong> — YouTube'un audience retention heatmap'inden hesaplanan "replay value" sinyali. Sayfanın kendi <code>ytInitialData</code>'sından okunur, ek network çağrısı yok. Sadece eligible videolarda (~10 dk+, yeterli view).</li>
+            <li><strong>DeArrow</strong> — Community'nin clickbait olmayan başlık alternatifleri. Locked veya yüksek-oylu alternatif varsa, orijinal başlığın yanıltıcı olduğunun güçlü bir dış sinyali → clickbait penalty boost'u.</li>
+          </ul>
+          <p>Hepsi opsiyonel — kapalıyken o veri çekilmez, ilgili faktör/penalty skip edilir, kalan faktörler otomatik yeniden normalize olur.</p>
+        </div>
+      </details>
       <label class="toggle">
         <input type="checkbox" id="enabled" />
         <span>Eklenti açık</span>
@@ -51,6 +98,19 @@
 
     <section class="card">
       <h2>Nerede gösterilsin?</h2>
+      <details class="help">
+        <summary>Hangi sayfalar etkilenir?</summary>
+        <div class="help-body">
+          <ul>
+            <li><strong>Ana sayfa</strong> — youtube.com'un home feed thumbnail'ları.</li>
+            <li><strong>Arama sonuçları</strong> — herhangi bir arama yaptığında dönen videolar.</li>
+            <li><strong>Video izleme sayfası</strong> — watch sayfasındaki başlığın altındaki büyük detay paneli.</li>
+            <li><strong>Önerilen (sidebar)</strong> — izlediğin videonun sağındaki öneri listesi.</li>
+            <li><strong>Kanal sayfası</strong> — bir kanalı açtığında o kanalın video listesi.</li>
+          </ul>
+          <p>Kapattığın yerlerde DOM scan tamamen pas geçilir — performans için faydalı, ama hiçbir badge gösterilmez.</p>
+        </div>
+      </details>
       <label class="toggle"><input type="checkbox" id="showOnHome" /><span>Ana sayfa</span></label>
       <label class="toggle"><input type="checkbox" id="showOnSearch" /><span>Arama sonuçları</span></label>
       <label class="toggle"><input type="checkbox" id="showOnWatch" /><span>Video izleme sayfası</span></label>
@@ -61,6 +121,22 @@
     <section class="card">
       <h2>Ağırlıklar</h2>
       <p class="hint">Skor hesaplamada her metriğin ağırlığı. Otomatik normalize edilir.</p>
+      <details class="help">
+        <summary>Her faktör ne ölçer?</summary>
+        <div class="help-body">
+          <p>Bir slider'ı <code>0</code>'a çekersen o faktör hiç hesaba katılmaz. <code>100</code>'e çekersen tüm skoru o faktör belirler. Toplam ne olursa olsun 1.0'a normalize edilir.</p>
+          <ul>
+            <li><strong>Engagement</strong> = <code>likes / views</code>. Yüksek = izleyiciler videoyu beğenmiş. Tipik kaliteli video ~%4, viral kanal ~%7-10.</li>
+            <li><strong>Like Sentiment (RYD)</strong> = <code>likes / (likes + dislikes)</code>. <em>Return YouTube Dislike</em> toggle'ı kapalıysa bu faktör çalışmaz, ağırlığı sıfır gibi davranır.</li>
+            <li><strong>Discussion</strong> = <code>comments / views</code>. Yorum yoğunluğu (yapıcı tartışmaya proxy).</li>
+            <li><strong>Channel Performance</strong> = <code>video views / kanal ortalama views</code>. Kanalın diğer videolarına göre nasıl performans gösterdi — viral mi, mid-tier mi.</li>
+            <li><strong>Channel Trust</strong> = <code>log(abone × kanal_yaşı)</code>. Yerleşik kanal mı, yeni / kuşkulu mu. Subscriber count gizliyse video sayısından tahmin yapılır.</li>
+            <li><strong>Most Replayed</strong> = <code>stdDev × log(1 + peak_count)</code>. Audience retention heatmap'inin "spikeyness"i — belirgin tekrar-izleme bölgeleri varsa yüksek skor. Sadece eligible videolarda mevcut.</li>
+            <li><strong>Description</strong> = uzunluk + chapter sayısı − link spam − CTA spam. Yapılandırılmış authoring sinyali. Chapter listesi olan video genelde özenli içerik.</li>
+          </ul>
+          <p>Bir faktör için veri yoksa (örn. yeni video, Most Replayed eşiğine ulaşmamış) o faktör <em>skip</em> edilir, kalan ağırlıklar yeniden normalize olur — skor distort olmaz.</p>
+        </div>
+      </details>
       <div class="slider-row">
         <label>Engagement Rate (likes/views)</label>
         <input type="range" id="w-engagement" min="0" max="100" />
@@ -100,6 +176,20 @@
 
     <section class="card">
       <h2>Renk Eşikleri</h2>
+      <details class="help">
+        <summary>Hangi skor hangi renk?</summary>
+        <div class="help-body">
+          <p>Hesaplanan 0-100 skoru bu eşiklere göre badge rengine çevrilir:</p>
+          <ul>
+            <li>🟢 <strong>Yeşil</strong> ≥ üst eşik → kaliteli içerik</li>
+            <li>🟡 <strong>Sarı</strong> ≥ orta eşik → ortalama</li>
+            <li>🟠 <strong>Turuncu</strong> ≥ alt eşik → düşük etkileşim</li>
+            <li>🔴 <strong>Kırmızı</strong> = alt eşiğin altı → şüpheli</li>
+            <li>⚫ <strong>Gri</strong> → skor hesaplanamadı (LIVE, çok yeni, az view, Shorts)</li>
+          </ul>
+          <p>Eşikler arasında doğal bir hiyerarşi olmalı: turuncu &lt; sarı &lt; yeşil. Slider'lar kaydedildiğinde otomatik düzeltilir.</p>
+        </div>
+      </details>
       <div class="slider-row">
         <label>🟢 Yeşil ≥</label>
         <input type="range" id="t-green" min="0" max="100" />
@@ -120,6 +210,17 @@
     <section class="card">
       <h2>Filtre — Düşük puanlı videoları gizle</h2>
       <p class="hint">Belirlenen skorun altındaki videolar feed'de gizlenir. Tamamen lokal, video YouTube'dan silinmez.</p>
+      <details class="help">
+        <summary>Gizleme nasıl çalışır?</summary>
+        <div class="help-body">
+          <p>Filtre aktifken eşiğin altındaki videoların thumbnail card'ı CSS ile <code>display: none</code> yapılır. <strong>YouTube'dan silinmez veya bildirilmez</strong> — sadece senin DOM'unda gizlenir. Sayfa yenilenince/extension kapatılınca geri gelir.</p>
+          <ul>
+            <li><strong>Filtreyi etkinleştir</strong> — Toggle. Kapalıyken hiçbir video gizlenmez (skor yine de gösterilir).</li>
+            <li><strong>Bu skorun altını gizle</strong> — 0-80 arası eşik. Mesela 50 yaparsan <code>&lt;50</code> skorlu videolar görünmez olur.</li>
+            <li><strong>Düşük güvenli videoları gizle</strong> — Confidence &lt; 40 olanları (genelde çok yeni veya çok az view'lu) skor güvenilmez sayılır. Bu seçenek açıkken bunlar da gizlenir; kapalıyken sadece skor eşiğine bakılır.</li>
+          </ul>
+        </div>
+      </details>
       <label class="toggle">
         <input type="checkbox" id="hideFilterEnabled" />
         <span>Filtreyi etkinleştir</span>
@@ -138,6 +239,17 @@
     <section class="card">
       <h2>İzlenmiş videolar</h2>
       <p class="hint">YouTube'un thumbnail altındaki progress bar'ından okur. Aynı videoları tekrar tekrar görme.</p>
+      <details class="help">
+        <summary>Hangi sinyali kullanıyor?</summary>
+        <div class="help-body">
+          <p>YouTube thumbnail'ın altında kırmızı bir progress bar gösterir (izlenmiş % oranı). Eklenti bu DOM'u okur — herhangi bir API çağrısı yapmaz, sadece zaten ekrana basılan veriyi alır.</p>
+          <ul>
+            <li><strong>%90+ izlenmişleri gizle</strong> — Neredeyse tamamen izlenen videoları feed'den çıkarır. Tekrar görme.</li>
+            <li><strong>Kısmen izlenmişleri soluk göster</strong> — %20-89 arası izlenmişleri opacity ile soluklaştırır. Tamamen gizlemez ama dikkat çekmez. "Yarım kalmış"ları hatırlamana yardımcı olur.</li>
+          </ul>
+          <p>Bu özellik YouTube'un kendi <em>watch history</em>'sine dokunmaz — sadece thumbnail'ın gösterilme şeklini değiştirir.</p>
+        </div>
+      </details>
       <label class="toggle">
         <input type="checkbox" id="hideWatched" />
         <span>%90+ izlenmiş videoları gizle</span>
@@ -150,6 +262,21 @@
 
     <section class="card">
       <h2>SponsorBlock timeline</h2>
+      <details class="help">
+        <summary>Player'da ne gösterir?</summary>
+        <div class="help-body">
+          <p>YouTube video player'ının altındaki progress bar'ın üzerine SponsorBlock'tan gelen segmentleri renkli overlay olarak basar. Hangi saniyede sponsor reklamı, intro, outro, self-promo vb. başlayıp bittiğini görsel olarak görürsün.</p>
+          <p>Renk kodları:</p>
+          <ul>
+            <li>🟠 Turuncu — sponsor reklamı</li>
+            <li>🟡 Sarı — self-promo (kanalın kendi reklamı)</li>
+            <li>🔵 Mavi — intro / outro / like-abone hatırlatması</li>
+            <li>🟣 Mor — önizleme / recap</li>
+            <li>🟢 Yeşil — müzik dışı bölüm</li>
+          </ul>
+          <p>SponsorBlock toggle'ı (Genel bölümü) açık olmalı, aksi halde veri çekilmediği için timeline da render olmaz.</p>
+        </div>
+      </details>
       <label class="toggle">
         <input type="checkbox" id="enableSponsorTimeline" />
         <span>Video player'daki progress bar'a sponsor/intro/outro segmentlerini overlay et</span>
@@ -159,6 +286,25 @@
     <section class="card">
       <h2>Cache & Quota</h2>
       <div id="quotaInfo" class="info">Yükleniyor…</div>
+      <details class="help">
+        <summary>Cache + quota nasıl yönetiliyor?</summary>
+        <div class="help-body">
+          <p><strong>Cache</strong> <code>chrome.storage.local</code>'da kind-bazlı TTL ile tutulur:</p>
+          <ul>
+            <li>Video stats: 6 saat</li>
+            <li>Video snippet: 30 gün</li>
+            <li>Channel stats: 24 saat</li>
+            <li>Return YouTube Dislike: 12 saat</li>
+            <li>SponsorBlock segmentleri: 24 saat</li>
+            <li>DeArrow branding: 24 saat</li>
+            <li>Most Replayed istatistikleri: 30 gün (sadece türetilmiş sayılar — ham 100-bucket array'i değil)</li>
+          </ul>
+          <p>Maksimum 10.000 entry, üstünde LRU (en yakın TTL'i olanlar) silinir.</p>
+          <p><strong>Cache'i temizle</strong> — Quota dolduysa, bayat veri gördüğünden şüpheleniyorsan veya sıfırdan başlamak istiyorsan kullan. Tüm skorlar bir sonraki ziyarette yeniden çekilir (API quota harcanır).</p>
+          <p><strong>Varsayılanlara dön</strong> — API key korunur. Ağırlıklar, eşikler, toggle'lar dahil her şey factory ayarlarına döner. Cache temizlenmez.</p>
+          <p><strong>Quota</strong> bilgisi Pacific Time'da gece yarısı sıfırlanır (Google'ın YouTube Data API quota cycle'ı). Dolduysa eklenti otomatik olarak ertesi güne kadar cache-only moda geçer — yeni videolar skor alamaz ama önceden cache'lenmişler çalışmaya devam eder.</p>
+        </div>
+      </details>
       <div class="row">
         <button id="clearCache" class="ghost">Cache'i temizle</button>
         <button id="resetDefaults" class="ghost">Varsayılanlara dön</button>

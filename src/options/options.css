@@ -166,6 +166,83 @@ button.ghost:hover {
   margin-bottom: 12px;
 }
 
+/* Inline help — collapsible details block per settings card */
+details.help {
+  margin: 8px 0 14px;
+  border-left: 3px solid #d2d2d7;
+  background: #fafafa;
+  border-radius: 4px;
+}
+
+details.help[open] {
+  border-left-color: #0066cc;
+  background: #f3f7fb;
+}
+
+details.help summary {
+  cursor: pointer;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #0066cc;
+  user-select: none;
+  outline: none;
+  list-style: none;
+}
+
+details.help summary::-webkit-details-marker {
+  display: none;
+}
+
+details.help summary::before {
+  content: "ℹ️";
+  margin-right: 6px;
+}
+
+details.help summary:hover {
+  color: #0055aa;
+}
+
+details.help .help-body {
+  padding: 4px 12px 12px 12px;
+  font-size: 13px;
+  color: #3a3a3c;
+  line-height: 1.55;
+}
+
+details.help .help-body p {
+  margin: 0 0 8px;
+}
+
+details.help .help-body p:last-child {
+  margin-bottom: 0;
+}
+
+details.help .help-body ul {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+}
+
+details.help .help-body li {
+  margin-bottom: 4px;
+}
+
+details.help .help-body strong {
+  color: #1d1d1f;
+}
+
+details.help .help-body code {
+  background: #ececef;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 12px;
+}
+
+.overview-card {
+  background: linear-gradient(135deg, #f5f9ff 0%, #eef3fa 100%);
+  border: 1px solid #d8e3f2;
+}
+
 .footer {
   display: flex;
   align-items: center;
