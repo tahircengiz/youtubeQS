@@ -3,6 +3,7 @@ import { getSettings } from "../shared/storage.js";
 import { fetchVideos, fetchChannels, validateApiKey } from "./api-client.js";
 import { fetchDislikes } from "./dislike-client.js";
 import { fetchSponsorBlock, summarizeSegments } from "./sponsorblock-client.js";
+import { fetchDeArrow, summarizeBranding } from "./dearrow-client.js";
 import { analyzeClickbait } from "./clickbait-detector.js";
 import { analyzeMarkers } from "./heatmap-analyzer.js";
 import {
@@ -242,6 +243,30 @@ async function loadSponsorBlock(videoIds) {
   return result;
 }
 
+async function loadDeArrow(videoIds) {
+  if (videoIds.length === 0) return {};
+  const { hits, misses } = await cacheGetMany("dearrow", videoIds);
+  const result = { ...hits };
+
+  if (misses.length === 0) return result;
+
+  const fetched = await fetchDeArrow(misses);
+  const toCache = {};
+  for (const id of misses) {
+    if (fetched[id] !== undefined) {
+      const value = fetched[id] || { titles: [], thumbnails: [] };
+      toCache[id] = value;
+      result[id] = value;
+    } else {
+      result[id] = null;
+    }
+  }
+  if (Object.keys(toCache).length > 0) {
+    await cacheSetMany("dearrow", toCache);
+  }
+  return result;
+}
+
 function isUnscorable(video) {
   if (!video) return true;
   if (video.liveBroadcastContent && video.liveBroadcastContent !== "none") return true;
@@ -278,11 +303,12 @@ async function handleScoreRequest(videoIds) {
     .filter(([_, v]) => !isUnscorable(v))
     .map(([id]) => id);
 
-  const [channels, dislikes, sponsorBlock, heatmaps] = await Promise.all([
+  const [channels, dislikes, sponsorBlock, heatmaps, dearrows] = await Promise.all([
     loadChannels(channelIds, settings.apiKey),
     settings.useReturnYouTubeDislike ? loadDislikes(scorableIds) : Promise.resolve({}),
     settings.useSponsorBlock ? loadSponsorBlock(scorableIds) : Promise.resolve({}),
     settings.useMostReplayed ? loadHeatmaps(scorableIds) : Promise.resolve({}),
+    settings.useDeArrow ? loadDeArrow(scorableIds) : Promise.resolve({}),
   ]);
 
   const out = {};
@@ -332,6 +358,7 @@ async function handleScoreRequest(videoIds) {
     })();
     const sponsorSummary = sb ? summarizeSegments(sb, durationSecondsForSummary) : null;
     const clickbait = analyzeClickbait(video);
+    const dearrowBranding = summarizeBranding(dearrows[id]);
 
     const result = computeScore({
       video,
@@ -341,6 +368,7 @@ async function handleScoreRequest(videoIds) {
       clickbait,
       sponsorSummary,
       heatmapStats: heatmaps[id] || null,
+      dearrowBranding,
     });
 
     out[id] = {

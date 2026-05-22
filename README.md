@@ -12,6 +12,7 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 - ⚖️ **Ağırlık ayarları** — 5 faktörün önemi kullanıcı tarafından ayarlanabilir
 - 👎 **Return YouTube Dislike** (opsiyonel) — tahmini like/dislike oranı
 - 🔥 **Most Replayed** entegrasyonu — YouTube'un audience retention heatmap'inden hesaplanan "replay value" sinyali
+- 🏷️ **DeArrow** entegrasyonu — community-voted alternatif başlık varsa clickbait penalty boost'u
 - 💾 **Akıllı cache** — TTL'li + LRU, YouTube quota'sını korur
 - 📊 **Quota tracker** — günlük 10K limit izlenir, aşılırsa cache-only moda geçer
 - 🚫 **Edge case'ler** — Shorts, canlı yayın, yeni videolar otomatik handle edilir
@@ -27,6 +28,7 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 | 5 | Return YouTube Dislike + gelişmiş ayarlar | ✅ |
 | 6 | İkonlar, edge case'ler, README (v0.1.0) | ✅ |
 | 7 | Most Replayed (audience retention) faktörü | ✅ |
+| 8 | DeArrow community başlık sinyali (clickbait booster) | ✅ |
 
 ## Kurulum (development)
 
@@ -136,6 +138,18 @@ prj_YoutubeExtention/
 
 Bir faktör için veri yoksa (örn. RYD kapalıysa, video Most Replayed eşiğine ulaşmamışsa), o faktör atlanır ve diğer faktörlerin ağırlıkları otomatik yeniden normalize edilir.
 
+### DeArrow community başlık sinyali
+
+[DeArrow](https://dearrow.ajay.app) — SponsorBlock yazarının community-driven alternatif başlık + thumbnail servisi. Eklenti `GET https://sponsor.ajay.app/api/branding?videoID=<id>` ile videoyu sorgular ve **community kilitli ya da pozitif oylu bir alternatif başlık varsa** orijinal başlığın yanıltıcı olduğunun güçlü bir dış sinyali olarak değerlendirir.
+
+Skora etkisi (mevcut heuristic clickbait penalty'sinin **üzerine eklenir**):
+- 🔒 Locked alternative → `−8` penalty (community kararını kilitlemiş)
+- ≥5 oy alan unlocked alternative → `−5` penalty
+- 1-4 oy → `−2` penalty
+- Pozitif oy yok / alternative yok → etkisi yok
+
+Watch panel'de varsa 🏷️ DeArrow kutusu önerilen başlığı + oy sayısını gösterir. Servis ücretsiz, auth yok, CORS uygun. Cache TTL 24 saat. SponsorBlock ile aynı host (`sponsor.ajay.app`), ekstra host permission gerekmez.
+
 ### Most Replayed (audience retention) faktörü
 
 Watch sayfası açıldığında eklenti, sayfanın kendi yüklediği `window.ytInitialData` içinden `frameworkUpdates...markersList[MARKER_TYPE_HEATMAP]` markörlerini okur — **ek network çağrısı yok**, ek API quota'sı tüketmez, ek auth gerekmez. 100 bucket'lık `intensityScoreNormalized` dizisi `[0,1]` aralığındadır ve video içinde 1.0'a self-normalize'dir, dolayısıyla cross-video karşılaştırma için **std-dev** (spikiness) ve **peak count** (0.7 eşiği üstü hotspot sayısı) türetilir, `score = piecewiseLinear(stdDev × log(1 + peakCount))` ile 0-100'e mappenir.
@@ -182,7 +196,7 @@ Watch sayfası açıldığında eklenti, sayfanın kendi yüklediği `window.ytI
 - Service worker ve options/popup ES module kullanır
 - API key kullanıcının kendi anahtarı; eklenti içine gömülmez (Google ToS)
 - Cache: `chrome.storage.local` üzerinde TTL'li, 10K max entry LRU eviction
-- Video stats: 6s TTL, channel: 24s TTL, dislike: 12s TTL, heatmap: 30 gün TTL (sadece türetilmiş istatistikler — `{hasHeatmap, stdDev, peakCount, score}`, ham bucket array'i değil)
+- Video stats: 6s TTL, channel: 24s TTL, dislike: 12s TTL, heatmap: 30 gün TTL (sadece türetilmiş istatistikler — `{hasHeatmap, stdDev, peakCount, score}`, ham bucket array'i değil), dearrow: 24s TTL
 - Most Replayed extractor `web_accessible_resources` üzerinden page-world'e enjekte edilir → izole world content script'in `window.ytInitialData`'ya erişim sorununu çözer, ek izin gerekmez
 
 ## Detaylı plan dokümanı

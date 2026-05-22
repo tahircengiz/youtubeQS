@@ -37,6 +37,7 @@ export const CACHE_TTL_MS = {
   dislikeStats: 12 * 60 * 60 * 1000,
   sponsorBlock: 24 * 60 * 60 * 1000,
   heatmap: 30 * 24 * 60 * 60 * 1000,
+  dearrow: 24 * 60 * 60 * 1000,
 };
 
 export const MAX_CACHE_ENTRIES = 10000;
@@ -57,6 +58,7 @@ export const DEFAULT_SETTINGS = {
   useReturnYouTubeDislike: false,
   useSponsorBlock: true,
   useMostReplayed: true,
+  useDeArrow: true,
   weights: DEFAULT_WEIGHTS,
   thresholds: DEFAULT_THRESHOLDS,
   showOnHome: true,

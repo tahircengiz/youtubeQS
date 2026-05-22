@@ -849,6 +849,23 @@
       penaltyHTML = `<div class="yqs-wp-penalty">⚠️ Toplam penaltı skoru: −${penalty.penalty}${items}</div>`;
     }
 
+    const dearrow = data.details?.dearrow;
+    let dearrowHTML = "";
+    if (dearrow && dearrow.hasData && dearrow.alternativeTitle) {
+      const t = dearrow.alternativeTitle;
+      const lockedBadge = t.locked ? " · 🔒" : "";
+      const tierClass = t.locked ? "danger" : t.votes >= 5 ? "warn" : "ok";
+      dearrowHTML = `
+        <div class="yqs-wp-section yqs-wp-dearrow" data-tier="${tierClass}">
+          <div class="yqs-wp-section-head">
+            <span class="yqs-wp-section-title">🏷️ DeArrow</span>
+            <span class="yqs-wp-section-badge">${t.votes} oy${lockedBadge}</span>
+          </div>
+          <div class="yqs-wp-section-note">Alternatif başlık: <em>"${escapeHtml(t.text)}"</em></div>
+        </div>
+      `;
+    }
+
     const heatmap = data.details?.heatmap;
     let heatmapHTML = "";
     if (heatmap && heatmap.hasHeatmap) {
@@ -880,8 +897,8 @@
     if (durLabel) meta.push(`<span>⏱ <strong>${durLabel}</strong></span>`);
     if (ageDays !== null && ageDays !== undefined) meta.push(`<span>📅 <strong>${ageDays}</strong> gün önce</span>`);
 
-    const sectionsHTML = (clickbaitHTML || sponsorHTML || heatmapHTML)
-      ? `<div class="yqs-wp-sections-row">${clickbaitHTML}${sponsorHTML}${heatmapHTML}</div>`
+    const sectionsHTML = (clickbaitHTML || sponsorHTML || heatmapHTML || dearrowHTML)
+      ? `<div class="yqs-wp-sections-row">${clickbaitHTML}${sponsorHTML}${heatmapHTML}${dearrowHTML}</div>`
       : "";
 
     const flag = countryFlag(data.channelCountry);

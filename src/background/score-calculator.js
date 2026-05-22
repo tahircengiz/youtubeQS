@@ -183,7 +183,7 @@ function computeConfidence(video, channel, heatmapStats) {
   return { confidence, tier, viewScore: Math.round(viewScore), ageScore: Math.round(ageScore), ageDays };
 }
 
-function computePenalties(video, clickbait, sponsorSummary) {
+function computePenalties(video, clickbait, sponsorSummary, dearrowBranding) {
   const reasons = [];
   let penalty = 0;
 
@@ -214,10 +214,27 @@ function computePenalties(video, clickbait, sponsorSummary) {
     }
   }
 
+  // DeArrow community-voted alternative title = strong external signal that
+  // the original title is misleading or clickbait. Stacks with the heuristic
+  // clickbait penalty above on purpose.
+  if (dearrowBranding && dearrowBranding.alternativeTitle) {
+    const t = dearrowBranding.alternativeTitle;
+    if (t.locked) {
+      penalty += 8;
+      reasons.push({ code: "DEARROW_LOCKED_TITLE", note: `DeArrow community kilitli alternatif başlık önerdi (${t.votes} oy)` });
+    } else if (t.votes >= 5) {
+      penalty += 5;
+      reasons.push({ code: "DEARROW_VOTED_TITLE", note: `DeArrow community alternatif başlık önerdi (${t.votes} oy)` });
+    } else if (t.votes >= 1) {
+      penalty += 2;
+      reasons.push({ code: "DEARROW_LOW_VOTE_TITLE", note: `DeArrow community başlığa hafif eleştiri (${t.votes} oy)` });
+    }
+  }
+
   return { penalty, reasons };
 }
 
-export function computeScore({ video, channel, dislikeCount, weights, clickbait, sponsorSummary, heatmapStats }) {
+export function computeScore({ video, channel, dislikeCount, weights, clickbait, sponsorSummary, heatmapStats, dearrowBranding }) {
   const effectiveWeights = categoryAdjustedWeights(weights, video.categoryId);
 
   const factors = {
@@ -253,7 +270,7 @@ export function computeScore({ video, channel, dislikeCount, weights, clickbait,
   }
 
   const baseScore = weightedSum / totalWeight;
-  const penalties = computePenalties(video, clickbait, sponsorSummary);
+  const penalties = computePenalties(video, clickbait, sponsorSummary, dearrowBranding);
   const finalScore = Math.round(clamp(baseScore - penalties.penalty, 0, 100));
 
   const confidenceInfo = computeConfidence(video, channel, heatmapStats);
@@ -273,6 +290,7 @@ export function computeScore({ video, channel, dislikeCount, weights, clickbait,
       clickbait,
       sponsorSummary,
       heatmap: heatmapStats || null,
+      dearrow: dearrowBranding || null,
       confidenceInfo,
       durationSec,
       ageDays: confidenceInfo.ageDays !== null ? Math.floor(confidenceInfo.ageDays) : null,
