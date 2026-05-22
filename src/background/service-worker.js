@@ -42,14 +42,15 @@ function scheduleChannelIndexSave() {
   }, 3000);
 }
 
-function addToChannelIndex(channelId, videoId, score, title, channelTitle) {
+function addToChannelIndex(channelId, videoId, score, replayScore, title, channelTitle) {
   if (!channelId || score === null || score === undefined) return;
   if (!channelScoreIndex[channelId]) channelScoreIndex[channelId] = { title: channelTitle, videos: [] };
   channelScoreIndex[channelId].title = channelTitle || channelScoreIndex[channelId].title;
   const arr = channelScoreIndex[channelId].videos;
   const existing = arr.findIndex((e) => e.videoId === videoId);
   if (existing >= 0) arr.splice(existing, 1);
-  arr.unshift({ videoId, score, title, timestamp: Date.now() });
+  const replay = (typeof replayScore === "number" && Number.isFinite(replayScore)) ? replayScore : null;
+  arr.unshift({ videoId, score, replayScore: replay, title, timestamp: Date.now() });
   if (arr.length > MAX_PER_CHANNEL) arr.length = MAX_PER_CHANNEL;
   scheduleChannelIndexSave();
 }
@@ -140,6 +141,18 @@ async function handleChannelInfoRequest(channelId, fetchChannelData) {
     : null;
   const top = videos.slice().sort((a, b) => b.score - a.score).slice(0, 3);
 
+  // Replay-value rollup: only count entries that actually had heatmap data
+  // (older entries from before this feature lack the field and stay null).
+  const replayScores = videos
+    .map((v) => v.replayScore)
+    .filter((s) => typeof s === "number" && Number.isFinite(s));
+  const replayAverage = replayScores.length >= 3
+    ? Math.round(replayScores.reduce((s, v) => s + v, 0) / replayScores.length)
+    : null;
+  const replayCoverage = videos.length > 0
+    ? Math.round((replayScores.length / videos.length) * 100)
+    : null;
+
   return {
     channelId,
     channelTitle: indexEntry?.title || channel?.title || null,
@@ -147,6 +160,9 @@ async function handleChannelInfoRequest(channelId, fetchChannelData) {
     cachedVideoCount: videos.length,
     averageScore: avg,
     topVideos: top,
+    replayAverage,
+    replayCoverage,
+    replaySampleSize: replayScores.length,
     isBlocked: (settings.blockedChannels || []).includes(channelId),
     isFavorited: (settings.favoriteChannels || []).includes(channelId),
   };
@@ -382,7 +398,8 @@ async function handleScoreRequest(videoIds) {
     };
 
     if (result.score !== null && result.score !== undefined) {
-      addToChannelIndex(video.channelId, id, result.score, video.title, video.channelTitle);
+      const replayScore = result.details?.factors?.replayValue?.score ?? null;
+      addToChannelIndex(video.channelId, id, result.score, replayScore, video.title, video.channelTitle);
     }
   }
 

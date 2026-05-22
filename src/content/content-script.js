@@ -1135,6 +1135,17 @@
     const tierFor = (s) => s == null ? "gray" : s >= 75 ? "green" : s >= 55 ? "yellow" : s >= 35 ? "orange" : "red";
     const avgTier = tierFor(avg);
 
+    const replayAvg = info.replayAverage;
+    const replaySample = info.replaySampleSize || 0;
+    const replayCoverage = info.replayCoverage;
+    const replayTier = tierFor(replayAvg);
+    const replayHTML = replayAvg != null
+      ? `<div class="yqs-cc-avg">
+           <div class="yqs-cc-avg-num" data-score-tier="${replayTier}">🔥 ${replayAvg}</div>
+           <div class="yqs-cc-avg-label">${replaySample} videoda Most Replayed${replayCoverage != null ? ` (%${replayCoverage} kapsama)` : ""}</div>
+         </div>`
+      : "";
+
     const topItems = (info.topVideos || []).map((v) => `
       <li>
         <a class="yqs-cc-video-link" href="https://www.youtube.com/watch?v=${encodeURIComponent(v.videoId)}" target="_self">
@@ -1166,6 +1177,7 @@
           <div class="yqs-cc-avg-num" data-score-tier="${avgTier}">${avg != null ? avg : "—"}</div>
           <div class="yqs-cc-avg-label">${cachedNote}</div>
         </div>
+        ${replayHTML}
       </div>
       ${topItems ? `<div class="yqs-cc-section-title">En yüksek skorlu (cache):</div><ul class="yqs-cc-top-list">${topItems}</ul>` : ""}
       <div class="yqs-cc-actions">${blockBtn} ${favBtn}</div>

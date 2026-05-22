@@ -14,6 +14,7 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 - 🔥 **Most Replayed** entegrasyonu — YouTube'un audience retention heatmap'inden hesaplanan "replay value" sinyali
 - 🏷️ **DeArrow** entegrasyonu — community-voted alternatif başlık varsa clickbait penalty boost'u
 - 📝 **Description quality** faktörü — auto-chapter sayısı, link spam, CTA yoğunluğu, sponsor dili sinyalleri
+- 📊 **Kanal Most Replayed ortalaması** — channel hover kartında o kanalın cache'lenmiş videolarındaki ortalama replay value (≥3 örnek)
 - 💾 **Akıllı cache** — TTL'li + LRU, YouTube quota'sını korur
 - 📊 **Quota tracker** — günlük 10K limit izlenir, aşılırsa cache-only moda geçer
 - 🚫 **Edge case'ler** — Shorts, canlı yayın, yeni videolar otomatik handle edilir
@@ -31,6 +32,7 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 | 7 | Most Replayed (audience retention) faktörü | ✅ |
 | 8 | DeArrow community başlık sinyali (clickbait booster) | ✅ |
 | 9 | Description quality faktörü (chapters, link spam, CTA) | ✅ |
+| 10 | Channel hover kartında Most Replayed ortalaması | ✅ |
 
 ## Kurulum (development)
 
