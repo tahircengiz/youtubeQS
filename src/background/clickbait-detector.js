@@ -34,6 +34,31 @@ function capsRatio(title) {
   return upper / letters.length;
 }
 
+// Ratio of tags that share at least one significant word with the title.
+// Off-topic tag stuffing is a classic SEO spam pattern: a fitness video
+// tagged with "trump biden election ufo" to ride trending searches.
+function tagTitleRelevance(title, tags) {
+  if (!title || !Array.isArray(tags) || tags.length === 0) return 1;
+  const titleWords = title
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 3);
+  if (titleWords.length === 0) return 1;
+  const titleSet = new Set(titleWords);
+  let related = 0;
+  for (const tag of tags) {
+    const t = String(tag || "").toLowerCase();
+    if (!t) continue;
+    let matched = false;
+    for (const w of titleSet) {
+      if (t.includes(w)) { matched = true; break; }
+    }
+    if (matched) related++;
+  }
+  return related / tags.length;
+}
+
 export function analyzeClickbait(video) {
   const title = video?.title || "";
   const tags = Array.isArray(video?.tags) ? video.tags : [];
@@ -87,6 +112,18 @@ export function analyzeClickbait(video) {
   } else if (tags.length >= 20) {
     score += 5;
     flags.push({ code: "TAG_MANY", note: `${tags.length} tag` });
+  }
+
+  // Tag relevance — need at least a few tags for the ratio to be meaningful.
+  if (tags.length >= 5) {
+    const rel = tagTitleRelevance(title, tags);
+    if (rel < 0.15) {
+      score += 18;
+      flags.push({ code: "TAG_OFFTOPIC", note: `Tag'ler başlıkla %${Math.round(rel * 100)} alakalı (SEO spam riski)` });
+    } else if (rel < 0.30) {
+      score += 8;
+      flags.push({ code: "TAG_LOW_RELEVANCE", note: `Tag'ler başlıkla zayıf alakalı (%${Math.round(rel * 100)})` });
+    }
   }
 
   if (title.length > 100) {
