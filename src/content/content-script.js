@@ -235,6 +235,18 @@
     return SHORTS_HREF_RE.test(anchor.getAttribute("href") || "");
   }
 
+  // Skip thumbnails that are far outside the viewport. Long YouTube feeds can
+  // have 100+ off-screen cards; scanning them all on every mutation wastes API
+  // quota and slows scoring of cards the user actually sees. The margin lets
+  // us pre-score cards just outside the viewport so they're ready when the
+  // user scrolls.
+  const VIEWPORT_PRESCAN_MARGIN = 600;
+
+  function isNearViewport(rect) {
+    return rect.bottom > -VIEWPORT_PRESCAN_MARGIN
+        && rect.top < window.innerHeight + VIEWPORT_PRESCAN_MARGIN;
+  }
+
   function isThumbnailLink(anchor) {
     if (TITLE_ANCHOR_IDS.has(anchor.id)) return false;
     if (anchor.closest("h1, h2, h3, h4, ytd-channel-name, #channel-name, #text-container")) return false;
@@ -242,6 +254,7 @@
     if (rect.width < 100 || rect.height < 60) return false;
     const ratio = rect.width / rect.height;
     if (ratio < 1.2 || ratio > 2.5) return false;
+    if (!isNearViewport(rect)) return false;
     if (!anchor.querySelector(THUMBNAIL_CHILD_SELECTOR)) return false;
     return true;
   }
@@ -1287,6 +1300,19 @@
 
   const observer = new MutationObserver(() => scheduleScan());
   observer.observe(document.body, { childList: true, subtree: true });
+
+  // Scrolling alone doesn't trigger MutationObserver (YouTube reuses the same
+  // <a> elements and just translates them), so cards becoming newly-visible
+  // would otherwise miss scoring until the next unrelated DOM change. Hook a
+  // throttled rescan to scroll so the prescan margin can do its job.
+  let scrollScanTimer = null;
+  window.addEventListener("scroll", () => {
+    if (scrollScanTimer) return;
+    scrollScanTimer = setTimeout(() => {
+      scrollScanTimer = null;
+      scheduleScan();
+    }, 250);
+  }, { passive: true });
 
   scheduleScan();
 })();
