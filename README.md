@@ -13,6 +13,7 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 - 👎 **Return YouTube Dislike** (opsiyonel) — tahmini like/dislike oranı
 - 🔥 **Most Replayed** entegrasyonu — YouTube'un audience retention heatmap'inden hesaplanan "replay value" sinyali
 - 🏷️ **DeArrow** entegrasyonu — community-voted alternatif başlık varsa clickbait penalty boost'u
+- 📝 **Description quality** faktörü — auto-chapter sayısı, link spam, CTA yoğunluğu, sponsor dili sinyalleri
 - 💾 **Akıllı cache** — TTL'li + LRU, YouTube quota'sını korur
 - 📊 **Quota tracker** — günlük 10K limit izlenir, aşılırsa cache-only moda geçer
 - 🚫 **Edge case'ler** — Shorts, canlı yayın, yeni videolar otomatik handle edilir
@@ -29,6 +30,7 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 | 6 | İkonlar, edge case'ler, README (v0.1.0) | ✅ |
 | 7 | Most Replayed (audience retention) faktörü | ✅ |
 | 8 | DeArrow community başlık sinyali (clickbait booster) | ✅ |
+| 9 | Description quality faktörü (chapters, link spam, CTA) | ✅ |
 
 ## Kurulum (development)
 
@@ -125,18 +127,34 @@ prj_YoutubeExtention/
 
 ## Skor algoritması
 
-6 faktörden oluşan ağırlıklı kompozit skor. Her faktör log-normalize edilip 0-100 aralığına çekilir, ağırlıklı ortalama alınır, sonra penalti çıkarılır.
+7 faktörden oluşan ağırlıklı kompozit skor. Her faktör log-normalize edilip 0-100 aralığına çekilir, ağırlıklı ortalama alınır, sonra penalti çıkarılır.
 
 | Faktör | Hesaplama | Varsayılan Ağırlık |
 |---|---|---|
-| **Engagement** | likes / views | 27% |
-| **Like Sentiment** *(opsiyonel)* | likes / (likes + dislikes) — RYD API'den | 22.5% |
-| **Discussion** | comments / views | 9% |
-| **Channel Performance** | video views / kanal ortalama views | 13.5% |
-| **Channel Trust** | abone sayısı × kanal yaşı (log) | 18% |
-| **Most Replayed** *(varsa)* | audience retention heatmap'inin std-dev × log(1+peak) kompoziti | 10% |
+| **Engagement** | likes / views | 25% |
+| **Like Sentiment** *(opsiyonel)* | likes / (likes + dislikes) — RYD API'den | 21% |
+| **Discussion** | comments / views | 8% |
+| **Channel Performance** | video views / kanal ortalama views | 12% |
+| **Channel Trust** | abone sayısı × kanal yaşı (log) | 17% |
+| **Most Replayed** *(varsa)* | audience retention heatmap'inin std-dev × log(1+peak) kompoziti | 9% |
+| **Description Quality** | uzunluk + chapter sayısı − link spam − CTA spam | 8% |
 
 Bir faktör için veri yoksa (örn. RYD kapalıysa, video Most Replayed eşiğine ulaşmamışsa), o faktör atlanır ve diğer faktörlerin ağırlıkları otomatik yeniden normalize edilir.
+
+### Description Quality faktörü
+
+Video açıklamasından (`snippet.description`) türetilen kalite sinyalleri. Açıklama metni 5 KB'ye kadar olabildiğinden cache'te **ham metin saklanmaz** — sadece türetilmiş istatistikler (`length`, `chapterCount`, `urlCount`, `hashtagCount`, `sponsorMentions`, `ctaMentions`) saklanır.
+
+Sinyaller:
+- **Uzunluk** — ~150-2000 karakter aralığı en yüksek skor; çok kısa (<30) düşük effort, çok uzun (>5000) link dump sinyali
+- **Auto-chapter sayısı** — `0:00 Intro`, `1:23 Konu` formatlı timestamp satırları sayılır (min 2 → chapter list kabul edilir). Yapılandırılmış authoring güçlü pozitif sinyal.
+- **URL sayısı** — 0-3 normal, 8+ link spam penalty'si
+- **Hashtag sayısı** — ≥8 hashtag → SEO spam göstergesi
+- **CTA + sponsor dili** — "use code", "subscribe", "abone ol", "indirim kodu" vb. ifadeler her biri için küçük penalty
+
+Skor formülü: `(lengthScore × 0.45) + (chapterScore × 0.55) - linkPenalty - hashtagPenalty - ctaPenalty`, [0,100]'e clamp.
+
+API çağrısı zaten `part=snippet` istiyor → ek quota yok, ek network yok. Description'ı olmayan veya boş olan videolarda faktör otomatik atlanır.
 
 ### DeArrow community başlık sinyali
 

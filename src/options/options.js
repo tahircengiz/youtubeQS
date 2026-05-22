@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, MESSAGES, DAILY_QUOTA_LIMIT } from "../shared/constan
 
 const $ = (id) => document.getElementById(id);
 
-const weightKeys = ["engagement", "sentiment", "discussion", "channelPerf", "channelTrust", "replayValue"];
+const weightKeys = ["engagement", "sentiment", "discussion", "channelPerf", "channelTrust", "replayValue", "descriptionQuality"];
 const thresholdKeys = ["green", "yellow", "orange"];
 
 const showKeys = ["showOnHome", "showOnSearch", "showOnWatch", "showOnSidebar", "showOnChannel"];

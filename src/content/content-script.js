@@ -36,8 +36,9 @@
     channelPerf: "Channel perf.",
     channelTrust: "Channel trust",
     replayValue: "Most Replayed",
+    descriptionQuality: "Description",
   };
-  const FACTOR_ORDER = ["engagement", "sentiment", "discussion", "channelPerf", "channelTrust", "replayValue"];
+  const FACTOR_ORDER = ["engagement", "sentiment", "discussion", "channelPerf", "channelTrust", "replayValue", "descriptionQuality"];
 
   console.log("[yqs] content script loaded on", location.href);
 

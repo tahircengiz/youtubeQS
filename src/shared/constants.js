@@ -1,10 +1,11 @@
 export const DEFAULT_WEIGHTS = {
-  engagement: 0.27,
-  sentiment: 0.225,
-  discussion: 0.09,
-  channelPerf: 0.135,
-  channelTrust: 0.18,
-  replayValue: 0.10,
+  engagement: 0.25,
+  sentiment: 0.21,
+  discussion: 0.08,
+  channelPerf: 0.12,
+  channelTrust: 0.17,
+  replayValue: 0.09,
+  descriptionQuality: 0.08,
 };
 
 export const WEIGHT_LABELS = {
@@ -14,6 +15,7 @@ export const WEIGHT_LABELS = {
   channelPerf: "Kanal Performansı (kanal ort. ×)",
   channelTrust: "Kanal Güvenirliği (abone, yaş)",
   replayValue: "Most Replayed (replay value)",
+  descriptionQuality: "Description (chapters, link spam, CTA)",
 };
 
 export const DEFAULT_THRESHOLDS = {

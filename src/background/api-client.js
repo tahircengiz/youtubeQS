@@ -1,5 +1,6 @@
 import { API_BATCH_SIZE } from "../shared/constants.js";
 import { consumeQuota, hasQuota } from "./quota-tracker.js";
+import { analyzeDescription } from "./description-quality.js";
 
 const BASE_URL = "https://www.googleapis.com/youtube/v3";
 
@@ -42,6 +43,10 @@ function parseVideoItem(item) {
     categoryId: snippet.categoryId,
     defaultLanguage: snippet.defaultLanguage || snippet.defaultAudioLanguage || null,
     tags: snippet.tags || [],
+    // Description text is large (~5 KB) and we cache thousands of videos,
+    // so we analyze it once and store only the derived stats. The raw
+    // description string is intentionally dropped here.
+    descriptionStats: analyzeDescription(snippet.description || ""),
     duration: details.duration,
     caption: details.caption === "true",
     viewCount: parseInt(stats.viewCount || "0", 10),

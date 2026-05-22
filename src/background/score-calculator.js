@@ -1,3 +1,5 @@
+import { computeDescriptionQualityScore as _computeDescriptionQualityScore } from "./description-quality.js";
+
 function clamp(x, min, max) {
   if (isNaN(x)) return min;
   return Math.max(min, Math.min(max, x));
@@ -110,6 +112,14 @@ function computeChannelPerfScore(video, channel) {
     [50.0, 100],
   ]);
   return { ratio, channelAvg, score };
+}
+
+function computeDescriptionScore(stats) {
+  if (!stats || !stats.hasDescription) return null;
+  // Defer the actual math to the dedicated module to keep this file focused
+  // on cross-factor orchestration. Imported below.
+  const result = _computeDescriptionQualityScore(stats);
+  return result;
 }
 
 function computeReplayValueScore(heatmapStats) {
@@ -244,6 +254,7 @@ export function computeScore({ video, channel, dislikeCount, weights, clickbait,
     channelPerf: computeChannelPerfScore(video, channel),
     channelTrust: computeChannelTrustScore(channel),
     replayValue: computeReplayValueScore(heatmapStats),
+    descriptionQuality: computeDescriptionScore(video.descriptionStats),
   };
 
   const usedFactors = {};
