@@ -987,10 +987,15 @@
     const videoId = currentWatchVideoId();
     if (!videoId) { lastWatchId = null; clearSponsorTimeline(); return; }
     if (videoId === lastWatchId) { ensureWatchPanel(videoId); return; }
-    lastWatchId = videoId;
-    clearSponsorTimeline();
+    // ensureWatchPanel returns null when YouTube's title element isn't on the
+    // page yet (early SPA navigation race). If we set lastWatchId before that
+    // check we permanently lock out the score request — the next call hits the
+    // videoId === lastWatchId branch and never retries. Commit lastWatchId only
+    // after we successfully create the panel.
     const panel = ensureWatchPanel(videoId);
     if (!panel) return;
+    lastWatchId = videoId;
+    clearSponsorTimeline();
     requestScores([videoId]);
   }
 
