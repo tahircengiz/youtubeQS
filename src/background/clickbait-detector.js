@@ -1,0 +1,112 @@
+const CLICKBAIT_PHRASES = [
+  { re: /\b(you\s*won['’]?t\s*believe|wait\s*for\s*it|gone\s*wrong|gone\s*sexual)\b/i, weight: 22, label: "curiosity-gap" },
+  { re: /\b(shocking|insane|epic|mind[\s-]*blow|unbelievable|incredible)\b/i, weight: 15, label: "abartı" },
+  { re: /\b(doctors?\s+hate|they\s+don['’]?t\s+want\s+you|the\s+truth\s+about)\b/i, weight: 25, label: "komplo söylem" },
+  { re: /\b(this\s+changed\s+everything|what\s+happened\s+next|gone\s+wrong)\b/i, weight: 18, label: "tease" },
+  { re: /\b(must\s+watch|asla|must\s+see)\b/i, weight: 10, label: "imperatif" },
+
+  { re: /\binanmayacaks[ıi]n[ıi]z?\b/i, weight: 22, label: "curiosity-gap" },
+  { re: /\b(şok|şoke|akl[ıi]n[ıi]z?\s*duracak|şaşk[ıi]na\s*dön)/i, weight: 20, label: "şok söylemi" },
+  { re: /\bbiliyor\s*muydunuz\b/i, weight: 12, label: "tease" },
+  { re: /\b(gerçek|s[ıi]r|gizem|gizemli)\s+(ortaya|aç[ıi]kland[ıi]|burada)/i, weight: 22, label: "sır/gerçek tease" },
+  { re: /\b(asla|sak[ıi]n|kesinlikle)\s+(yapma|alma|izleme)/i, weight: 15, label: "negatif imperatif" },
+  { re: /\b(müthiş|inan[ıi]lmaz|olay|efsane)\b/i, weight: 10, label: "abartı" },
+  { re: /\b(kimse\s+anlatmam[ıi]ş|kimsenin\s+söylemediği|saklad[ıi]klar[ıi])\b/i, weight: 22, label: "komplo söylem" },
+  { re: /\bbunu\s+(izle|gör|izlemek\s+zorundas[ıi]n)/i, weight: 15, label: "imperatif" },
+];
+
+const LIST_PATTERN = /^\s*(top\s+)?\d{1,2}\s+(reasons?|things?|ways?|nedenleri?|şeyler?|yol)/i;
+const BRACKETED_TEASE = /\[(must\s+watch|önemli|şok|gizli|son\s+dakika)\]/i;
+const CLICKBAIT_PUNCT = /[!?]{3,}|[\!\?][\!\?]/;
+
+function countEmojis(s) {
+  if (!s) return 0;
+  const re = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}]/gu;
+  const m = s.match(re);
+  return m ? m.length : 0;
+}
+
+function capsRatio(title) {
+  if (!title) return 0;
+  const letters = title.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü]/g, "");
+  if (letters.length < 10) return 0;
+  const upper = letters.replace(/[^A-ZÇĞİÖŞÜ]/g, "").length;
+  return upper / letters.length;
+}
+
+export function analyzeClickbait(video) {
+  const title = video?.title || "";
+  const tags = Array.isArray(video?.tags) ? video.tags : [];
+
+  let score = 0;
+  const flags = [];
+
+  for (const p of CLICKBAIT_PHRASES) {
+    if (p.re.test(title)) {
+      score += p.weight;
+      flags.push({ code: "PHRASE_" + p.label.toUpperCase().replace(/[^A-Z0-9]/g, "_"), note: `Başlıkta "${p.label}" ifadesi` });
+    }
+  }
+
+  const caps = capsRatio(title);
+  if (caps >= 0.7) {
+    score += 22;
+    flags.push({ code: "ALL_CAPS_HEAVY", note: `Başlık ${Math.round(caps * 100)}% büyük harf` });
+  } else if (caps >= 0.45) {
+    score += 12;
+    flags.push({ code: "ALL_CAPS_MOD", note: `Başlık ${Math.round(caps * 100)}% büyük harf` });
+  }
+
+  if (CLICKBAIT_PUNCT.test(title)) {
+    score += 10;
+    flags.push({ code: "EXCESS_PUNCT", note: "Aşırı !? noktalama" });
+  }
+
+  const emojis = countEmojis(title);
+  if (emojis >= 4) {
+    score += 15;
+    flags.push({ code: "EMOJI_FLOOD", note: `${emojis} emoji başlıkta` });
+  } else if (emojis === 3) {
+    score += 8;
+    flags.push({ code: "EMOJI_MANY", note: `3 emoji başlıkta` });
+  }
+
+  if (LIST_PATTERN.test(title)) {
+    score += 6;
+    flags.push({ code: "LIST_OPENER", note: "Liste başlığı (Top N / 10 Şey)" });
+  }
+
+  if (BRACKETED_TEASE.test(title)) {
+    score += 12;
+    flags.push({ code: "BRACKETED_TEASE", note: "Köşeli parantez içinde tease" });
+  }
+
+  if (tags.length >= 30) {
+    score += 10;
+    flags.push({ code: "TAG_SPAM", note: `${tags.length} tag (SEO clickbait riski)` });
+  } else if (tags.length >= 20) {
+    score += 5;
+    flags.push({ code: "TAG_MANY", note: `${tags.length} tag` });
+  }
+
+  if (title.length > 100) {
+    score += 5;
+    flags.push({ code: "TITLE_LONG", note: `Başlık ${title.length} karakter` });
+  }
+
+  score = Math.min(100, score);
+
+  let tier;
+  if (score >= 50) tier = "high";
+  else if (score >= 25) tier = "medium";
+  else tier = "low";
+
+  return { score, tier, flags };
+}
+
+export function clickbaitPenalty(clickbait) {
+  if (!clickbait) return 0;
+  if (clickbait.tier === "high") return 15;
+  if (clickbait.tier === "medium") return 7;
+  return 0;
+}

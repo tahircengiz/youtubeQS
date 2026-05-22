@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>YT Quality Score</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      width: 300px;
+      padding: 14px 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      color: #1d1d1f;
+      background: #fff;
+    }
+    h1 {
+      font-size: 14px;
+      margin: 0 0 10px;
+      font-weight: 600;
+    }
+    h2 {
+      font-size: 12px;
+      font-weight: 600;
+      margin: 14px 0 6px;
+      color: #6e6e73;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 0;
+    }
+    .status {
+      font-size: 11.5px;
+      color: #6e6e73;
+    }
+    .status.ok { color: #1a8c2c; }
+    .status.warn { color: #e07a00; }
+    .status.err { color: #c0392b; }
+
+    button {
+      width: 100%;
+      padding: 8px;
+      margin-top: 12px;
+      border: none;
+      border-radius: 6px;
+      background: #0066cc;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    button:hover { background: #0055aa; }
+
+    label.toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 0;
+      cursor: pointer;
+      user-select: none;
+    }
+    label.toggle.disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .slider-block {
+      padding: 4px 0;
+    }
+    .slider-block.disabled {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+    .slider-block .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .slider-block .slider-row input[type="range"] {
+      flex: 1;
+    }
+    .slider-block .slider-row .value {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      min-width: 26px;
+      text-align: right;
+    }
+    .slider-block .slider-label {
+      font-size: 11.5px;
+      color: #6e6e73;
+      margin-bottom: 2px;
+    }
+
+    .divider {
+      height: 1px;
+      background: #e5e5ea;
+      margin: 10px 0 4px;
+    }
+  </style>
+</head>
+<body>
+  <h1>YT Quality Score</h1>
+
+  <label class="toggle">
+    <input type="checkbox" id="enabled" />
+    <span>Eklenti etkin</span>
+  </label>
+
+  <h2>Düşük puanlı videoları gizle</h2>
+  <label class="toggle">
+    <input type="checkbox" id="hideFilterEnabled" />
+    <span>Filtreyi etkinleştir</span>
+  </label>
+
+  <div id="filterSliderBlock" class="slider-block disabled">
+    <div class="slider-label">Bu skorun altını gizle</div>
+    <div class="slider-row">
+      <input type="range" id="hideBelowScore" min="0" max="80" />
+      <span class="value" id="hideBelowScore-val">40</span>
+    </div>
+  </div>
+
+  <label class="toggle" id="lowConfWrap">
+    <input type="checkbox" id="hideLowConfidence" />
+    <span>Düşük güvenli olanı da gizle</span>
+  </label>
+
+  <div class="divider"></div>
+
+  <div class="row">
+    <span>API key</span>
+    <span class="status" id="apiKeyStatus">—</span>
+  </div>
+  <div class="row">
+    <span>Quota</span>
+    <span class="status" id="quotaStatus">—</span>
+  </div>
+
+  <button id="openOptions">Ayarları aç</button>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

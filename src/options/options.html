@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>YouTube Quality Score — Ayarlar</title>
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <main class="container">
+    <h1>YouTube Quality Score</h1>
+    <p class="subtitle">YouTube videolarını herkese açık metriklerle puanlar.</p>
+
+    <section class="card">
+      <h2>API Key</h2>
+      <p class="hint">
+        YouTube Data API v3 anahtarınızı girin.
+        <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">
+          Google Cloud Console'dan al
+        </a>
+      </p>
+      <div class="row">
+        <input type="password" id="apiKey" placeholder="AIza..." autocomplete="off" />
+        <button id="toggleApiKeyVisibility" class="ghost">Göster</button>
+      </div>
+      <div id="apiKeyStatus" class="status"></div>
+    </section>
+
+    <section class="card">
+      <h2>Genel</h2>
+      <label class="toggle">
+        <input type="checkbox" id="enabled" />
+        <span>Eklenti açık</span>
+      </label>
+      <label class="toggle">
+        <input type="checkbox" id="useReturnYouTubeDislike" />
+        <span>Return YouTube Dislike API'sini kullan (tahmini dislike sayısı)</span>
+      </label>
+      <label class="toggle">
+        <input type="checkbox" id="useSponsorBlock" />
+        <span>SponsorBlock API'sini kullan (sponsor / intro / outro tespiti)</span>
+      </label>
+    </section>
+
+    <section class="card">
+      <h2>Nerede gösterilsin?</h2>
+      <label class="toggle"><input type="checkbox" id="showOnHome" /><span>Ana sayfa</span></label>
+      <label class="toggle"><input type="checkbox" id="showOnSearch" /><span>Arama sonuçları</span></label>
+      <label class="toggle"><input type="checkbox" id="showOnWatch" /><span>Video izleme sayfası</span></label>
+      <label class="toggle"><input type="checkbox" id="showOnSidebar" /><span>Önerilen (sidebar)</span></label>
+      <label class="toggle"><input type="checkbox" id="showOnChannel" /><span>Kanal sayfası</span></label>
+    </section>
+
+    <section class="card">
+      <h2>Ağırlıklar</h2>
+      <p class="hint">Skor hesaplamada her metriğin ağırlığı. Otomatik normalize edilir.</p>
+      <div class="slider-row">
+        <label>Engagement Rate (likes/views)</label>
+        <input type="range" id="w-engagement" min="0" max="100" />
+        <span class="value" id="w-engagement-val">30%</span>
+      </div>
+      <div class="slider-row">
+        <label>Like Sentiment (RYD)</label>
+        <input type="range" id="w-sentiment" min="0" max="100" />
+        <span class="value" id="w-sentiment-val">25%</span>
+      </div>
+      <div class="slider-row">
+        <label>Discussion (yorum yoğunluğu)</label>
+        <input type="range" id="w-discussion" min="0" max="100" />
+        <span class="value" id="w-discussion-val">10%</span>
+      </div>
+      <div class="slider-row">
+        <label>Kanal Performansı</label>
+        <input type="range" id="w-channelPerf" min="0" max="100" />
+        <span class="value" id="w-channelPerf-val">15%</span>
+      </div>
+      <div class="slider-row">
+        <label>Kanal Güvenirliği (abone × yaş)</label>
+        <input type="range" id="w-channelTrust" min="0" max="100" />
+        <span class="value" id="w-channelTrust-val">20%</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Renk Eşikleri</h2>
+      <div class="slider-row">
+        <label>🟢 Yeşil ≥</label>
+        <input type="range" id="t-green" min="0" max="100" />
+        <span class="value" id="t-green-val">80</span>
+      </div>
+      <div class="slider-row">
+        <label>🟡 Sarı ≥</label>
+        <input type="range" id="t-yellow" min="0" max="100" />
+        <span class="value" id="t-yellow-val">50</span>
+      </div>
+      <div class="slider-row">
+        <label>🟠 Turuncu ≥</label>
+        <input type="range" id="t-orange" min="0" max="100" />
+        <span class="value" id="t-orange-val">30</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Filtre — Düşük puanlı videoları gizle</h2>
+      <p class="hint">Belirlenen skorun altındaki videolar feed'de gizlenir. Tamamen lokal, video YouTube'dan silinmez.</p>
+      <label class="toggle">
+        <input type="checkbox" id="hideFilterEnabled" />
+        <span>Filtreyi etkinleştir</span>
+      </label>
+      <div class="slider-row">
+        <label>Bu skorun altını gizle</label>
+        <input type="range" id="hideBelowScore" min="0" max="80" />
+        <span class="value" id="hideBelowScore-val">40</span>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="hideLowConfidence" />
+        <span>Düşük güvenli videoları da gizle (yetersiz veri)</span>
+      </label>
+    </section>
+
+    <section class="card">
+      <h2>İzlenmiş videolar</h2>
+      <p class="hint">YouTube'un thumbnail altındaki progress bar'ından okur. Aynı videoları tekrar tekrar görme.</p>
+      <label class="toggle">
+        <input type="checkbox" id="hideWatched" />
+        <span>%90+ izlenmiş videoları gizle</span>
+      </label>
+      <label class="toggle">
+        <input type="checkbox" id="dimWatched" />
+        <span>Kısmen izlenmişleri soluk göster</span>
+      </label>
+    </section>
+
+    <section class="card">
+      <h2>SponsorBlock timeline</h2>
+      <label class="toggle">
+        <input type="checkbox" id="enableSponsorTimeline" />
+        <span>Video player'daki progress bar'a sponsor/intro/outro segmentlerini overlay et</span>
+      </label>
+    </section>
+
+    <section class="card">
+      <h2>Cache & Quota</h2>
+      <div id="quotaInfo" class="info">Yükleniyor…</div>
+      <div class="row">
+        <button id="clearCache" class="ghost">Cache'i temizle</button>
+        <button id="resetDefaults" class="ghost">Varsayılanlara dön</button>
+      </div>
+    </section>
+
+    <div class="footer">
+      <button id="save" class="primary">Kaydet</button>
+      <span id="saveStatus" class="status"></span>
+    </div>
+  </main>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

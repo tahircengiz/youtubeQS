@@ -1,0 +1,341 @@
+import { MESSAGES, STORAGE_KEYS } from "../shared/constants.js";
+import { getSettings } from "../shared/storage.js";
+import { fetchVideos, fetchChannels, validateApiKey } from "./api-client.js";
+import { fetchDislikes } from "./dislike-client.js";
+import { fetchSponsorBlock, summarizeSegments } from "./sponsorblock-client.js";
+import { analyzeClickbait } from "./clickbait-detector.js";
+import {
+  getMany as cacheGetMany,
+  setMany as cacheSetMany,
+  clearAll as cacheClearAll,
+} from "./cache.js";
+import { getQuota } from "./quota-tracker.js";
+import { computeScore, tierFor } from "./score-calculator.js";
+
+chrome.runtime.onInstalled.addListener((details) => {
+  if (details.reason === "install") {
+    chrome.runtime.openOptionsPage();
+  }
+});
+
+// ===== Per-channel score index =====
+
+const MAX_PER_CHANNEL = 50;
+const channelScoreIndex = {};
+let channelIndexLoaded = false;
+let channelIndexSaveTimer = null;
+
+async function loadChannelIndex() {
+  if (channelIndexLoaded) return;
+  const res = await chrome.storage.local.get(STORAGE_KEYS.channelIndex);
+  Object.assign(channelScoreIndex, res?.[STORAGE_KEYS.channelIndex] || {});
+  channelIndexLoaded = true;
+}
+
+function scheduleChannelIndexSave() {
+  if (channelIndexSaveTimer) return;
+  channelIndexSaveTimer = setTimeout(() => {
+    channelIndexSaveTimer = null;
+    chrome.storage.local.set({ [STORAGE_KEYS.channelIndex]: channelScoreIndex }).catch(() => {});
+  }, 3000);
+}
+
+function addToChannelIndex(channelId, videoId, score, title, channelTitle) {
+  if (!channelId || score === null || score === undefined) return;
+  if (!channelScoreIndex[channelId]) channelScoreIndex[channelId] = { title: channelTitle, videos: [] };
+  channelScoreIndex[channelId].title = channelTitle || channelScoreIndex[channelId].title;
+  const arr = channelScoreIndex[channelId].videos;
+  const existing = arr.findIndex((e) => e.videoId === videoId);
+  if (existing >= 0) arr.splice(existing, 1);
+  arr.unshift({ videoId, score, title, timestamp: Date.now() });
+  if (arr.length > MAX_PER_CHANNEL) arr.length = MAX_PER_CHANNEL;
+  scheduleChannelIndexSave();
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (!message || !message.type) return false;
+
+  switch (message.type) {
+    case MESSAGES.SCORE_REQUEST:
+      handleScoreRequest(message.videoIds || [])
+        .then((scores) => sendResponse({ ok: true, scores }))
+        .catch((err) => {
+          console.error("[yqs] SCORE_REQUEST failed", err);
+          sendResponse({ ok: false, error: err.message, code: err.code });
+        });
+      return true;
+
+    case MESSAGES.GET_QUOTA:
+      getQuota()
+        .then((q) => sendResponse({ ok: true, used: q.used, limit: q.limit }))
+        .catch((err) => sendResponse({ ok: false, error: err.message }));
+      return true;
+
+    case MESSAGES.CLEAR_CACHE:
+      cacheClearAll()
+        .then(() => sendResponse({ ok: true }))
+        .catch((err) => sendResponse({ ok: false, error: err.message }));
+      return true;
+
+    case "VALIDATE_API_KEY":
+      validateApiKey(message.apiKey || "")
+        .then((result) => sendResponse(result))
+        .catch((err) => sendResponse({ ok: false, error: err.message }));
+      return true;
+
+    case MESSAGES.GET_CHANNEL_INFO:
+      handleChannelInfoRequest(message.channelId, message.fetchChannelData)
+        .then((info) => sendResponse({ ok: true, info }))
+        .catch((err) => sendResponse({ ok: false, error: err.message }));
+      return true;
+
+    default:
+      return false;
+  }
+});
+
+async function handleChannelInfoRequest(channelId, fetchChannelData) {
+  if (!channelId) return null;
+  await loadChannelIndex();
+  const settings = await getSettings();
+
+  let channel = null;
+  const cached = await cacheGetMany("channel", [channelId]);
+  if (cached.hits[channelId]) {
+    channel = cached.hits[channelId];
+  } else if (fetchChannelData && settings.apiKey) {
+    try {
+      const fetched = await fetchChannels([channelId], settings.apiKey);
+      if (fetched[channelId]) {
+        channel = fetched[channelId];
+        await cacheSetMany("channel", { [channelId]: channel });
+      }
+    } catch {}
+  }
+
+  const indexEntry = channelScoreIndex[channelId] || null;
+  const videos = indexEntry?.videos || [];
+  const avg = videos.length > 0
+    ? Math.round(videos.reduce((s, v) => s + v.score, 0) / videos.length)
+    : null;
+  const top = videos.slice().sort((a, b) => b.score - a.score).slice(0, 3);
+
+  return {
+    channelId,
+    channelTitle: indexEntry?.title || channel?.title || null,
+    channel,
+    cachedVideoCount: videos.length,
+    averageScore: avg,
+    topVideos: top,
+    isBlocked: (settings.blockedChannels || []).includes(channelId),
+    isFavorited: (settings.favoriteChannels || []).includes(channelId),
+  };
+}
+
+async function loadVideos(videoIds, apiKey) {
+  const { hits, misses } = await cacheGetMany("video", videoIds);
+  const result = { ...hits };
+  const errors = {};
+
+  if (misses.length === 0) return { videos: result, errors };
+
+  try {
+    const fetched = await fetchVideos(misses, apiKey);
+    if (Object.keys(fetched).length > 0) {
+      await cacheSetMany("video", fetched);
+    }
+    Object.assign(result, fetched);
+    for (const id of misses) {
+      if (!fetched[id]) errors[id] = { error: "NOT_FOUND" };
+    }
+  } catch (err) {
+    const code = err.code === "QUOTA_EXCEEDED" ? "QUOTA_EXCEEDED" : "API_ERROR";
+    for (const id of misses) {
+      errors[id] = { error: code, message: err.message };
+    }
+  }
+
+  return { videos: result, errors };
+}
+
+async function loadChannels(channelIds, apiKey) {
+  if (channelIds.length === 0) return {};
+  const { hits, misses } = await cacheGetMany("channel", channelIds);
+  const result = { ...hits };
+
+  if (misses.length === 0) return result;
+
+  try {
+    const fetched = await fetchChannels(misses, apiKey);
+    if (Object.keys(fetched).length > 0) {
+      await cacheSetMany("channel", fetched);
+    }
+    Object.assign(result, fetched);
+  } catch (err) {
+    console.warn("[yqs] channel fetch failed:", err.message);
+  }
+  return result;
+}
+
+async function loadDislikes(videoIds) {
+  if (videoIds.length === 0) return {};
+  const { hits, misses } = await cacheGetMany("dislike", videoIds);
+  const result = { ...hits };
+
+  if (misses.length === 0) return result;
+
+  const fetched = await fetchDislikes(misses);
+  const toCache = {};
+  for (const id of misses) {
+    if (fetched[id]) {
+      toCache[id] = fetched[id];
+      result[id] = fetched[id];
+    } else {
+      result[id] = null;
+    }
+  }
+  if (Object.keys(toCache).length > 0) {
+    await cacheSetMany("dislike", toCache);
+  }
+  return result;
+}
+
+async function loadSponsorBlock(videoIds) {
+  if (videoIds.length === 0) return {};
+  const { hits, misses } = await cacheGetMany("sponsorblock", videoIds);
+  const result = { ...hits };
+
+  if (misses.length === 0) return result;
+
+  const fetched = await fetchSponsorBlock(misses);
+  const toCache = {};
+  for (const id of misses) {
+    if (fetched[id]) {
+      toCache[id] = fetched[id];
+      result[id] = fetched[id];
+    } else {
+      result[id] = null;
+    }
+  }
+  if (Object.keys(toCache).length > 0) {
+    await cacheSetMany("sponsorblock", toCache);
+  }
+  return result;
+}
+
+function isUnscorable(video) {
+  if (!video) return true;
+  if (video.liveBroadcastContent && video.liveBroadcastContent !== "none") return true;
+  if (video.viewCount < 100) return true;
+  return false;
+}
+
+function unscorableReason(video) {
+  if (!video) return "NO_DATA";
+  if (video.liveBroadcastContent && video.liveBroadcastContent !== "none") return "LIVE";
+  if (video.viewCount < 100) return "LOW_VIEWS";
+  return "INSUFFICIENT_DATA";
+}
+
+async function handleScoreRequest(videoIds) {
+  if (videoIds.length === 0) return {};
+
+  const settings = await getSettings();
+  if (!settings.enabled) return {};
+  if (!settings.apiKey) {
+    return Object.fromEntries(videoIds.map((id) => [id, { error: "NO_API_KEY" }]));
+  }
+
+  await loadChannelIndex();
+
+  const unique = [...new Set(videoIds)];
+  const { videos, errors } = await loadVideos(unique, settings.apiKey);
+
+  const channelIds = [...new Set(
+    Object.values(videos).map((v) => v.channelId).filter(Boolean)
+  )];
+
+  const scorableIds = Object.entries(videos)
+    .filter(([_, v]) => !isUnscorable(v))
+    .map(([id]) => id);
+
+  const [channels, dislikes, sponsorBlock] = await Promise.all([
+    loadChannels(channelIds, settings.apiKey),
+    settings.useReturnYouTubeDislike ? loadDislikes(scorableIds) : Promise.resolve({}),
+    settings.useSponsorBlock ? loadSponsorBlock(scorableIds) : Promise.resolve({}),
+  ]);
+
+  const out = {};
+  for (const id of unique) {
+    if (errors[id]) {
+      out[id] = errors[id];
+      continue;
+    }
+    const video = videos[id];
+    if (!video) {
+      out[id] = { error: "NOT_FOUND" };
+      continue;
+    }
+
+    const base = {
+      title: video.title,
+      channelTitle: video.channelTitle,
+      viewCount: video.viewCount,
+      likeCount: video.likeCount,
+      commentCount: video.commentCount,
+      publishedAt: video.publishedAt,
+      liveBroadcastContent: video.liveBroadcastContent,
+      videoTopics: video.topicCategories || [],
+      madeForKids: !!video.madeForKids,
+      channelCountry: null,
+      channelTopics: [],
+    };
+
+    if (isUnscorable(video)) {
+      out[id] = { ...base, score: null, confidence: 0, unscorable: unscorableReason(video) };
+      continue;
+    }
+
+    const channel = channels[video.channelId];
+    if (channel) {
+      base.channelCountry = channel.country || null;
+      base.channelTopics = channel.topicCategories || [];
+    }
+    const dislikeData = dislikes[id];
+    const sb = sponsorBlock[id];
+    const durationSecondsForSummary = (() => {
+      const iso = video.duration;
+      if (!iso || typeof iso !== "string") return null;
+      const m = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+      if (!m) return null;
+      return (parseInt(m[1] || 0, 10) * 3600) + (parseInt(m[2] || 0, 10) * 60) + parseInt(m[3] || 0, 10);
+    })();
+    const sponsorSummary = sb ? summarizeSegments(sb, durationSecondsForSummary) : null;
+    const clickbait = analyzeClickbait(video);
+
+    const result = computeScore({
+      video,
+      channel,
+      dislikeCount: dislikeData?.dislikes ?? null,
+      weights: settings.weights,
+      clickbait,
+      sponsorSummary,
+    });
+
+    out[id] = {
+      ...base,
+      channelId: video.channelId,
+      score: result.score,
+      confidence: result.confidence,
+      confidenceTier: result.confidenceTier,
+      tier: tierFor(result.score, settings.thresholds),
+      details: result.details,
+    };
+
+    if (result.score !== null && result.score !== undefined) {
+      addToChannelIndex(video.channelId, id, result.score, video.title, video.channelTitle);
+    }
+  }
+
+  return out;
+}

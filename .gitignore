@@ -1,0 +1,42 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Linux
+*~
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Node (future-proof, even though we use vanilla JS)
+node_modules/
+package-lock.json
+yarn.lock
+
+# Build outputs / packaging
+dist/
+build/
+*.zip
+*.crx
+*.pem
+
+# Logs
+*.log
+
+# Local secrets (none right now, but in case anyone forks)
+.env
+.env.local
+.env.*.local
+
+# OS / misc
+.cache/
