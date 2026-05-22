@@ -61,6 +61,7 @@ export const DEFAULT_SETTINGS = {
   useSponsorBlock: true,
   useMostReplayed: true,
   useDeArrow: true,
+  useDeArrowThumbnails: false,
   weights: DEFAULT_WEIGHTS,
   thresholds: DEFAULT_THRESHOLDS,
   showOnHome: true,

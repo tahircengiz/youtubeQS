@@ -11,7 +11,8 @@
     "https://www.youtube.com/*",
     "https://www.googleapis.com/youtube/v3/*",
     "https://returnyoutubedislikeapi.com/*",
-    "https://sponsor.ajay.app/*"
+    "https://sponsor.ajay.app/*",
+    "https://dearrow-thumb.ajay.app/*"
   ],
   "background": {
     "service_worker": "src/background/service-worker.js",

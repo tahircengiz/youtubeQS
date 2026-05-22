@@ -7,7 +7,7 @@ const weightKeys = ["engagement", "sentiment", "discussion", "channelPerf", "cha
 const thresholdKeys = ["green", "yellow", "orange"];
 
 const showKeys = ["showOnHome", "showOnSearch", "showOnWatch", "showOnSidebar", "showOnChannel"];
-const toggleKeys = ["enabled", "useReturnYouTubeDislike", "useSponsorBlock", "useMostReplayed", "useDeArrow", "hideFilterEnabled", "hideLowConfidence", "hideWatched", "dimWatched", "enableSponsorTimeline", ...showKeys];
+const toggleKeys = ["enabled", "useReturnYouTubeDislike", "useSponsorBlock", "useMostReplayed", "useDeArrow", "useDeArrowThumbnails", "hideFilterEnabled", "hideLowConfidence", "hideWatched", "dimWatched", "enableSponsorTimeline", ...showKeys];
 
 async function load() {
   const settings = await getSettings();

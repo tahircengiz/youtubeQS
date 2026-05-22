@@ -667,11 +667,50 @@
     }
   }
 
+  const DEARROW_THUMB_BASE = "https://dearrow-thumb.ajay.app/api/v1/getThumbnail";
+
+  function applyDearrowThumbnail(badge, videoId, alt) {
+    if (!alt) return;
+    // Community voted for the YouTube default — leave the original thumb.
+    if (alt.useYouTubeDefault) return;
+    if (typeof alt.timestamp !== "number" || !Number.isFinite(alt.timestamp)) return;
+
+    const link = badge.closest("a[href*='/watch?v=']");
+    if (!link) return;
+    if (link.dataset.yqsDearrowThumb === videoId) return; // already swapped
+
+    const img = link.querySelector("img");
+    if (!img) return;
+
+    // Save originals so the onerror handler (and future revert) can restore.
+    if (img.dataset.yqsOrigSrc === undefined) {
+      img.dataset.yqsOrigSrc = img.src || "";
+      img.dataset.yqsOrigSrcset = img.srcset || "";
+    }
+    const url = `${DEARROW_THUMB_BASE}?videoID=${encodeURIComponent(videoId)}&time=${encodeURIComponent(alt.timestamp)}`;
+    img.onerror = () => {
+      // DeArrow service / keyframe missing → quietly revert to the YouTube thumb.
+      if (img.dataset.yqsOrigSrc) {
+        img.src = img.dataset.yqsOrigSrc;
+        img.srcset = img.dataset.yqsOrigSrcset || "";
+      }
+      img.onerror = null;
+    };
+    img.src = url;
+    img.srcset = ""; // YouTube's responsive srcset would otherwise undo us
+    link.dataset.yqsDearrowThumb = videoId;
+  }
+
   function applyScores(scores) {
     for (const [videoId, data] of Object.entries(scores)) {
       const badges = pendingBadges.get(videoId) || [];
+      const altThumb = data?.details?.dearrow?.alternativeThumbnail;
       for (const badge of badges) {
-        if (document.body.contains(badge)) renderBadge(badge, data);
+        if (!document.body.contains(badge)) continue;
+        renderBadge(badge, data);
+        if (settings.useDeArrowThumbnails && altThumb) {
+          applyDearrowThumbnail(badge, videoId, altThumb);
+        }
       }
       pendingBadges.delete(videoId);
       if (videoId === currentWatchVideoId()) {
