@@ -43,7 +43,10 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["src/content/heatmap-extractor.js"],
+      "resources": [
+        "src/content/heatmap-extractor.js",
+        "src/content/player-bridge.js"
+      ],
       "matches": ["https://www.youtube.com/*"]
     }
   ]

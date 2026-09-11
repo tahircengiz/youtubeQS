@@ -52,22 +52,62 @@ async function loadAll() {
 function computeChannelStats(idx) {
   const channels = [];
   const allScores = [];
+  const allEntries = [];
   for (const [chId, info] of Object.entries(idx)) {
     const videos = info?.videos || [];
     if (videos.length === 0) continue;
     const scores = videos.map((v) => v.score).filter((s) => typeof s === "number");
     if (scores.length === 0) continue;
     const replayScores = videos.map((v) => v.replayScore).filter((s) => typeof s === "number");
+    // Videos are stored most-recent-first; reverse for a chronological trend.
+    const trend = videos
+      .slice(0, 15)
+      .map((v) => v.score)
+      .filter((s) => typeof s === "number")
+      .reverse();
     channels.push({
       id: chId,
       title: info.title || chId,
       count: scores.length,
       avgScore: mean(scores),
       replayAvg: replayScores.length >= 3 ? mean(replayScores) : null,
+      trend,
     });
     allScores.push(...scores);
+    allEntries.push(...videos);
   }
-  return { channels, allScores };
+  return { channels, allScores, allEntries };
+}
+
+// Compact inline SVG sparkline of recent scores. Returns markup safe to embed
+// in tables / hover cards. Range fixed 0–100 so cross-channel comparisons are
+// visually consistent (a 60→80 channel doesn't look as steep as a 20→40 one).
+function sparkline(values, opts = {}) {
+  const w = opts.width || 80;
+  const h = opts.height || 24;
+  if (!values || values.length < 2) {
+    return `<span class="spark-empty" title="Yeterli veri yok">—</span>`;
+  }
+  const n = values.length;
+  const step = w / (n - 1);
+  const pts = values.map((v, i) => {
+    const x = (i * step).toFixed(1);
+    const y = (h - (Math.max(0, Math.min(100, v)) / 100) * h).toFixed(1);
+    return `${x},${y}`;
+  }).join(" ");
+  const last = values[n - 1];
+  const lastY = (h - (Math.max(0, Math.min(100, last)) / 100) * h).toFixed(1);
+  // Color the line by the trend (last-vs-first slope) for a quick read.
+  const slope = values[n - 1] - values[0];
+  const stroke = slope > 5 ? "#4ad167" : slope < -5 ? "#ef6755" : "#aaa";
+  const title = `Son ${n} skor: ${values.join(" → ")}`;
+  return `
+    <svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${title}">
+      <title>${title}</title>
+      <polyline points="${pts}" fill="none" stroke="${stroke}" stroke-width="1.5" stroke-linejoin="round"/>
+      <circle cx="${(w).toFixed(1)}" cy="${lastY}" r="2" fill="${stroke}"/>
+    </svg>
+  `;
 }
 
 function renderKPIs(allScores, channels) {
@@ -124,22 +164,140 @@ function renderChannelTables(channels, thresholds) {
         <td class="ch-name">${escapeHtml(c.title)}</td>
         <td><span class="score-pill" data-tier="${tier}">${c.avgScore}</span></td>
         <td>${c.count}</td>
+        <td>${sparkline(c.trend)}</td>
         ${withReplay ? `<td>${c.replayAvg != null ? `🔥 ${c.replayAvg}` : "—"}</td>` : ""}
       </tr>
     `;
   }
 
   if (top.length === 0) {
-    $("topChannelsBody").innerHTML = `<tr><td colspan="5" class="empty">Henüz yeterli veri yok. En az 3 video skorlanmış kanallar burada görünecek.</td></tr>`;
+    $("topChannelsBody").innerHTML = `<tr><td colspan="6" class="empty">Henüz yeterli veri yok. En az 3 video skorlanmış kanallar burada görünecek.</td></tr>`;
   } else {
     $("topChannelsBody").innerHTML = top.map((c, i) => row(c, i, true)).join("");
   }
 
   if (bottom.length === 0) {
-    $("bottomChannelsBody").innerHTML = `<tr><td colspan="4" class="empty">—</td></tr>`;
+    $("bottomChannelsBody").innerHTML = `<tr><td colspan="5" class="empty">—</td></tr>`;
   } else {
     $("bottomChannelsBody").innerHTML = bottom.map((c, i) => row(c, i, false)).join("");
   }
+}
+
+// ===== New sections (confidence pie, penalty histogram, factor gap) =====
+
+const PENALTY_LABELS = {
+  CLICKBAIT_HIGH: "Clickbait — yüksek",
+  CLICKBAIT_MEDIUM: "Clickbait — orta",
+  HEAVY_SPONSOR: "Ağır sponsor (%30+)",
+  MODERATE_SPONSOR: "Orta sponsor (%15+)",
+  BOT_VIEW_SIGNAL: "Bot view şüphesi",
+  DEARROW_LOCKED_TITLE: "DeArrow kilitli alt başlık",
+  DEARROW_VOTED_TITLE: "DeArrow oy almış alt başlık",
+  DEARROW_LOW_VOTE_TITLE: "DeArrow hafif eleştiri",
+};
+
+const FACTOR_LABELS = {
+  engagement: "Engagement",
+  sentiment: "Like sentiment (RYD)",
+  discussion: "Discussion",
+  channelPerf: "Channel performance",
+  channelTrust: "Channel trust",
+  replayValue: "Most Replayed",
+  descriptionQuality: "Description",
+};
+
+function renderConfidencePie(entries) {
+  const counts = { high: 0, medium: 0, low: 0, unknown: 0 };
+  for (const e of entries) {
+    const t = e?.confidenceTier;
+    if (t === "high" || t === "medium" || t === "low") counts[t]++;
+    else counts.unknown++;
+  }
+  const total = entries.length || 1;
+  // Conic-gradient pie chart — pure CSS, no library.
+  const order = ["high", "medium", "low", "unknown"];
+  const colors = { high: "#4ad167", medium: "#f0cf52", low: "#ef6755", unknown: "#666" };
+  let cursor = 0;
+  const stops = order.map((k) => {
+    const pct = (counts[k] / total) * 100;
+    const seg = `${colors[k]} ${cursor.toFixed(2)}% ${(cursor + pct).toFixed(2)}%`;
+    cursor += pct;
+    return seg;
+  }).join(", ");
+  const pie = $("confPie");
+  pie.style.background = `conic-gradient(${stops})`;
+  pie.dataset.empty = total === 0 ? "true" : "false";
+
+  $("confLegend").innerHTML = order.map((k) => {
+    const labels = { high: "Yüksek güven", medium: "Orta güven", low: "Düşük güven", unknown: "Bilinmiyor" };
+    const n = counts[k];
+    const pct = Math.round((n / total) * 100);
+    return `<span class="conf-chip" style="--c:${colors[k]}">${labels[k]}: <strong>${n}</strong> (${pct}%)</span>`;
+  }).join("");
+}
+
+function renderPenaltyList(entries) {
+  const counts = {};
+  let totalWithAny = 0;
+  for (const e of entries) {
+    const codes = Array.isArray(e?.penaltyCodes) ? e.penaltyCodes : [];
+    if (codes.length > 0) totalWithAny++;
+    for (const c of codes) counts[c] = (counts[c] || 0) + 1;
+  }
+  const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  if (ranked.length === 0) {
+    $("penaltyList").innerHTML = `<p class="empty">Henüz penaltı kaydı yok — ya hiç ağır sponsor / clickbait yakalanmadı, ya da kanal cache'in bu özelliklerden önce dolmuş (eski entry'ler penaltı bilgisi taşımıyor).</p>`;
+    return;
+  }
+  const total = entries.length || 1;
+  const max = ranked[0][1];
+  $("penaltyList").innerHTML = `
+    <div class="penalty-summary">${totalWithAny} / ${total} video en az bir penaltı aldı (${Math.round(totalWithAny / total * 100)}%).</div>
+    ${ranked.map(([code, n]) => {
+      const label = PENALTY_LABELS[code] || code;
+      const widthPct = (n / max) * 100;
+      const sharePct = Math.round((n / total) * 100);
+      return `
+        <div class="penalty-row">
+          <span class="penalty-label">${escapeHtml(label)}</span>
+          <span class="penalty-bar"><span class="penalty-fill" style="width:${widthPct}%"></span></span>
+          <span class="penalty-count"><strong>${n}</strong> (${sharePct}%)</span>
+        </div>
+      `;
+    }).join("")}
+  `;
+}
+
+function renderFactorGap(entries) {
+  const counts = {};
+  let totalKnown = 0;
+  for (const e of entries) {
+    if (!Array.isArray(e?.missingFactors)) continue;
+    totalKnown++;
+    for (const f of e.missingFactors) counts[f] = (counts[f] || 0) + 1;
+  }
+  if (totalKnown === 0) {
+    $("factorGap").innerHTML = `<p class="empty">Faktör eksiklik verisi henüz birikmedi. Yeni skorlanan videolarda dolacak.</p>`;
+    return;
+  }
+  const allFactors = Object.keys(FACTOR_LABELS);
+  const rows = allFactors
+    .map((f) => ({ f, n: counts[f] || 0 }))
+    .sort((a, b) => b.n - a.n);
+  $("factorGap").innerHTML = `
+    <div class="penalty-summary">${totalKnown} video analiz edildi. Bar = bu faktörün eksik olduğu video oranı (ne kadar düşükse o kadar iyi).</div>
+    ${rows.map(({ f, n }) => {
+      const pct = Math.round((n / totalKnown) * 100);
+      const tier = pct >= 50 ? "danger" : pct >= 20 ? "warn" : "ok";
+      return `
+        <div class="penalty-row">
+          <span class="penalty-label">${escapeHtml(FACTOR_LABELS[f])}</span>
+          <span class="penalty-bar"><span class="penalty-fill" data-tier="${tier}" style="width:${pct}%"></span></span>
+          <span class="penalty-count"><strong>${n}</strong> (${pct}%)</span>
+        </div>
+      `;
+    }).join("")}
+  `;
 }
 
 function renderCacheStats(cache) {
@@ -190,9 +348,12 @@ async function refresh() {
   try {
     const { idx, cache, quota, settings } = await loadAll();
     const thresholds = settings.thresholds || DEFAULT_THRESHOLDS;
-    const { channels, allScores } = computeChannelStats(idx);
+    const { channels, allScores, allEntries } = computeChannelStats(idx);
     renderKPIs(allScores, channels);
     renderHistogram(allScores, thresholds);
+    renderConfidencePie(allEntries);
+    renderPenaltyList(allEntries);
+    renderFactorGap(allEntries);
     renderChannelTables(channels, thresholds);
     renderCacheStats(cache);
     renderQuotaStats(quota);

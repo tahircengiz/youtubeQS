@@ -29,11 +29,28 @@
       <div class="tier-row" id="tierRow"></div>
     </section>
 
+    <section class="card two-col">
+      <div>
+        <h2>Güven dağılımı <span class="hint">(skor güvenilirliği)</span></h2>
+        <div class="conf-pie" id="confPie"></div>
+        <div class="conf-legend" id="confLegend"></div>
+      </div>
+      <div>
+        <h2>En sık penaltı sebepleri</h2>
+        <div class="penalty-list" id="penaltyList">Yükleniyor…</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Faktör eksiklik raporu <span class="hint">(hangi sinyaller hangi sıklıkta cache'te yok)</span></h2>
+      <div class="factor-gap" id="factorGap">Yükleniyor…</div>
+    </section>
+
     <section class="card">
       <h2>En yüksek skorlu kanallar <span class="hint">(en az 3 cache'li video)</span></h2>
       <table class="data-table" id="topChannelsTable">
         <thead>
-          <tr><th>#</th><th>Kanal</th><th>Ort. skor</th><th>Video</th><th>Replay avg</th></tr>
+          <tr><th>#</th><th>Kanal</th><th>Ort. skor</th><th>Video</th><th>Trend</th><th>Replay avg</th></tr>
         </thead>
         <tbody id="topChannelsBody"></tbody>
       </table>
@@ -43,7 +60,7 @@
       <h2>En düşük skorlu kanallar</h2>
       <table class="data-table" id="bottomChannelsTable">
         <thead>
-          <tr><th>#</th><th>Kanal</th><th>Ort. skor</th><th>Video</th></tr>
+          <tr><th>#</th><th>Kanal</th><th>Ort. skor</th><th>Video</th><th>Trend</th></tr>
         </thead>
         <tbody id="bottomChannelsBody"></tbody>
       </table>

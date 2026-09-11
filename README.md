@@ -38,7 +38,7 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 
 1. Chrome'da `chrome://extensions` aç
 2. Sağ üstte **Developer mode** açık olsun
-3. **Load unpacked** → bu klasörü seç
+3. **Load unpacked** → bu repo'nun içindeki **`extension/`** klasörünü seç (root değil — root'ta dev tooling de var, Chrome onları hata olarak rapor eder)
 4. Eklenti listede görünmeli. Toolbar'da ikona tıklayıp ya da **Options** linkinden ayarları aç
 5. **YouTube Data API v3 anahtarını** gir (aşağıdaki rehberi izle)
 6. youtube.com'a git → ana sayfa thumbnail'larında badge'ler görünmeli
@@ -94,30 +94,41 @@ Eklenti, video istatistiklerini çekmek için **kendi Google API anahtarınızı
 ## Proje yapısı
 
 ```
-prj_YoutubeExtention/
-├── manifest.json
-├── src/
-│   ├── background/
-│   │   ├── service-worker.js   # Mesaj router
-│   │   ├── api-client.js       # YouTube Data API v3
-│   │   ├── dislike-client.js   # Return YT Dislike API
-│   │   ├── cache.js            # TTL + LRU cache
-│   │   ├── quota-tracker.js    # Günlük quota
-│   │   └── score-calculator.js # Skor algoritması
-│   ├── content/
-│   │   ├── content-script.js   # DOM scanner + badge renderer
-│   │   └── badge.css           # Badge stilleri
-│   ├── options/
-│   │   ├── options.html        # Ayarlar paneli
-│   │   ├── options.js          # Form handling + validasyon
-│   │   └── options.css
-│   ├── popup/
-│   │   ├── popup.html          # Toolbar icon popup
-│   │   └── popup.js
-│   └── shared/
-│       ├── constants.js        # Varsayılan ayarlar, TTL'ler
-│       └── storage.js          # chrome.storage.sync wrapper
-└── icons/                      # 16/48/128 px PNG
+youtubeQS/
+├── README.md
+├── .gitignore
+├── extension/                  # ← Chrome "Load unpacked" target
+│   ├── manifest.json
+│   ├── icons/                  # 16/48/128 px PNG
+│   └── src/
+│       ├── background/
+│       │   ├── service-worker.js   # Mesaj router
+│       │   ├── api-client.js       # YouTube Data API v3
+│       │   ├── dislike-client.js   # Return YT Dislike API
+│       │   ├── sponsorblock-client.js
+│       │   ├── dearrow-client.js
+│       │   ├── heatmap-analyzer.js # Most Replayed → score + peak timestamps
+│       │   ├── clickbait-detector.js
+│       │   ├── description-quality.js
+│       │   ├── cache.js            # TTL + LRU cache
+│       │   ├── quota-tracker.js    # Günlük quota
+│       │   └── score-calculator.js # Skor algoritması
+│       ├── content/
+│       │   ├── content-script.js   # DOM scanner + badge + watch panel + auto-skip
+│       │   ├── heatmap-extractor.js
+│       │   └── badge.css
+│       ├── options/                # Ayarlar paneli
+│       ├── popup/                  # Toolbar icon popup
+│       ├── stats/                  # İstatistik dashboard
+│       └── shared/                 # constants, storage
+├── tools/                      # Dev tooling (commit'lenir)
+│   └── smoke/                  # Browser-based smoke tests
+│       ├── README.md
+│       ├── server.ps1
+│       └── smoke-test.html
+└── .claude/                    # Claude Code config
+    ├── launch.json             # /preview start smoke launcher
+    └── settings.local.json     # (gitignore — kişisel)
 ```
 
 ## Tasarım notları
@@ -194,7 +205,7 @@ Watch sayfası açıldığında eklenti, sayfanın kendi yüklediği `window.ytI
 
 ## Test akışı
 
-1. **Kurulum**: `chrome://extensions` → Developer mode → Load unpacked → bu klasör
+1. **Kurulum**: `chrome://extensions` → Developer mode → Load unpacked → `extension/` klasörünü seç
 2. **API key**: Options → key gir → Kaydet → "✓ Geçerli API key" görünmeli
 3. **Ana sayfa**: youtube.com → thumbnail'larda renkli skor badge'leri 1-2 sn'de görünmeli
 4. **Arama**: rastgele terim ara → sonuçlarda badge'ler

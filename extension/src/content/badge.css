@@ -1,0 +1,1816 @@
+/* ===== Thumbnail badge (modern) =====
+   The colored tier background lives on a ::before pseudo-element so its
+   opacity (--yqs-badge-bg-opacity) can be tuned independently of the text.
+   That way users who want a more see-through badge still get crisp numbers.
+   Text color and size are driven by --yqs-badge-text-color / -text-size. */
+.yqs-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 30;
+  min-width: 32px;
+  height: 24px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Roboto", "Helvetica Neue", Arial, sans-serif;
+  font-size: var(--yqs-badge-text-size, 12px);
+  font-weight: 700;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  letter-spacing: 0.2px;
+  line-height: 1;
+  color: var(--yqs-badge-text-color, #fff);
+
+  background: transparent;
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+  pointer-events: auto;
+  user-select: none;
+  white-space: nowrap;
+  cursor: help;
+  isolation: isolate;  /* contains ::before's z-index inside the badge */
+  transition:
+    transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.18s ease,
+    filter 0.18s ease;
+}
+
+/* Tier-color background layer. Default fallback (loading/no-tier) is the
+   dark glass look. Tier rules below swap the gradient. Opacity is bound to
+   --yqs-badge-bg-opacity so users can make it more transparent without
+   fading the score number on top. */
+.yqs-badge::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(15, 15, 17, 0.78);
+  opacity: var(--yqs-badge-bg-opacity, 1);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.yqs-badge:hover {
+  transform: translateY(-1px) scale(1.06);
+  filter: brightness(1.08);
+}
+
+.yqs-score-num {
+  font-variant-numeric: tabular-nums;
+  display: inline-block;
+}
+
+.yqs-fav-star {
+  display: inline-block;
+  color: #ffd54f;
+  font-size: 11px;
+  line-height: 1;
+  text-shadow: 0 0 6px rgba(255, 213, 79, 0.7);
+  margin-right: -1px;
+}
+
+/* States */
+.yqs-badge[data-yqs-state="loading"] {
+  color: rgba(255, 255, 255, 0.55);
+  border-color: rgba(255, 255, 255, 0.10);
+  animation: yqsPulse 1.4s ease-in-out infinite;
+}
+.yqs-badge[data-yqs-state="loading"]::before {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.yqs-badge[data-yqs-state="error"] {
+  color: rgba(255, 210, 210, 0.95);
+}
+.yqs-badge[data-yqs-state="error"]::before {
+  background: linear-gradient(165deg, rgba(80, 60, 60, 0.85), rgba(40, 30, 30, 0.85));
+}
+
+@keyframes yqsPulse {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 0.95; }
+}
+
+/* Tier gradients live on the ::before pseudo so --yqs-badge-bg-opacity can
+   dim only the background. The colored border + glow stays on the badge
+   itself (those are subtle anyway, no need to fade with opacity). */
+.yqs-badge[data-score-tier="green"]::before {
+  background: linear-gradient(165deg, #2eb24a 0%, #1e7c35 100%);
+}
+.yqs-badge[data-score-tier="green"] {
+  border-color: rgba(46, 178, 74, 0.50);
+  box-shadow:
+    0 2px 8px rgba(46, 178, 74, 0.40),
+    inset 0 1px 0 rgba(255, 255, 255, 0.20);
+}
+
+.yqs-badge[data-score-tier="yellow"]::before {
+  background: linear-gradient(165deg, #ecbf2c 0%, #b08510 100%);
+}
+.yqs-badge[data-score-tier="yellow"] {
+  border-color: rgba(236, 191, 44, 0.50);
+  box-shadow:
+    0 2px 8px rgba(236, 191, 44, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.yqs-badge[data-score-tier="orange"]::before {
+  background: linear-gradient(165deg, #f08c18 0%, #c2660b 100%);
+}
+.yqs-badge[data-score-tier="orange"] {
+  border-color: rgba(240, 140, 24, 0.50);
+  box-shadow:
+    0 2px 8px rgba(240, 140, 24, 0.40),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.yqs-badge[data-score-tier="red"]::before {
+  background: linear-gradient(165deg, #e64a3a 0%, #a02e20 100%);
+}
+.yqs-badge[data-score-tier="red"] {
+  border-color: rgba(230, 74, 58, 0.55);
+  box-shadow:
+    0 2px 8px rgba(230, 74, 58, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.20);
+}
+
+/* Confidence treatment */
+.yqs-badge[data-yqs-confidence="medium"] {
+  opacity: 0.92;
+}
+
+.yqs-badge[data-yqs-confidence="low"] {
+  opacity: 0.78;
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+/* Favorite — golden outline + slight glow */
+.yqs-badge[data-yqs-fav="true"] {
+  border-color: rgba(255, 213, 79, 0.55);
+  box-shadow:
+    0 2px 8px rgba(255, 213, 79, 0.30),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* ===== Hide-filter ===== */
+.yqs-card-hidden,
+.yqs-card-watched-hidden,
+.yqs-card-channel-blocked {
+  display: none !important;
+}
+
+.yqs-card-partial-watched {
+  opacity: 0.45;
+  transition: opacity 0.15s;
+}
+
+.yqs-card-partial-watched:hover {
+  opacity: 1;
+}
+
+/* ===== Sponsor timeline on video player progress bar ===== */
+.yqs-sb-segment {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  height: 100%;
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 35;
+  border-radius: 2px;
+  transition: filter 0.12s, transform 0.12s;
+}
+
+.yqs-sb-segment:hover {
+  filter: brightness(1.4) saturate(1.2);
+  transform: scaleY(1.4);
+}
+
+.ytp-progress-bar { overflow: visible; }
+
+/* ===== Channel hover card ===== */
+#yqs-channel-card {
+  position: fixed;
+  z-index: 99998;
+  display: none;
+  width: 320px;
+  max-width: 92vw;
+  padding: 14px 16px;
+  background: rgba(18, 18, 20, 0.96);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+#yqs-channel-card[data-visible="true"] { display: block; }
+
+.yqs-cc-head { margin-bottom: 10px; }
+.yqs-cc-title {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yqs-cc-meta {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.65);
+}
+.yqs-cc-loading {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 12px;
+  padding: 6px 0;
+}
+.yqs-cc-row {
+  margin: 8px 0;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.yqs-cc-avg {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.yqs-cc-avg-num {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Roboto", sans-serif;
+  font-size: 30px;
+  font-weight: 800;
+  font-feature-settings: "tnum" 1;
+  letter-spacing: -0.5px;
+  line-height: 1;
+  min-width: 48px;
+  text-align: left;
+  background: linear-gradient(180deg, #888 0%, #555 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.yqs-cc-avg-num[data-score-tier="green"]  { background: linear-gradient(180deg, #4ad167 0%, #1e7c35 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.yqs-cc-avg-num[data-score-tier="yellow"] { background: linear-gradient(180deg, #f0cf52 0%, #a87d10 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.yqs-cc-avg-num[data-score-tier="orange"] { background: linear-gradient(180deg, #f5a040 0%, #c2660b 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.yqs-cc-avg-num[data-score-tier="red"]    { background: linear-gradient(180deg, #ef6755 0%, #a02e20 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.yqs-cc-avg-num[data-score-tier="gray"]   { background: linear-gradient(180deg, #999 0%, #555 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.yqs-cc-avg-label {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.7);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.yqs-cc-spark {
+  display: block;
+  margin-top: 2px;
+}
+.yqs-cc-section-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: rgba(255, 255, 255, 0.55);
+  margin: 8px 0 6px;
+}
+.yqs-cc-top-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.yqs-cc-top-list li {
+  margin-bottom: 4px;
+}
+.yqs-cc-video-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  color: rgba(255, 255, 255, 0.85);
+  text-decoration: none;
+  font-size: 11.5px;
+}
+.yqs-cc-video-link:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+.yqs-cc-video-score {
+  flex: 0 0 auto;
+  min-width: 30px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-feature-settings: "tnum" 1;
+  text-align: center;
+  font-size: 11px;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  letter-spacing: 0.1px;
+  background: linear-gradient(165deg, #555 0%, #333 100%);
+}
+
+.yqs-cc-video-score[data-score-tier="green"]  { background: linear-gradient(165deg, #2eb24a 0%, #1e7c35 100%); border-color: rgba(46, 178, 74, 0.4); }
+.yqs-cc-video-score[data-score-tier="yellow"] { background: linear-gradient(165deg, #ecbf2c 0%, #b08510 100%); border-color: rgba(236, 191, 44, 0.4); }
+.yqs-cc-video-score[data-score-tier="orange"] { background: linear-gradient(165deg, #f08c18 0%, #c2660b 100%); border-color: rgba(240, 140, 24, 0.4); }
+.yqs-cc-video-score[data-score-tier="red"]    { background: linear-gradient(165deg, #e64a3a 0%, #a02e20 100%); border-color: rgba(230, 74, 58, 0.45); }
+.yqs-cc-video-title {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.yqs-cc-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.yqs-cc-btn {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.yqs-cc-btn:hover {
+  background: rgba(255, 255, 255, 0.10);
+}
+.yqs-cc-btn-fav.active {
+  background: rgba(212, 160, 23, 0.20);
+  border-color: rgba(212, 160, 23, 0.5);
+  color: #f4cd6a;
+}
+
+/* ===== Custom HTML tooltip ===== */
+#yqs-tooltip {
+  position: fixed;
+  z-index: 99999;
+  pointer-events: none;
+  display: none;
+  width: 360px;
+  max-width: 90vw;
+  padding: 12px 14px;
+  background: rgba(18, 18, 20, 0.96);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.45;
+  letter-spacing: 0.1px;
+}
+
+#yqs-tooltip[data-visible="true"] {
+  display: block;
+}
+
+.yqs-tt-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  margin-bottom: 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.yqs-tt-channel {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.65);
+  margin-bottom: 10px;
+}
+
+.yqs-tt-score-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.yqs-tt-score {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Roboto", sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  font-feature-settings: "tnum" 1;
+  letter-spacing: -0.3px;
+  line-height: 1;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: linear-gradient(165deg, #4a4a4f 0%, #2c2c30 100%);
+  min-width: 50px;
+  text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.30),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.yqs-tt-score[data-score-tier="green"] {
+  background: linear-gradient(165deg, #2eb24a 0%, #1e7c35 100%);
+  border-color: rgba(46, 178, 74, 0.45);
+  box-shadow:
+    0 2px 10px rgba(46, 178, 74, 0.40),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.yqs-tt-score[data-score-tier="yellow"] {
+  background: linear-gradient(165deg, #ecbf2c 0%, #b08510 100%);
+  border-color: rgba(236, 191, 44, 0.45);
+  box-shadow:
+    0 2px 10px rgba(236, 191, 44, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.yqs-tt-score[data-score-tier="orange"] {
+  background: linear-gradient(165deg, #f08c18 0%, #c2660b 100%);
+  border-color: rgba(240, 140, 24, 0.45);
+  box-shadow:
+    0 2px 10px rgba(240, 140, 24, 0.40),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.yqs-tt-score[data-score-tier="red"] {
+  background: linear-gradient(165deg, #e64a3a 0%, #a02e20 100%);
+  border-color: rgba(230, 74, 58, 0.50);
+  box-shadow:
+    0 2px 10px rgba(230, 74, 58, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.20);
+}
+
+.yqs-tt-confidence {
+  flex: 1;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.yqs-tt-confidence-label {
+  font-weight: 600;
+  font-size: 11.5px;
+}
+
+.yqs-tt-confidence-label[data-tier="high"]   { color: #6ed87d; }
+.yqs-tt-confidence-label[data-tier="medium"] { color: #f4cd6a; }
+.yqs-tt-confidence-label[data-tier="low"]    { color: #ee8b6a; }
+
+.yqs-tt-factors {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.yqs-tt-factor {
+  display: grid;
+  grid-template-columns: 130px 1fr 32px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.yqs-tt-factor-label {
+  color: rgba(255, 255, 255, 0.75);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yqs-tt-factor-bar {
+  display: block;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.10);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.yqs-tt-factor-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #c0392b 0%, #e07a00 30%, #d4a017 50%, #1a8c2c 80%);
+  border-radius: 3px;
+  transition: width 0.2s;
+}
+
+.yqs-tt-factor-val {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.yqs-tt-factor[data-missing="true"] .yqs-tt-factor-label,
+.yqs-tt-factor[data-missing="true"] .yqs-tt-factor-val {
+  opacity: 0.4;
+  font-style: italic;
+}
+
+.yqs-tt-flag {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.yqs-tt-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0 8px;
+}
+
+.yqs-tt-topic {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 10.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.yqs-wp-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.yqs-wp-topic {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 11px;
+  background: var(--yt-spec-10-percent-layer, rgba(255, 255, 255, 0.08));
+  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.75));
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.yqs-wp-flag {
+  display: inline-block;
+  margin-left: 4px;
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+.yqs-cc-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.yqs-cc-topic {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 10.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.yqs-tt-penalty {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 100, 100, 0.2);
+  color: #ee8b6a;
+  font-size: 11.5px;
+}
+
+.yqs-tt-penalty-reason {
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 11px;
+  margin-left: 14px;
+}
+
+.yqs-tt-stats {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.6);
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.yqs-tt-meta {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 10.5px;
+  margin-top: 4px;
+}
+
+/* ===== Watch page detail panel ===== */
+.yqs-watch-panel {
+  position: relative;
+  margin-top: 12px;
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  font-family: "Roboto", "Helvetica Neue", Arial, sans-serif;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  transition: padding 0.18s ease;
+}
+
+.yqs-watch-panel * {
+  box-sizing: border-box;
+}
+
+.yqs-wp-toggle {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--yt-spec-text-primary, #fff);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Roboto", sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  z-index: 5;
+  transition:
+    background 0.12s,
+    border-color 0.12s,
+    transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.yqs-wp-toggle:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.32);
+  transform: translateY(-1px);
+}
+
+.yqs-wp-toggle-label::before {
+  content: "Daralt";
+}
+
+.yqs-watch-panel.yqs-collapsed .yqs-wp-toggle-label::before {
+  content: "Genişlet";
+}
+
+.yqs-wp-toggle-icon {
+  font-size: 13px;
+  line-height: 1;
+  transition: transform 0.18s ease;
+  transform-origin: center;
+  opacity: 0.85;
+}
+
+.yqs-watch-panel.yqs-collapsed .yqs-wp-toggle-icon {
+  transform: rotate(180deg);
+}
+
+.yqs-watch-panel.yqs-collapsed {
+  padding: 10px 14px;
+}
+
+.yqs-watch-panel.yqs-collapsed .yqs-wp-top-row > .yqs-wp-factors,
+.yqs-watch-panel.yqs-collapsed .yqs-wp-sections-row,
+.yqs-watch-panel.yqs-collapsed .yqs-wp-penalty,
+.yqs-watch-panel.yqs-collapsed .yqs-wp-meta-row,
+.yqs-watch-panel.yqs-collapsed .yqs-wp-chapters {
+  display: none;
+}
+
+.yqs-watch-panel.yqs-collapsed .yqs-wp-score {
+  font-size: 22px;
+  padding: 6px 12px;
+  min-width: 50px;
+}
+
+.yqs-watch-panel.yqs-collapsed .yqs-wp-summary-label {
+  font-size: 13px;
+}
+
+html[dark] .yqs-watch-panel,
+html[system-icons] .yqs-watch-panel {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.yqs-watch-panel[data-yqs-state="loading"] {
+  opacity: 0.7;
+}
+
+.yqs-wp-top-row {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.yqs-wp-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 0 0 auto;
+  min-width: 220px;
+}
+
+.yqs-wp-score {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Roboto", sans-serif;
+  font-size: 30px;
+  font-weight: 800;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  letter-spacing: -0.5px;
+  line-height: 1;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: linear-gradient(165deg, #4a4a4f 0%, #2c2c30 100%);
+  color: #fff;
+  min-width: 68px;
+  text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.30),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+.yqs-wp-score[data-score-tier="green"] {
+  background: linear-gradient(165deg, #2eb24a 0%, #1e7c35 100%);
+  border-color: rgba(46, 178, 74, 0.40);
+  box-shadow:
+    0 4px 16px rgba(46, 178, 74, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.yqs-wp-score[data-score-tier="yellow"] {
+  background: linear-gradient(165deg, #ecbf2c 0%, #b08510 100%);
+  border-color: rgba(236, 191, 44, 0.40);
+  box-shadow:
+    0 4px 16px rgba(236, 191, 44, 0.40),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.yqs-wp-score[data-score-tier="orange"] {
+  background: linear-gradient(165deg, #f08c18 0%, #c2660b 100%);
+  border-color: rgba(240, 140, 24, 0.40);
+  box-shadow:
+    0 4px 16px rgba(240, 140, 24, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.yqs-wp-score[data-score-tier="red"] {
+  background: linear-gradient(165deg, #e64a3a 0%, #a02e20 100%);
+  border-color: rgba(230, 74, 58, 0.45);
+  box-shadow:
+    0 4px 16px rgba(230, 74, 58, 0.50),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.yqs-wp-summary {
+  flex: 1;
+  font-size: 13px;
+}
+
+.yqs-wp-summary-label {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--yt-spec-text-primary, #fff);
+  margin-bottom: 2px;
+}
+
+.yqs-wp-summary-conf {
+  font-size: 12px;
+  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.7));
+}
+
+.yqs-wp-summary-conf[data-tier="high"]   { color: #4caf50; }
+.yqs-wp-summary-conf[data-tier="medium"] { color: #ff9800; }
+.yqs-wp-summary-conf[data-tier="low"]    { color: #f44336; }
+
+.yqs-wp-factors {
+  flex: 1 1 320px;
+  min-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.yqs-wp-sections-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.yqs-wp-sections-row > .yqs-wp-section {
+  flex: 1 1 240px;
+  min-width: 240px;
+  margin-top: 0;
+}
+
+.yqs-wp-factor {
+  display: grid;
+  grid-template-columns: 130px 1fr 40px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.yqs-wp-factor-label {
+  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.75));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yqs-wp-factor-bar {
+  display: block;
+  height: 8px;
+  background: var(--yt-spec-10-percent-layer, rgba(255, 255, 255, 0.10));
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.yqs-wp-factor-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #c0392b 0%, #e07a00 30%, #d4a017 50%, #1a8c2c 80%);
+  border-radius: 4px;
+  transition: width 0.3s;
+}
+
+.yqs-wp-factor-val {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  font-weight: 700;
+  color: var(--yt-spec-text-primary, #fff);
+}
+
+.yqs-wp-factor[data-missing="true"] .yqs-wp-factor-label,
+.yqs-wp-factor[data-missing="true"] .yqs-wp-factor-val {
+  opacity: 0.4;
+  font-style: italic;
+}
+
+.yqs-wp-meta-row {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--yt-spec-10-percent-layer, rgba(255, 255, 255, 0.08));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.7));
+}
+
+.yqs-wp-meta-row span strong {
+  color: var(--yt-spec-text-primary, #fff);
+  font-weight: 600;
+}
+
+.yqs-wp-penalty {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(192, 57, 43, 0.12);
+  border: 1px solid rgba(192, 57, 43, 0.3);
+  color: #ee8b6a;
+  font-size: 12px;
+}
+
+.yqs-wp-penalty-reason {
+  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.65));
+  font-size: 11.5px;
+  margin-left: 18px;
+}
+
+.yqs-wp-section {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--yt-spec-10-percent-layer, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--yt-spec-10-percent-layer, rgba(255, 255, 255, 0.08));
+  font-size: 12.5px;
+}
+
+.yqs-wp-section[data-tier="warn"] {
+  border-color: rgba(212, 160, 23, 0.35);
+  background: rgba(212, 160, 23, 0.06);
+}
+
+.yqs-wp-section[data-tier="danger"] {
+  border-color: rgba(192, 57, 43, 0.40);
+  background: rgba(192, 57, 43, 0.08);
+}
+
+.yqs-wp-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.yqs-wp-section-title {
+  font-weight: 700;
+  color: var(--yt-spec-text-primary, #fff);
+}
+
+.yqs-wp-section-badge {
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--yt-spec-10-percent-layer, rgba(255, 255, 255, 0.10));
+  color: var(--yt-spec-text-primary, #fff);
+}
+
+.yqs-wp-section[data-tier="warn"] .yqs-wp-section-badge {
+  background: rgba(212, 160, 23, 0.25);
+  color: #d4a017;
+}
+
+.yqs-wp-section[data-tier="danger"] .yqs-wp-section-badge {
+  background: rgba(192, 57, 43, 0.25);
+  color: #ee8b6a;
+}
+
+.yqs-wp-section-note {
+  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.7));
+  font-size: 12px;
+  margin: 2px 0;
+}
+
+.yqs-wp-flag-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.75));
+  font-size: 11.5px;
+}
+
+.yqs-wp-flag-list li {
+  padding: 2px 0 2px 14px;
+  position: relative;
+}
+
+.yqs-wp-flag-list li::before {
+  content: "·";
+  position: absolute;
+  left: 4px;
+  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.4));
+}
+
+/* Loading state for watch panel */
+.yqs-watch-panel[data-yqs-state="loading"] .yqs-wp-score,
+.yqs-watch-panel[data-yqs-state="error"] .yqs-wp-score {
+  font-size: 18px;
+}
+
+/* ===== Top-3 in-viewport highlight ===== */
+/* Applied to the thumbnail <a> link of cards yqs identifies as the top-N
+   currently-visible scored videos. Pulsing gold outline keeps the eye on the
+   recommended picks without hiding anything. */
+a[data-yqs-top3="true"] {
+  outline: 2px solid rgba(255, 213, 79, 0.9);
+  outline-offset: 3px;
+  border-radius: 12px;
+  box-shadow:
+    0 0 22px rgba(255, 213, 79, 0.45),
+    0 0 4px rgba(255, 213, 79, 0.7);
+  transition: outline-color 0.18s, box-shadow 0.18s;
+  animation: yqsTop3Pulse 2.6s ease-in-out infinite;
+}
+
+@keyframes yqsTop3Pulse {
+  0%, 100% {
+    box-shadow:
+      0 0 22px rgba(255, 213, 79, 0.45),
+      0 0 4px rgba(255, 213, 79, 0.7);
+  }
+  50% {
+    box-shadow:
+      0 0 28px rgba(255, 213, 79, 0.65),
+      0 0 6px rgba(255, 213, 79, 0.9);
+  }
+}
+
+/* ===== Real watch time indicator ===== */
+.yqs-tt-real-time {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: rgba(140, 220, 160, 0.95);
+}
+.yqs-tt-real-time .yqs-tt-saved {
+  color: rgba(255, 255, 255, 0.55);
+  font-weight: 500;
+}
+
+.yqs-wp-real-inline {
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(140, 220, 160, 0.95);
+  margin-left: 4px;
+}
+
+.yqs-wp-real-time {
+  margin-top: 4px;
+  color: rgba(140, 220, 160, 0.95);
+  font-size: 12px;
+}
+.yqs-wp-real-time strong {
+  color: rgba(180, 240, 200, 1);
+}
+
+/* ===== Auto-chapters from Most Replayed peaks ===== */
+.yqs-wp-chapters {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--yt-spec-10-percent-layer, rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(240, 140, 24, 0.25);
+}
+
+.yqs-wp-chapters-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.yqs-wp-chapters-title {
+  font-weight: 700;
+  color: var(--yt-spec-text-primary, #fff);
+  font-size: 13px;
+}
+
+.yqs-wp-chapters-note {
+  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.55));
+  font-size: 11px;
+}
+
+.yqs-wp-chapters-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 6px;
+}
+
+.yqs-wp-chapter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  background: rgba(240, 140, 24, 0.08);
+  border: 1px solid rgba(240, 140, 24, 0.30);
+  border-radius: 6px;
+  color: var(--yt-spec-text-primary, #fff);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Roboto", sans-serif;
+  font-size: 11.5px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s, transform 0.12s, border-color 0.12s;
+}
+
+.yqs-wp-chapter:hover {
+  background: rgba(240, 140, 24, 0.18);
+  border-color: rgba(240, 140, 24, 0.55);
+  transform: translateY(-1px);
+}
+
+.yqs-wp-chapter-time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 200, 120, 1);
+  letter-spacing: 0.2px;
+}
+
+.yqs-wp-chapter-bar {
+  display: block;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.10);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.yqs-wp-chapter-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #e07a00 0%, #f08c18 60%, #ffc34a 100%);
+  border-radius: 2px;
+}
+
+/* ===== Player-bar SponsorBlock auto-skip toggle ===== */
+/* Sits in .ytp-right-controls alongside YouTube's native buttons. Inherits
+   .ytp-button sizing (40×40 hit area, 36×36 SVG) so it visually matches. */
+.yqs-autoskip-btn {
+  position: relative;
+  width: 40px;
+  height: 100%;
+  min-width: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.85);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: top;
+  opacity: 0.85;
+  transition: opacity 0.12s, color 0.18s, filter 0.18s;
+}
+
+.yqs-autoskip-btn svg {
+  width: 60%;
+  height: 60%;
+  display: block;
+}
+
+.yqs-autoskip-btn:hover {
+  opacity: 1;
+}
+
+/* Active (auto-skip enabled): SponsorBlock orange + soft glow so users can
+   tell at a glance whether sponsor sections will be skipped. */
+.yqs-autoskip-btn[data-yqs-on="true"] {
+  color: #ff7700;
+  opacity: 1;
+  filter: drop-shadow(0 0 4px rgba(255, 119, 0, 0.55));
+}
+
+.yqs-autoskip-btn[data-yqs-on="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: #ff7700;
+  box-shadow: 0 0 6px rgba(255, 119, 0, 0.9);
+}
+
+/* ===== Player-bar valley auto-speed toggle =====
+   Matches standard ytp-button dimensions so it visually sits alongside the
+   native controls. Rate is shown as a small corner badge (same pattern as
+   YouTube's settings button "4K" indicator) rather than crammed into the SVG. */
+.yqs-valleyspeed-btn {
+  position: relative;
+  width: 40px;
+  height: 100%;
+  min-width: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.85);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: top;
+  opacity: 0.85;
+  transition: opacity 0.12s, color 0.18s, filter 0.18s;
+}
+
+.yqs-valleyspeed-btn svg {
+  width: 60%;
+  height: 60%;
+  display: block;
+}
+
+.yqs-valleyspeed-btn:hover { opacity: 1; }
+
+/* Corner badge: tiny rounded label in the lower-right, anchored absolutely so
+   it doesn't push the icon off-center. Visible only when the toggle is ON. */
+.yqs-vs-label {
+  position: absolute;
+  right: 3px;
+  bottom: 6px;
+  min-width: 14px;
+  padding: 1px 3px;
+  border-radius: 4px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Roboto", sans-serif;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.1px;
+  font-feature-settings: "tnum" 1;
+  text-align: center;
+  color: #fff;
+  background: rgba(77, 220, 255, 0.85);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  display: none;
+  pointer-events: none;
+}
+
+/* Active: cyan glow so the two yqs toggles are visually distinguishable
+   (sponsor skip = orange, valley speed = cyan). Badge becomes visible. */
+.yqs-valleyspeed-btn[data-yqs-on="true"] {
+  color: #4ddcff;
+  opacity: 1;
+  filter: drop-shadow(0 0 4px rgba(77, 220, 255, 0.55));
+}
+
+.yqs-valleyspeed-btn[data-yqs-on="true"] .yqs-vs-label {
+  display: inline-block;
+}
+
+/* Suppressed (music/concert content detected). Muted gray + music-note badge,
+   no cyan glow even when toggle is technically on. Tells the user "I noticed
+   but won't act" without removing the button (so they can verify state). */
+.yqs-valleyspeed-btn[data-yqs-suppressed="music"] {
+  color: rgba(255, 255, 255, 0.55) !important;
+  filter: none !important;
+}
+
+.yqs-valleyspeed-btn[data-yqs-suppressed="music"] .yqs-vs-label {
+  display: inline-block;
+  background: rgba(160, 160, 160, 0.75);
+  color: rgba(0, 0, 0, 0.7);
+}
+
+/* ===== Watch panel: inline valley speed selector ===== */
+.yqs-wp-valley {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.10);
+  font-size: 12px;
+  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.7));
+  flex-wrap: wrap;
+}
+
+.yqs-wp-valley-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Dual normal-→-boost rate control. Two select cells with a small "→" between
+   them. Wraps with the rest of the row on narrow watch panels. */
+.yqs-wp-valley-rates {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.yqs-wp-valley-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.yqs-wp-valley-pair small {
+  font-size: 10.5px;
+  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.55));
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.yqs-wp-valley-arrow {
+  color: rgba(77, 220, 255, 0.7);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.yqs-wp-valley-rate {
+  appearance: none;
+  -webkit-appearance: none;
+  background: rgba(77, 220, 255, 0.10);
+  color: #4ddcff;
+  border: 1px solid rgba(77, 220, 255, 0.35);
+  border-radius: 6px;
+  padding: 3px 22px 3px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M0 0 L5 6 L10 0 Z' fill='%234ddcff'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 6px center;
+}
+
+.yqs-wp-valley-rate:hover {
+  background-color: rgba(77, 220, 255, 0.18);
+  border-color: rgba(77, 220, 255, 0.55);
+}
+
+.yqs-wp-valley-meta {
+  font-size: 11px;
+  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.55));
+}
+
+/* Suppressed valley row (music/concert content). Muted, no cyan accent. */
+.yqs-wp-valley-suppressed {
+  background: rgba(255, 255, 255, 0.03);
+  border-top-style: solid;
+  border-top-color: rgba(255, 255, 255, 0.06);
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+
+.yqs-wp-valley-suppressed .yqs-wp-valley-label {
+  color: rgba(255, 255, 255, 0.78);
+  cursor: default;
+}
+
+/* ===== Stale-extension banner =====
+   Shown once when the user reloads the extension while a tab is already open
+   and our content script's chrome.runtime handle dies. Without a page refresh
+   no scores load, so prompt loudly. */
+.yqs-stale-banner {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 460px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(28, 28, 32, 0.96);
+  color: #fff;
+  border: 1px solid rgba(255, 200, 80, 0.45);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.yqs-stale-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.yqs-stale-msg {
+  flex: 1;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.yqs-stale-msg strong {
+  color: #ffd86a;
+  font-weight: 700;
+}
+
+.yqs-stale-reload {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(77, 220, 255, 0.55);
+  background: rgba(77, 220, 255, 0.15);
+  color: #4ddcff;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.12s;
+}
+
+.yqs-stale-reload:hover {
+  background: rgba(77, 220, 255, 0.28);
+}
+
+.yqs-stale-close {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background 0.12s, color 0.12s;
+}
+
+.yqs-stale-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+/* ===== Custom subtitle overlay =====
+   Absolutely positioned inside #movie_player. {left, top} are set inline via
+   percentages so the overlay scales with player resize / fullscreen. The
+   translate(-50%, -50%) anchors the overlay center at the chosen point — so
+   {x:0.5, y:0.5} sits dead center.
+
+   Wrapping policy: max-width caps the line so very long cues wrap, but the
+   text doesn't force its own line breaks. white-space: normal + standard
+   overflow-wrap means CSS handles wrapping based on the current player size,
+   which is what gives the "video boyutuna göre yayılma" behavior. */
+.yqs-subtitle {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 40;
+  max-width: 84%;
+  text-align: center;
+  line-height: 1.35;
+  letter-spacing: 0.2px;
+  user-select: none;
+  cursor: grab;
+  pointer-events: auto;
+  white-space: normal;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  /* All actual styling (font, color, bg, etc.) applied inline from JS so
+     settings can be tweaked live without re-injecting <style> rules. */
+}
+
+/* Empty / no caption text — collapse out of the DOM space so the cursor
+   doesn't show "grab" over a phantom area. */
+.yqs-subtitle[data-yqs-empty="true"] {
+  display: none;
+}
+
+/* Hint state: not a real caption, just a coaching message ("turn on YT CC"
+   or "no captions for this video"). Render with reduced visual weight so
+   it's clearly distinct from real captions. */
+.yqs-subtitle[data-yqs-hint] {
+  opacity: 0.85;
+  font-style: italic;
+  font-weight: 500 !important;
+  font-size: 14px !important;
+  /* Override the user's inline bg with a neutral muted look */
+  background: rgba(28, 28, 32, 0.85) !important;
+  color: rgba(255, 255, 255, 0.92) !important;
+  padding: 6px 12px !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(255, 213, 79, 0.45);
+  text-shadow: none !important;
+  cursor: default;
+}
+
+/* ===== Player-bar subtitle toggle button ===== */
+.yqs-subtitle-btn {
+  position: relative;
+  width: 40px;
+  height: 100%;
+  min-width: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.85);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: top;
+  opacity: 0.85;
+  transition: opacity 0.12s, color 0.18s, filter 0.18s;
+}
+.yqs-subtitle-btn svg {
+  width: 70%;
+  height: 70%;
+  display: block;
+}
+.yqs-subtitle-btn:hover { opacity: 1; }
+
+/* Active: purple accent so it's distinct from sponsor-skip (orange) and
+   valley-speed (cyan). Drop dot in the corner for at-a-glance state. */
+.yqs-subtitle-btn[data-yqs-on="true"] {
+  color: #c79dff;
+  opacity: 1;
+  filter: drop-shadow(0 0 4px rgba(199, 157, 255, 0.55));
+}
+.yqs-subtitle-btn[data-yqs-on="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: #c79dff;
+  box-shadow: 0 0 6px rgba(199, 157, 255, 0.9);
+}
+
+/* ===== Watch-panel subtitle quick controls ===== */
+.yqs-wp-subtitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(199, 157, 255, 0.06);
+  border: 1px solid rgba(199, 157, 255, 0.18);
+  font-size: 12px;
+  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.75));
+  flex-wrap: wrap;
+}
+
+.yqs-wp-subtitle-label {
+  font-weight: 700;
+  color: var(--yt-spec-text-primary, #fff);
+}
+
+.yqs-wp-sub-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.yqs-wp-sub-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(199, 157, 255, 0.30);
+  background: rgba(199, 157, 255, 0.10);
+  color: #d6b8ff;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, transform 0.12s;
+}
+
+.yqs-wp-sub-btn:hover {
+  background: rgba(199, 157, 255, 0.22);
+  border-color: rgba(199, 157, 255, 0.55);
+  transform: translateY(-1px);
+}
+
+.yqs-wp-sub-icon {
+  min-width: 24px;
+  padding: 0 6px;
+}
+
+.yqs-wp-sub-size {
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.65);
+  min-width: 34px;
+  text-align: center;
+}
+
+/* Collapse mode also hides the subtitle quick row. */
+.yqs-watch-panel.yqs-collapsed .yqs-wp-subtitle {
+  display: none;
+}
+
+/* ===== Player left-controls seek buttons (⏪5s / 5s⏩) ===== */
+.yqs-seek-btn {
+  position: relative;
+  width: 40px;
+  height: 100%;
+  min-width: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.85);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: top;
+  opacity: 0.85;
+  transition: opacity 0.12s, filter 0.18s, transform 0.15s;
+}
+
+.yqs-seek-btn svg {
+  width: 55%;
+  height: 55%;
+  display: block;
+}
+
+.yqs-seek-btn:hover {
+  opacity: 1;
+  filter: brightness(1.15);
+}
+
+.yqs-seek-btn:active svg {
+  transform: scale(0.9);
+}
+
+/* Reverse direction hint via subtle rotation on click */
+.yqs-seek-back:active svg {
+  transform: scale(0.9) translateX(-2px);
+}
+.yqs-seek-forward:active svg {
+  transform: scale(0.9) translateX(2px);
+}
+
+/* Small "5" label — bottom-right corner. Mirrors the pattern used by the
+   valley auto-speed button and YT's own settings "4K" badge. */
+.yqs-seek-label {
+  position: absolute;
+  right: 3px;
+  bottom: 6px;
+  min-width: 12px;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Roboto", sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.1px;
+  font-feature-settings: "tnum" 1;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+/* ================================================================= */
+/* ===== Modern unified player-bar button styling (v2) ============= */
+/* Grouped selector overrides for all 5 yqs player buttons:
+   autoSkip / valleyspeed / subtitle / seek-back / seek-forward.
+   Design language: soft rounded pill background (hover: white wash,
+   active: subtle accent tint) instead of the older drop-shadow "glow".
+   Icons get a light hover scale for microfeedback. Badges get better
+   typography (bordered pill, tabular numerals). */
+
+.yqs-autoskip-btn,
+.yqs-valleyspeed-btn,
+.yqs-subtitle-btn,
+.yqs-seek-btn {
+  isolation: isolate;
+  opacity: 1 !important;
+  color: rgba(255, 255, 255, 0.92) !important;
+  filter: none !important;
+  transition: color 0.15s ease, transform 0.15s ease !important;
+}
+
+/* Rounded pill layer behind the glyph. isolation:isolate on parent keeps
+   z-index:-1 inside the button so the pill doesn't drop below the player. */
+.yqs-autoskip-btn::before,
+.yqs-valleyspeed-btn::before,
+.yqs-subtitle-btn::before,
+.yqs-seek-btn::before {
+  content: "";
+  position: absolute;
+  inset: 6px 4px;
+  border-radius: 8px;
+  background: transparent;
+  transition: background 0.18s ease, transform 0.15s ease;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Hover: subtle white wash pill — feels like macOS toolbar */
+.yqs-autoskip-btn:hover::before,
+.yqs-valleyspeed-btn:hover::before,
+.yqs-subtitle-btn:hover::before,
+.yqs-seek-btn:hover::before {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* Icon micro-scale on hover for tactile microfeedback */
+.yqs-autoskip-btn svg,
+.yqs-valleyspeed-btn svg,
+.yqs-subtitle-btn svg,
+.yqs-seek-btn svg {
+  transition: transform 0.15s ease;
+}
+.yqs-autoskip-btn:hover svg,
+.yqs-valleyspeed-btn:hover svg,
+.yqs-subtitle-btn:hover svg,
+.yqs-seek-btn:hover svg {
+  transform: scale(1.08);
+}
+
+/* ----- Active toggled states — colored pill fills the ::before ----- */
+
+.yqs-autoskip-btn[data-yqs-on="true"]::before {
+  background: rgba(255, 119, 0, 0.22);
+}
+.yqs-autoskip-btn[data-yqs-on="true"] {
+  color: #ffb266 !important;
+}
+.yqs-autoskip-btn[data-yqs-on="true"]:hover::before {
+  background: rgba(255, 119, 0, 0.34);
+}
+
+.yqs-valleyspeed-btn[data-yqs-on="true"]::before {
+  background: rgba(77, 220, 255, 0.20);
+}
+.yqs-valleyspeed-btn[data-yqs-on="true"] {
+  color: #7fe6ff !important;
+}
+.yqs-valleyspeed-btn[data-yqs-on="true"]:hover::before {
+  background: rgba(77, 220, 255, 0.32);
+}
+
+.yqs-subtitle-btn[data-yqs-on="true"]::before {
+  background: rgba(199, 157, 255, 0.22);
+}
+.yqs-subtitle-btn[data-yqs-on="true"] {
+  color: #d6b8ff !important;
+}
+.yqs-subtitle-btn[data-yqs-on="true"]:hover::before {
+  background: rgba(199, 157, 255, 0.32);
+}
+
+/* Suppressed valley (music/concert detected): muted grey pill, no accent */
+.yqs-valleyspeed-btn[data-yqs-suppressed="music"] {
+  color: rgba(255, 255, 255, 0.55) !important;
+  filter: none !important;
+}
+.yqs-valleyspeed-btn[data-yqs-suppressed="music"]::before {
+  background: rgba(180, 180, 180, 0.10);
+}
+
+/* Legacy bottom-dot indicators — no longer needed with colored pills.
+   Hide via display:none so they don't stack under the badge. */
+.yqs-autoskip-btn[data-yqs-on="true"]::after,
+.yqs-subtitle-btn[data-yqs-on="true"]::after {
+  display: none !important;
+}
+
+/* ----- Badges: numeric labels on valley (rate) and seek (seconds) ----- */
+
+.yqs-vs-label {
+  right: 2px !important;
+  bottom: 4px !important;
+  min-width: 15px !important;
+  padding: 1px 4px !important;
+  border-radius: 4px !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Roboto", sans-serif !important;
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.2px !important;
+  font-feature-settings: "tnum" 1 !important;
+  color: #ffffff !important;
+  background: rgba(15, 15, 17, 0.85) !important;
+  border: 1px solid rgba(77, 220, 255, 0.5) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5) !important;
+}
+
+.yqs-valleyspeed-btn[data-yqs-suppressed="music"] .yqs-vs-label {
+  border-color: rgba(200, 200, 200, 0.4) !important;
+  color: rgba(255, 255, 255, 0.72) !important;
+  background: rgba(15, 15, 17, 0.7) !important;
+}
+
+.yqs-seek-label {
+  right: 2px !important;
+  bottom: 4px !important;
+  min-width: 13px !important;
+  padding: 1px 3px !important;
+  border-radius: 3px !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Roboto", sans-serif !important;
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+  font-feature-settings: "tnum" 1 !important;
+  color: rgba(255, 255, 255, 0.95) !important;
+  background: rgba(15, 15, 17, 0.75) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* Seek button press animation — the icon squishes and shifts in seek direction */
+.yqs-seek-btn:active svg {
+  transform: scale(0.88);
+}
+.yqs-seek-back:active svg {
+  transform: scale(0.88) translateX(-2px);
+}
+.yqs-seek-forward:active svg {
+  transform: scale(0.88) translateX(2px);
+}
+
+/* Slight bounce back on release */
+.yqs-seek-btn:not(:active):hover svg {
+  transform: scale(1.1);
+}

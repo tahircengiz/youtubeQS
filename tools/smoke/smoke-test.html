@@ -1,0 +1,1179 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>yqs smoke test</title>
+<style>
+  body { font: 13px/1.5 ui-monospace, Consolas, monospace; padding: 12px; background:#111; color:#ddd; }
+  .ok { color: #6ed87d; } .fail { color: #ee6a6a; } .info { color: #aaa; }
+  pre { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h2>youtubeQS smoke test</h2>
+<pre id="out">running…</pre>
+<script type="module">
+import { analyzeMarkers } from "/extension/src/background/heatmap-analyzer.js";
+
+const out = document.getElementById("out");
+const log = (msg, cls = "info") => {
+  console.log(`[${cls}]`, msg);
+  out.innerHTML += `<span class="${cls}">${msg}</span>\n`;
+};
+
+let passed = 0, failed = 0;
+function assert(name, cond, detail = "") {
+  if (cond) { passed++; log(`PASS · ${name}${detail ? "  ("+detail+")" : ""}`, "ok"); }
+  else      { failed++; log(`FAIL · ${name}${detail ? "  ("+detail+")" : ""}`, "fail"); }
+}
+
+// Build a marker array with controllable peaks.
+// 100 buckets, each 1000 ms long. Set some indices to high values.
+function buildMarkers({ peakIndices = [], peakValues = [], baseValue = 0.3, count = 100, bucketMs = 1000 } = {}) {
+  const arr = [];
+  for (let i = 0; i < count; i++) {
+    arr.push({ startMs: i * bucketMs, durMs: bucketMs, value: baseValue });
+  }
+  peakIndices.forEach((idx, j) => {
+    if (idx >= 0 && idx < count) arr[idx].value = peakValues[j] != null ? peakValues[j] : 0.95;
+  });
+  return arr;
+}
+
+// ===== TEST 1: empty / too short input =====
+{
+  const r1 = analyzeMarkers([]);
+  assert("empty markers → hasHeatmap=false", r1.hasHeatmap === false);
+  const r2 = analyzeMarkers(null);
+  assert("null markers → hasHeatmap=false", r2.hasHeatmap === false);
+  const r3 = analyzeMarkers(new Array(5).fill({ startMs: 0, durMs: 1000, value: 0.5 }));
+  assert("9 markers → hasHeatmap=false", r3.hasHeatmap === false);
+}
+
+// ===== TEST 2: flat heatmap (no peaks above 0.7) =====
+{
+  const markers = buildMarkers({ baseValue: 0.3 });
+  const r = analyzeMarkers(markers);
+  assert("flat heatmap → hasHeatmap=true", r.hasHeatmap === true);
+  assert("flat heatmap → peakCount=0", r.peakCount === 0);
+  assert("flat heatmap → peakTimestamps is array", Array.isArray(r.peakTimestamps));
+  assert("flat heatmap → peakTimestamps empty", r.peakTimestamps.length === 0);
+  assert("flat heatmap → score is number", typeof r.score === "number");
+}
+
+// ===== TEST 3: distinct peaks recovered at correct seconds =====
+{
+  const markers = buildMarkers({
+    peakIndices: [12, 47, 83],
+    peakValues:  [0.95, 0.85, 0.92],
+    bucketMs: 1000,
+  });
+  const r = analyzeMarkers(markers);
+  assert("3 peaks → peakCount>=3", r.peakCount >= 3, `actual=${r.peakCount}`);
+  const sec = r.peakTimestamps.map(p => p.timeSec);
+  assert("peaks include timeSec=12", sec.includes(12), JSON.stringify(sec));
+  assert("peaks include timeSec=47", sec.includes(47), JSON.stringify(sec));
+  assert("peaks include timeSec=83", sec.includes(83), JSON.stringify(sec));
+  const sorted = [...sec].slice().sort((a,b)=>a-b);
+  assert("peakTimestamps sorted chronologically", JSON.stringify(sec) === JSON.stringify(sorted));
+}
+
+// ===== TEST 4: top 8 cap, sorted by intensity desc THEN by time asc =====
+{
+  // 12 peaks at distinct times with increasing intensity → expect top 8
+  const peakIndices = [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65];
+  const peakValues  = [0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.80, 0.81, 0.82];
+  const markers = buildMarkers({ peakIndices, peakValues });
+  const r = analyzeMarkers(markers);
+  assert("12 peaks → capped to <=8", r.peakTimestamps.length <= 8, `len=${r.peakTimestamps.length}`);
+  // Top 8 by intensity should be indices 30..65 (values 0.75..0.82). After
+  // chrono-sort the timeSec list should match.
+  const expected = [30, 35, 40, 45, 50, 55, 60, 65];
+  const got = r.peakTimestamps.map(p => p.timeSec);
+  assert("kept top-8 by intensity (chrono order)", JSON.stringify(got) === JSON.stringify(expected), `got=${JSON.stringify(got)}`);
+}
+
+// ===== TEST 5: timeSec=0 is filtered (peak at very start) =====
+{
+  const markers = buildMarkers({ peakIndices: [0, 50], peakValues: [0.95, 0.95] });
+  const r = analyzeMarkers(markers);
+  const sec = r.peakTimestamps.map(p => p.timeSec);
+  assert("peak at index 0 (timeSec=0) excluded", !sec.includes(0), JSON.stringify(sec));
+  assert("peak at index 50 still included", sec.includes(50));
+}
+
+// ===== TEST 6: marker shape compat (raw heatMarkerRenderer fallback) =====
+{
+  // Old raw shape: {heatMarkerRenderer:{heatMarkerIntensityScoreNormalized, timeRangeStartMillis, ...}}
+  const markers = [];
+  for (let i = 0; i < 50; i++) {
+    markers.push({
+      heatMarkerRenderer: {
+        heatMarkerIntensityScoreNormalized: i === 25 ? 0.95 : 0.3,
+        timeRangeStartMillis: i * 2000,  // 2sn buckets
+        markerDurationMillis: 2000,
+      },
+    });
+  }
+  const r = analyzeMarkers(markers);
+  assert("raw shape → hasHeatmap=true", r.hasHeatmap === true);
+  const sec = r.peakTimestamps.map(p => p.timeSec);
+  assert("raw shape peak at 50sn (idx 25 × 2sn)", sec.includes(50), JSON.stringify(sec));
+}
+
+// ===== TEST 7: replicate realWatchTime helper logic =====
+// (mirrors content-script.js — testing the math, not chrome APIs)
+const SKIPPABLE = ["sponsor", "selfpromo", "intro", "outro", "interaction", "preview", "filler"];
+function realWatchTime(durSec, sb) {
+  if (!durSec || durSec <= 0) return null;
+  if (!sb || !sb.byCategory) return null;
+  let skip = 0;
+  for (const cat of SKIPPABLE) skip += sb.byCategory[cat]?.seconds || 0;
+  if (skip < 10) return null;
+  return { realSec: Math.round(Math.max(0, durSec - skip)), savedSec: Math.round(skip) };
+}
+{
+  assert("realWatchTime: null durSec → null", realWatchTime(null, {}) === null);
+  assert("realWatchTime: 0 durSec → null", realWatchTime(0, {}) === null);
+  assert("realWatchTime: null sb → null", realWatchTime(600, null) === null);
+  assert("realWatchTime: no byCategory → null", realWatchTime(600, {}) === null);
+
+  const sb1 = { byCategory: { sponsor: { seconds: 5 } } };
+  assert("realWatchTime: <10s skip → null", realWatchTime(600, sb1) === null);
+
+  const sb2 = { byCategory: { sponsor: { seconds: 60 }, intro: { seconds: 15 }, outro: { seconds: 20 } } };
+  const r = realWatchTime(600, sb2);
+  assert("realWatchTime: correct real time", r && r.realSec === 505 && r.savedSec === 95, JSON.stringify(r));
+
+  const sb3 = { byCategory: { music_offtopic: { seconds: 200 } } };
+  assert("realWatchTime: music_offtopic NOT subtracted", realWatchTime(600, sb3) === null);
+}
+
+// ===== TEST 8: replicate buildHeatmapChaptersHTML decision logic =====
+function shouldShowChapters({ enabled = true, heatmap, descChapterCount = 0 } = {}) {
+  if (!enabled) return false;
+  if (!heatmap || !heatmap.hasHeatmap) return false;
+  const peaks = heatmap.peakTimestamps;
+  if (!Array.isArray(peaks) || peaks.length < 2) return false;
+  if (descChapterCount >= 2) return false;
+  return true;
+}
+{
+  assert("chapters: disabled toggle → no",
+    shouldShowChapters({ enabled: false, heatmap: { hasHeatmap: true, peakTimestamps: [{timeSec:1},{timeSec:2}] } }) === false);
+  assert("chapters: no heatmap → no",
+    shouldShowChapters({ heatmap: null }) === false);
+  assert("chapters: hasHeatmap=false → no",
+    shouldShowChapters({ heatmap: { hasHeatmap: false } }) === false);
+  assert("chapters: missing peakTimestamps → no (back-compat)",
+    shouldShowChapters({ heatmap: { hasHeatmap: true } }) === false);
+  assert("chapters: 1 peak → no",
+    shouldShowChapters({ heatmap: { hasHeatmap: true, peakTimestamps: [{timeSec:5}] } }) === false);
+  assert("chapters: 2 peaks, no desc chapters → yes",
+    shouldShowChapters({ heatmap: { hasHeatmap: true, peakTimestamps: [{timeSec:5},{timeSec:10}] } }) === true);
+  assert("chapters: desc has chapters → no (avoid duplicate)",
+    shouldShowChapters({ heatmap: { hasHeatmap: true, peakTimestamps: [{timeSec:5},{timeSec:10}] }, descChapterCount: 4 }) === false);
+}
+
+// ===== TEST 9: replicate top-3 candidate ranking =====
+function pickTop3(badges) {
+  const TOP3_MIN = 70;
+  const cand = [];
+  for (const b of badges) {
+    if (!b.data || b.data.score == null) continue;
+    if (b.data.error || b.data.unscorable) continue;
+    if (b.data.score < TOP3_MIN) continue;
+    if (b.data.confidenceTier === "low") continue;
+    if (!b.inViewport) continue;
+    if (b.hidden) continue;
+    cand.push(b);
+  }
+  cand.sort((a,b) => b.data.score - a.data.score);
+  return cand.slice(0, 3).map(c => c.id);
+}
+{
+  const b = (id, opts) => ({ id, data: opts.data, inViewport: opts.inViewport ?? true, hidden: opts.hidden ?? false });
+  const set1 = [
+    b("A", { data: { score: 90, confidenceTier: "high" } }),
+    b("B", { data: { score: 85, confidenceTier: "medium" } }),
+    b("C", { data: { score: 75, confidenceTier: "high" } }),
+    b("D", { data: { score: 95, confidenceTier: "low" } }),     // confidence low → excluded
+    b("E", { data: { score: 80, confidenceTier: "high" } }),
+    b("F", { data: { score: 65, confidenceTier: "high" } }),    // below 70 → excluded
+    b("G", { data: { score: 88, confidenceTier: "high" }, inViewport: false }), // off screen → excluded
+    b("H", { data: { score: 92, confidenceTier: "high" }, hidden: true }),       // hidden → excluded
+  ];
+  const top = pickTop3(set1);
+  assert("top3: picks 90/85/80 (excludes low conf, hidden, off-screen)",
+    JSON.stringify(top) === JSON.stringify(["A","B","E"]), JSON.stringify(top));
+
+  const set2 = [
+    b("X", { data: { score: 60, confidenceTier: "high" } }),
+    b("Y", { data: { score: 50, confidenceTier: "high" } }),
+  ];
+  assert("top3: all below threshold → empty",
+    pickTop3(set2).length === 0);
+
+  const set3 = [
+    b("Z", { data: { error: "X" } }),
+    b("W", { data: { unscorable: "LIVE" } }),
+    b("V", { data: { score: null } }),
+  ];
+  assert("top3: error/unscorable/null score → all excluded",
+    pickTop3(set3).length === 0);
+}
+
+// ===== TEST 10: auto-skip decision (mirrors onAutoSkipTick logic) =====
+const AUTO_SKIP_CATS = ["sponsor", "selfpromo"];
+function pickAutoSkipTarget(segments, t) {
+  if (!segments || segments.length === 0) return null;
+  for (const seg of segments) {
+    if (!AUTO_SKIP_CATS.includes(seg.category)) continue;
+    if (t >= seg.start && t < seg.end - 0.3) return seg.end + 0.1;
+  }
+  return null;
+}
+{
+  const segs = [
+    { category: "sponsor", start: 30, end: 60 },
+    { category: "selfpromo", start: 200, end: 230 },
+    { category: "intro", start: 0, end: 15 },     // not in auto-skip list
+    { category: "outro", start: 600, end: 630 },  // not in auto-skip list
+  ];
+  assert("auto-skip: outside any segment → null",
+    pickAutoSkipTarget(segs, 100) === null);
+  assert("auto-skip: inside sponsor → seek to end+0.1",
+    pickAutoSkipTarget(segs, 45) === 60.1);
+  assert("auto-skip: at sponsor start → seek",
+    pickAutoSkipTarget(segs, 30) === 60.1);
+  assert("auto-skip: inside selfpromo → seek",
+    pickAutoSkipTarget(segs, 210) === 230.1);
+  assert("auto-skip: inside intro (not in list) → null",
+    pickAutoSkipTarget(segs, 5) === null);
+  assert("auto-skip: inside outro (not in list) → null",
+    pickAutoSkipTarget(segs, 615) === null);
+  assert("auto-skip: right at sponsor end (boundary inset) → null (prevents loop)",
+    pickAutoSkipTarget(segs, 59.9) === null);
+  assert("auto-skip: just past sponsor end → null",
+    pickAutoSkipTarget(segs, 60.5) === null);
+  assert("auto-skip: empty segments → null",
+    pickAutoSkipTarget([], 100) === null);
+  assert("auto-skip: null segments → null",
+    pickAutoSkipTarget(null, 100) === null);
+}
+
+// ===== TEST 11: valley extraction =====
+{
+  // 100 buckets, 1s each. Make indices 30-50 a valley (low intensity), rest high.
+  const markers = [];
+  for (let i = 0; i < 100; i++) {
+    const value = (i >= 30 && i <= 50) ? 0.1 : 0.8;
+    markers.push({ startMs: i * 1000, durMs: 1000, value });
+  }
+  const r = analyzeMarkers(markers);
+  assert("valleys: hasHeatmap=true", r.hasHeatmap === true);
+  assert("valleys: valleyTimestamps is array", Array.isArray(r.valleyTimestamps));
+  assert("valleys: detected at least 1 valley", r.valleyTimestamps.length >= 1, JSON.stringify(r.valleyTimestamps));
+  const v = r.valleyTimestamps[0];
+  assert("valleys: range covers 30-50 area", v && v.startSec === 30 && v.endSec >= 50, JSON.stringify(v));
+}
+
+{
+  // Flat heatmap — no valleys long enough.
+  const markers = [];
+  for (let i = 0; i < 100; i++) markers.push({ startMs: i * 1000, value: 0.5 });
+  const r = analyzeMarkers(markers);
+  assert("valleys: flat-mid heatmap → no valleys (all above 0.35)", r.valleyTimestamps.length === 0);
+}
+
+{
+  // All-low heatmap — entire video is one valley.
+  const markers = [];
+  for (let i = 0; i < 50; i++) markers.push({ startMs: i * 1000, value: 0.1 });
+  const r = analyzeMarkers(markers);
+  assert("valleys: all-low → 1 valley covering most of video", r.valleyTimestamps.length === 1, JSON.stringify(r.valleyTimestamps));
+}
+
+{
+  // Tiny dip — too short to qualify (needs ≥10% of buckets).
+  const markers = [];
+  for (let i = 0; i < 100; i++) {
+    const value = (i >= 40 && i <= 42) ? 0.1 : 0.8;  // only 3-bucket dip
+    markers.push({ startMs: i * 1000, value });
+  }
+  const r = analyzeMarkers(markers);
+  assert("valleys: tiny 3-bucket dip ignored (min 10%)", r.valleyTimestamps.length === 0);
+}
+
+// ===== TEST 12: valley auto-speed decision (mirrors onValleyTick logic) =====
+function pickValleyRate(ranges, currentTime, enabled, rate) {
+  if (!enabled || !ranges || ranges.length === 0) return 1;
+  for (const seg of ranges) {
+    if (currentTime >= seg.startSec && currentTime < seg.endSec) return rate;
+  }
+  return 1;
+}
+{
+  const ranges = [{ startSec: 30, endSec: 60 }, { startSec: 200, endSec: 240 }];
+  assert("valley-rate: disabled → 1x",
+    pickValleyRate(ranges, 45, false, 1.25) === 1);
+  assert("valley-rate: inside first valley → 1.25x",
+    pickValleyRate(ranges, 45, true, 1.25) === 1.25);
+  assert("valley-rate: outside any → 1x",
+    pickValleyRate(ranges, 100, true, 1.25) === 1);
+  assert("valley-rate: at boundary endSec (exclusive) → 1x",
+    pickValleyRate(ranges, 60, true, 1.5) === 1);
+  assert("valley-rate: inside second valley → custom rate",
+    pickValleyRate(ranges, 220, true, 2.0) === 2.0);
+  assert("valley-rate: empty ranges → 1x",
+    pickValleyRate([], 100, true, 1.5) === 1);
+}
+
+// ===== TEST 13: valley dual-rate (normal + boost), never auto-slow =====
+// Rules:
+//   (1) INSIDE a valley → write max(1, boost). Only write if boost > current.
+//   (2) OUTSIDE a valley → write max(1, normal). Only write if current > normal.
+// Both normal and boost are clamped to ≥ 1×.
+const VALLEY_MIN_RATE = 1.0;
+function decideValleyAction(inside, currentTime, ranges, enabled, boost, normal, currentRate) {
+  const noOp = { write: null, log: null };
+  const effNormal = Math.max(VALLEY_MIN_RATE, normal);
+  const effBoost = Math.max(VALLEY_MIN_RATE, boost);
+  if (!enabled || !ranges || ranges.length === 0) {
+    if (inside) {
+      return {
+        newInside: false,
+        action: { write: currentRate > effNormal ? effNormal : null, log: "disabled-snap" },
+      };
+    }
+    return { newInside: inside, action: noOp };
+  }
+  const active = ranges.find(seg => currentTime >= seg.startSec && currentTime < seg.endSec);
+  if (active && !inside) {
+    if (effBoost > currentRate) return { newInside: true, action: { write: effBoost, log: "boost" } };
+    return { newInside: true, action: { write: null, log: "skip-already-fast-enough" } };
+  }
+  if (!active && inside) {
+    return {
+      newInside: false,
+      action: { write: currentRate > effNormal ? effNormal : null, log: "exit-snap-to-normal" },
+    };
+  }
+  return { newInside: inside, action: noOp };
+}
+{
+  const ranges = [{ startSec: 30, endSec: 60 }];
+
+  // Default normal=1, boost=1.25 (existing behavior preserved)
+  let r = decideValleyAction(false, 45, ranges, true, 1.25, 1, 1);
+  assert("dual: default normal=1, boost=1.25 → entry boosts to 1.25",
+    r.action.write === 1.25);
+
+  r = decideValleyAction(true, 70, ranges, true, 1.25, 1, 1.25);
+  assert("dual: default → exit snaps to 1× (normal)",
+    r.action.write === 1);
+
+  // Custom normal: user wants 1.25× everywhere, 1.75× in valleys
+  r = decideValleyAction(false, 45, ranges, true, 1.75, 1.25, 1.25);
+  assert("dual: normal=1.25, boost=1.75, current=1.25 → entry boost to 1.75",
+    r.action.write === 1.75);
+
+  r = decideValleyAction(true, 70, ranges, true, 1.75, 1.25, 1.75);
+  assert("dual: exit → snap to 1.25× (normal), not hardcoded 1×",
+    r.action.write === 1.25);
+
+  // Normal > current (e.g. user manually at 1× but normal=1.25): outside valley
+  // should NOT bump them up automatically because we only ACT when inside→outside transition.
+  // But onValleyTick exit branch only fires when transitioning out; outside-while-not-inside
+  // doesn't write. So just verify outside-static case: noOp.
+  r = decideValleyAction(false, 100, ranges, true, 1.25, 1, 1);
+  assert("dual: outside valley & not transitioning → noOp",
+    r.action.write === null);
+
+  // Boost < normal (user misconfigured): on valley entry, current is normal=1.5,
+  // boost=1.25 < current → no slowdown
+  r = decideValleyAction(false, 45, ranges, true, 1.25, 1.5, 1.5);
+  assert("dual: boost<normal → no auto-slow",
+    r.action.write === null);
+
+  // User at 0.75× manually → entry boosts to 1.25×, exit doesn't auto-slow
+  r = decideValleyAction(false, 45, ranges, true, 1.25, 1, 0.75);
+  assert("dual: 0.75× user → entry boost to 1.25×",
+    r.action.write === 1.25);
+
+  r = decideValleyAction(true, 70, ranges, true, 1.25, 1, 0.75);
+  assert("dual: 0.75× user on exit → no write (never auto-slow below 1×)",
+    r.action.write === null);
+
+  // Normal=2, current=1.5: on exit, snap UP to 2× (we only avoid auto-SLOW; auto-speed is OK on exit)
+  // Wait — actually no. The rule is "snap to normal, only write if current > normal".
+  // current=1.5 < normal=2 → DON'T write (would be auto-speed-up on exit, which we don't do either).
+  r = decideValleyAction(true, 70, ranges, true, 1.75, 2, 1.5);
+  assert("dual: current<normal on exit → no write (don't auto-speed-up on exit either)",
+    r.action.write === null);
+
+  // Normal below 1× is clamped to 1×
+  r = decideValleyAction(true, 70, ranges, true, 1.25, 0.5, 1.25);
+  assert("dual: normal=0.5 clamped to 1× on exit",
+    r.action.write === 1);
+
+  // Disabled mid-valley → snap to normal (not 1×)
+  r = decideValleyAction(true, 45, ranges, false, 1.75, 1.25, 1.75);
+  assert("dual: disabled mid-valley with normal=1.25 → snap to 1.25×",
+    r.action.write === 1.25);
+}
+
+// ===== TEST 13.5: SVG-derived markers feed analyzer cleanly =====
+// Simulates what the extractor's tier-3 SVG fallback hands to analyzeMarkers.
+// 100 evenly-spaced buckets — different from natural YT markers which are
+// ~100 buckets at variable intervals — so confirm the analyzer handles it.
+{
+  const lengthSec = 1200; // 20 min
+  const bucketMs = (lengthSec * 1000) / 100;
+  const markers = [];
+  for (let i = 0; i < 100; i++) {
+    // Simulate: high intensity 0-30, low 30-70 (valley), high again 70-100
+    const value = (i >= 30 && i < 70) ? 0.15 : 0.8;
+    markers.push({ startMs: Math.round(i * bucketMs), durMs: Math.round(bucketMs), value });
+  }
+  const r = analyzeMarkers(markers);
+  assert("svg-feed: synthetic 100 buckets → hasHeatmap=true", r.hasHeatmap === true);
+  assert("svg-feed: 1 valley detected", r.valleyTimestamps.length === 1, JSON.stringify(r.valleyTimestamps));
+  const v = r.valleyTimestamps[0];
+  // Valley should cover roughly buckets 30-69 = 30%-70% of 1200s = 360-840s
+  assert("svg-feed: valley spans roughly 6:00-14:00", v && v.startSec >= 355 && v.startSec <= 365 && v.endSec >= 835 && v.endSec <= 845, JSON.stringify(v));
+}
+
+// ===== TEST 14: music-like content detection (mirrors isMusicLikeContent) =====
+function isMusicLikeContent(data) {
+  if (!data) return false;
+  if (data?.details?.categoryId === "10") return true;
+  const topics = [...(data.videoTopics || []), ...(data.channelTopics || [])];
+  for (const t of topics) {
+    if (typeof t !== "string") continue;
+    if (/\/wiki\/[^?#]*[Mm]usic/.test(t)) return true;
+    if (/\/wiki\/Concert(_|$)/.test(t)) return true;
+  }
+  return false;
+}
+{
+  // Category 10 alone
+  assert("music: categoryId=10 → true",
+    isMusicLikeContent({ details: { categoryId: "10" } }) === true);
+
+  // Various topic URLs
+  assert("music: /wiki/Music topic → true",
+    isMusicLikeContent({ videoTopics: ["https://en.wikipedia.org/wiki/Music"] }) === true);
+  assert("music: /wiki/Pop_music topic → true",
+    isMusicLikeContent({ videoTopics: ["https://en.wikipedia.org/wiki/Pop_music"] }) === true);
+  assert("music: /wiki/Hip_hop_music topic → true",
+    isMusicLikeContent({ videoTopics: ["https://en.wikipedia.org/wiki/Hip_hop_music"] }) === true);
+  assert("music: /wiki/Music_video topic → true",
+    isMusicLikeContent({ videoTopics: ["https://en.wikipedia.org/wiki/Music_video"] }) === true);
+  assert("music: /wiki/Concert topic → true",
+    isMusicLikeContent({ videoTopics: ["https://en.wikipedia.org/wiki/Concert"] }) === true);
+  assert("music: /wiki/Concert_tour topic → true",
+    isMusicLikeContent({ videoTopics: ["https://en.wikipedia.org/wiki/Concert_tour"] }) === true);
+
+  // Channel topic should also trigger
+  assert("music: channel topic /wiki/Music → true",
+    isMusicLikeContent({ channelTopics: ["https://en.wikipedia.org/wiki/Music"] }) === true);
+
+  // Non-music topics should NOT trigger
+  assert("music: /wiki/Technology → false",
+    isMusicLikeContent({ videoTopics: ["https://en.wikipedia.org/wiki/Technology"] }) === false);
+  assert("music: /wiki/Politics → false",
+    isMusicLikeContent({ videoTopics: ["https://en.wikipedia.org/wiki/Politics"] }) === false);
+  assert("music: /wiki/Video_game → false (no music substring)",
+    isMusicLikeContent({ videoTopics: ["https://en.wikipedia.org/wiki/Video_game"] }) === false);
+
+  // Edge case: word "Concert" inside another topic shouldn't false-positive
+  assert("music: /wiki/Concerted_action → false (Concert followed by 'ed', not underscore/end)",
+    isMusicLikeContent({ videoTopics: ["https://en.wikipedia.org/wiki/Concerted_action"] }) === false);
+
+  // Empty / null
+  assert("music: empty data → false", isMusicLikeContent({}) === false);
+  assert("music: null → false", isMusicLikeContent(null) === false);
+  assert("music: no topics, no category → false",
+    isMusicLikeContent({ videoTopics: [], channelTopics: [], details: { categoryId: "22" } }) === false);
+
+  // Mixed: tech video on music-themed channel — channel topic still triggers
+  assert("music: tech video on music channel → true (channel topic dominates)",
+    isMusicLikeContent({
+      videoTopics: ["https://en.wikipedia.org/wiki/Technology"],
+      channelTopics: ["https://en.wikipedia.org/wiki/Music"],
+      details: { categoryId: "28" },
+    }) === true);
+}
+
+// ===== TEST 15: subtitle helpers — pure logic =====
+function hexToRgba(hex, alpha) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
+  if (!m) return `rgba(0, 0, 0, ${alpha})`;
+  return `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${alpha})`;
+}
+function clampPos(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0.5;
+  return Math.max(0.02, Math.min(0.98, n));
+}
+{
+  assert("subtitle: hexToRgba(#ffffff, 0.5) → rgba(255, 255, 255, 0.5)",
+    hexToRgba("#ffffff", 0.5) === "rgba(255, 255, 255, 0.5)");
+  assert("subtitle: hexToRgba(#000000, 0.75) → rgba(0, 0, 0, 0.75)",
+    hexToRgba("#000000", 0.75) === "rgba(0, 0, 0, 0.75)");
+  assert("subtitle: hexToRgba invalid → fallback black",
+    hexToRgba("not-a-hex", 0.5) === "rgba(0, 0, 0, 0.5)");
+  assert("subtitle: hexToRgba shorthand (no support) → fallback",
+    hexToRgba("#fff", 0.5) === "rgba(0, 0, 0, 0.5)");
+
+  // Position clamping
+  assert("subtitle: clampPos(0.5) → 0.5", clampPos(0.5) === 0.5);
+  assert("subtitle: clampPos(0) → 0.02 (min floor)", clampPos(0) === 0.02);
+  assert("subtitle: clampPos(1) → 0.98 (max ceil)", clampPos(1) === 0.98);
+  assert("subtitle: clampPos(-2) → 0.02", clampPos(-2) === 0.02);
+  assert("subtitle: clampPos(NaN) → 0.5 (safe default)", clampPos(NaN) === 0.5);
+  assert("subtitle: clampPos(undefined) → 0.5", clampPos(undefined) === 0.5);
+}
+
+// ===== TEST 16: subtitle position preset mapping =====
+const SUB_POS_PRESETS = {
+  top: { x: 0.5, y: 0.08 },
+  mid: { x: 0.5, y: 0.5 },
+  bot: { x: 0.5, y: 0.88 },
+};
+{
+  assert("subtitle: 'top' preset = {0.5, 0.08}",
+    SUB_POS_PRESETS.top.x === 0.5 && SUB_POS_PRESETS.top.y === 0.08);
+  assert("subtitle: 'mid' preset = {0.5, 0.5}",
+    SUB_POS_PRESETS.mid.x === 0.5 && SUB_POS_PRESETS.mid.y === 0.5);
+  assert("subtitle: 'bot' preset = {0.5, 0.88}",
+    SUB_POS_PRESETS.bot.x === 0.5 && SUB_POS_PRESETS.bot.y === 0.88);
+}
+
+// ===== TEST 17: font size step clamping =====
+function adjustFontSize(current, delta) {
+  return Math.max(12, Math.min(56, (Number(current) || 24) + delta));
+}
+{
+  assert("subtitle: size 24 + 2 → 26", adjustFontSize(24, 2) === 26);
+  assert("subtitle: size 56 + 2 → 56 (clamp ceil)", adjustFontSize(56, 2) === 56);
+  assert("subtitle: size 12 - 2 → 12 (clamp floor)", adjustFontSize(12, -2) === 12);
+  assert("subtitle: invalid current + 2 → 26 (default 24)", adjustFontSize("oops", 2) === 26);
+}
+
+// ===== TEST 18: subtitle ↔ YT CC state machine =====
+// Two switches: S (our subtitleEnabled), Y (YT's .ytp-subtitles-button on/off).
+// Goal: never both visible, never neither visible when user expects captions.
+//
+// Source of caption text = YT's player (it must be ON for ANY captions to
+// flow). Our overlay reads from YT's rendered DOM, so:
+//   - S=ON, Y=OFF  → no data flowing → overlay empty → user confused.
+//                     Fix: we MUST auto-enable Y when S goes ON.
+//   - S=ON, Y=ON   → suppress YT, render ours → exactly one visible. ✓
+//   - S=OFF, Y=ON  → no suppression, no overlay → YT visible. ✓
+//   - S=OFF, Y=OFF → nothing visible. ✓
+//
+// Tests below mirror the decision functions the content script will use.
+
+function shouldSuppressYtCaptions(subtitleEnabled) {
+  return !!subtitleEnabled;
+}
+function shouldRenderOverlay(subtitleEnabled) {
+  return !!subtitleEnabled;
+}
+function shouldShowNoCcHint(subtitleEnabled, hasCaptionData, ytCcOn) {
+  if (!subtitleEnabled) return false;
+  if (hasCaptionData) return false;
+  return !ytCcOn;  // hint only when YT CC is off AND we have nothing
+}
+function actionsOnSubtitleEnable(subtitleEnabled, ytCcCurrentlyOn) {
+  // Returns ordered side effects we should perform when S transitions to ON.
+  const acts = [];
+  if (!subtitleEnabled) return acts;
+  acts.push("addSuppressCss");
+  acts.push("createOverlay");
+  if (!ytCcCurrentlyOn) acts.push("clickYtCcButton");  // auto-enable Y
+  acts.push("attachObserver");
+  return acts;
+}
+function actionsOnSubtitleDisable(subtitleEnabled) {
+  // When S transitions to OFF, undo our side effects but DON'T touch YT CC.
+  // Order matters: remove suppress CSS FIRST so YT surface re-appears before
+  // we tear down our overlay → no blank-flicker between them.
+  if (subtitleEnabled) return [];
+  return ["removeSuppressCss", "removeOverlay", "detachObserver"];
+}
+
+{
+  // Matrix: (S, Y) → visibility expectations
+  // S=0,Y=0: neither
+  assert("matrix S=0,Y=0: don't suppress YT",
+    shouldSuppressYtCaptions(false) === false);
+  assert("matrix S=0,Y=0: don't render overlay",
+    shouldRenderOverlay(false) === false);
+
+  // S=0,Y=1: only YT
+  assert("matrix S=0,Y=1: don't suppress YT",
+    shouldSuppressYtCaptions(false) === false);
+  assert("matrix S=0,Y=1: don't render overlay",
+    shouldRenderOverlay(false) === false);
+
+  // S=1,Y=1, with data: only ours
+  assert("matrix S=1,Y=1+data: suppress YT",
+    shouldSuppressYtCaptions(true) === true);
+  assert("matrix S=1,Y=1+data: render overlay",
+    shouldRenderOverlay(true) === true);
+  assert("matrix S=1,Y=1+data: NO hint (data flowing)",
+    shouldShowNoCcHint(true, true, true) === false);
+
+  // S=1,Y=0: hint must show (we can't get data)
+  assert("matrix S=1,Y=0: still suppress YT (no-op anyway)",
+    shouldSuppressYtCaptions(true) === true);
+  assert("matrix S=1,Y=0: render overlay (will be hint)",
+    shouldRenderOverlay(true) === true);
+  assert("matrix S=1,Y=0: SHOW hint",
+    shouldShowNoCcHint(true, false, false) === true);
+
+  // S=1,Y=1, no data yet (just enabled): no hint, wait
+  assert("matrix S=1,Y=1,no-data-yet: NO hint (Y is on, data might be loading)",
+    shouldShowNoCcHint(true, false, true) === false);
+}
+
+// Transition actions
+{
+  // S off→on, YT CC was off → must click CC button
+  const a1 = actionsOnSubtitleEnable(true, false);
+  assert("transition S→ON, Y off: includes clickYtCcButton",
+    a1.includes("clickYtCcButton"));
+  assert("transition S→ON: includes addSuppressCss",
+    a1.includes("addSuppressCss"));
+  assert("transition S→ON: includes createOverlay",
+    a1.includes("createOverlay"));
+
+  // S off→on, YT CC already on → don't click again
+  const a2 = actionsOnSubtitleEnable(true, true);
+  assert("transition S→ON, Y already on: does NOT click YT CC (don't toggle off)",
+    !a2.includes("clickYtCcButton"));
+
+  // S on→off: remove our stuff, never touch YT CC
+  const a3 = actionsOnSubtitleDisable(false);
+  assert("transition S→OFF: removes our suppress CSS",
+    a3.includes("removeSuppressCss"));
+  assert("transition S→OFF: removes overlay",
+    a3.includes("removeOverlay"));
+  assert("transition S→OFF: NEVER clicks YT CC (respect user)",
+    !a3.includes("clickYtCcButton"));
+  // Order: removeSuppressCss MUST come before removeOverlay (no blank flicker)
+  assert("transition S→OFF: removeSuppressCss precedes removeOverlay",
+    a3.indexOf("removeSuppressCss") < a3.indexOf("removeOverlay"));
+}
+
+// Real-world race conditions
+{
+  // User toggles Y off WHILE S=on: our overlay should keep working with last
+  // cue, then go empty when YT's DOM clears. We don't auto-re-enable Y
+  // (respect user). But we may show hint.
+  assert("race: S=1, Y goes off mid-playback, no data: hint shows",
+    shouldShowNoCcHint(true, false, false) === true);
+
+  // Y goes back on: hint should clear, data resumes
+  assert("race: S=1, Y back on, data resumes: hint hidden",
+    shouldShowNoCcHint(true, true, true) === false);
+
+  // Edge: Y on but video has no caption track → no data ever
+  assert("race: S=1, Y=1, video has no CC track: still no hint (Y is on)",
+    shouldShowNoCcHint(true, false, true) === false);
+  // Note: in this case overlay stays empty silently. Acceptable: YT itself
+  // wouldn't show anything either. The hint is specifically for "Y is off".
+}
+
+// ===== TEST 19: refreshHint idempotency (anti-infinite-loop) =====
+// Reproduces the exact failure that crashed the browser: refreshHint sets
+// innerHTML → mutation observer fires inside the player subtree → calls
+// updateSubtitleText → calls refreshHint → loop. The fix is two-layered:
+//   1. observer filters out mutations targeting our overlay
+//   2. refreshHint is idempotent — second call with same state does nothing
+// This test exercises layer 2 by counting innerHTML writes across two calls.
+
+function makeRefreshHint() {
+  // Mirror the production helper. We count writes to detect non-idempotency.
+  let writeCount = 0;
+  const fakeOverlay = {
+    attrs: { "data-yqs-empty": "true" },
+    _html: "",
+    getAttribute(k) { return this.attrs[k] ?? null; },
+    setAttribute(k, v) { this.attrs[k] = v; writeCount++; },
+    removeAttribute(k) { if (k in this.attrs) { delete this.attrs[k]; writeCount++; } },
+    set innerHTML(v) { this._html = v; writeCount++; },
+    get innerHTML() { return this._html; },
+    set textContent(v) { this._html = v; writeCount++; },
+    dataset: { lastText: "" },
+  };
+  function refresh(hasData, ytCcOn, hasTrack) {
+    if (hasData) {
+      if (fakeOverlay.getAttribute("data-yqs-hint") !== null) {
+        fakeOverlay.removeAttribute("data-yqs-hint");
+      }
+      return;
+    }
+    let nextHint = null;
+    let nextHTML = "";
+    if (!ytCcOn && hasTrack) {
+      nextHint = "cc-off";
+      nextHTML = "📝 YouTube CC kapalı";
+    } else if (!hasTrack) {
+      nextHint = "no-track";
+      nextHTML = "📝 Bu video için altyazı bulunamadı";
+    }
+    const currentHint = fakeOverlay.getAttribute("data-yqs-hint");
+    const currentEmpty = fakeOverlay.getAttribute("data-yqs-empty") === "true";
+    if (nextHint === null) {
+      if (currentHint === null && currentEmpty) return;  // no-op
+      fakeOverlay.removeAttribute("data-yqs-hint");
+      if (!currentEmpty) {
+        fakeOverlay.dataset.lastText = "";
+        fakeOverlay.textContent = "";
+        fakeOverlay.setAttribute("data-yqs-empty", "true");
+      }
+      return;
+    }
+    if (currentHint === nextHint) return;  // no-op
+    fakeOverlay.setAttribute("data-yqs-hint", nextHint);
+    fakeOverlay.removeAttribute("data-yqs-empty");
+    fakeOverlay.innerHTML = nextHTML;
+    fakeOverlay.dataset.lastText = "__hint_" + nextHint + "__";
+  }
+  return { refresh, overlay: fakeOverlay, getWriteCount: () => writeCount, resetCount: () => { writeCount = 0; } };
+}
+
+{
+  const { refresh, overlay, getWriteCount, resetCount } = makeRefreshHint();
+
+  // Initial state: empty. First refresh with "Y off, has track" → sets hint.
+  refresh(false, false, true);
+  assert("idempotent: first refresh writes (sets hint)", getWriteCount() > 0);
+  assert("idempotent: hint is cc-off", overlay.getAttribute("data-yqs-hint") === "cc-off");
+
+  // Second call with same inputs → MUST be a no-op (zero writes).
+  resetCount();
+  refresh(false, false, true);
+  assert("idempotent: 2nd refresh same state → zero writes", getWriteCount() === 0);
+
+  // Third, fourth, fifth → still no writes.
+  resetCount();
+  refresh(false, false, true);
+  refresh(false, false, true);
+  refresh(false, false, true);
+  assert("idempotent: 3-5 refreshes same state → zero writes", getWriteCount() === 0);
+
+  // State change: YT CC turned on → hint should clear (writes occur).
+  refresh(false, true, true);
+  assert("idempotent: state change → writes", getWriteCount() > 0);
+  assert("idempotent: hint cleared (silent state)",
+    overlay.getAttribute("data-yqs-hint") === null);
+
+  // Silent → silent: no writes
+  resetCount();
+  refresh(false, true, true);
+  refresh(false, true, true);
+  assert("idempotent: silent→silent → zero writes", getWriteCount() === 0);
+
+  // Real data arrives → clear hint (already cleared, so no-op)
+  resetCount();
+  refresh(true, true, true);
+  assert("idempotent: hasData=true, already cleared → zero writes",
+    getWriteCount() === 0);
+
+  // Switch to "no track" hint
+  refresh(false, true, false);
+  assert("idempotent: switch to no-track → writes",
+    overlay.getAttribute("data-yqs-hint") === "no-track");
+
+  // Same no-track state again
+  resetCount();
+  refresh(false, true, false);
+  assert("idempotent: no-track repeat → zero writes", getWriteCount() === 0);
+}
+
+// ===== TEST 20: observer filter — skip mutations targeting our overlay =====
+// Defense layer 1 of the anti-infinite-loop fix. Verify the filter logic
+// recognizes "all mutations are ours" and bails.
+function shouldIgnoreMutations(mutations, overlay) {
+  if (!overlay) return false;
+  for (const m of mutations) {
+    const t = m.target;
+    if (!t) return false;
+    if (t !== overlay && !overlay.contains(t)) return false;
+  }
+  return true;
+}
+{
+  const overlay = { id: "overlay" };
+  // Fake "contains" — overlay contains things in its `_kids`.
+  overlay._kids = new Set();
+  overlay.contains = (n) => overlay._kids.has(n);
+  const childA = { id: "childA" };
+  const childB = { id: "childB" };
+  const ytNode = { id: "yt-caption" };
+  overlay._kids.add(childA);
+  overlay._kids.add(childB);
+
+  assert("filter: all mutations target overlay itself → ignore",
+    shouldIgnoreMutations([{ target: overlay }], overlay) === true);
+  assert("filter: all mutations target overlay children → ignore",
+    shouldIgnoreMutations([{ target: childA }, { target: childB }], overlay) === true);
+  assert("filter: any mutation outside overlay → process",
+    shouldIgnoreMutations([{ target: overlay }, { target: ytNode }], overlay) === false);
+  assert("filter: single YT mutation → process",
+    shouldIgnoreMutations([{ target: ytNode }], overlay) === false);
+  assert("filter: empty mutation batch → ignore (vacuously true, no work)",
+    shouldIgnoreMutations([], overlay) === true);
+  assert("filter: no overlay → never ignore",
+    shouldIgnoreMutations([{ target: ytNode }], null) === false);
+  assert("filter: mutation with null target → process (safe fallback)",
+    shouldIgnoreMutations([{ target: null }], overlay) === false);
+}
+
+// ===== TEST 21: caption text aggregation — no forced line breaks =====
+// Mirrors readCurrentCaptionText: flatten ALL segment texts to one string
+// with single spaces, no <br> insertions. CSS handles wrapping.
+function readCaptionText(segTexts) {
+  if (!segTexts || segTexts.length === 0) return "";
+  const parts = [];
+  for (const t of segTexts) {
+    if (t) parts.push(t);
+  }
+  return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+{
+  // Single span — one line
+  assert("caption: single span → as-is",
+    readCaptionText(["Hello world"]) === "Hello world");
+
+  // Multiple spans (YT often splits cue across spans) → join with space
+  assert("caption: multiple spans → joined with single space",
+    readCaptionText(["And an election", "recount is triggered."]) === "And an election recount is triggered.");
+
+  // Empty segments → skipped
+  assert("caption: empty segments skipped",
+    readCaptionText(["Hello", "", "world"]) === "Hello world");
+
+  // Trailing/leading whitespace within segments → collapsed
+  assert("caption: collapses whitespace runs",
+    readCaptionText(["  Hello  ", "  world  "]) === "Hello world");
+
+  // No segments → empty string
+  assert("caption: no segments → empty", readCaptionText([]) === "");
+  assert("caption: null/undefined → empty", readCaptionText(null) === "");
+
+  // Realistic 2-line YT cue → flat single string
+  assert("caption: 2-line cue → flat single string (CSS will wrap)",
+    readCaptionText([
+      "She walks into the room",
+      "and the music swells.",
+    ]) === "She walks into the room and the music swells.");
+}
+
+// ===== TEST 22: subtitle font family resolution =====
+const FONT_STACKS = {
+  system: "-apple-system,BlinkMacSystemFont,Segoe UI Variable,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif",
+  sans: "Inter,SF Pro Text,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif",
+  humanist: "Lato,Avenir Next,Avenir,Segoe UI,Trebuchet MS,Verdana,sans-serif",
+  neogrotesque: "Helvetica Neue,Helvetica,Arial,Liberation Sans,sans-serif",
+  serif: "Georgia,Cambria,Iowan Old Style,Times New Roman,Times,serif",
+  mono: "JetBrains Mono,Cascadia Mono,SF Mono,Consolas,Menlo,Courier New,monospace",
+  condensed: "Arial Narrow,Roboto Condensed,Liberation Sans Narrow,Tahoma,sans-serif",
+  rounded: "SF Pro Rounded,ui-rounded,Quicksand,Nunito,Comfortaa,Segoe UI,sans-serif",
+  accessible: "Atkinson Hyperlegible,Verdana,DejaVu Sans,Tahoma,Geneva,sans-serif",
+};
+function resolveFontStack(key) {
+  return FONT_STACKS[key] || FONT_STACKS.system;
+}
+const VALID_FONT_KEYS = ["system","sans","humanist","neogrotesque","serif","mono","condensed","rounded","accessible"];
+{
+  assert("font: known key 'sans' resolves", resolveFontStack("sans") === FONT_STACKS.sans);
+  assert("font: known key 'humanist' resolves", resolveFontStack("humanist") === FONT_STACKS.humanist);
+  assert("font: known key 'accessible' resolves", resolveFontStack("accessible") === FONT_STACKS.accessible);
+  assert("font: unknown key → system fallback",
+    resolveFontStack("comic-sans-evil") === FONT_STACKS.system);
+  assert("font: null key → system fallback",
+    resolveFontStack(null) === FONT_STACKS.system);
+  assert("font: undefined key → system fallback",
+    resolveFontStack(undefined) === FONT_STACKS.system);
+  // All 9 categories enumerable
+  assert("font: 9 valid keys exposed",
+    Object.keys(FONT_STACKS).length === 9 && VALID_FONT_KEYS.every(k => k in FONT_STACKS));
+  // Every stack ends with a generic family (sans-serif/serif/monospace)
+  // so the cascade always terminates at something the browser can render.
+  const GENERICS = ["sans-serif", "serif", "monospace"];
+  for (const [key, stack] of Object.entries(FONT_STACKS)) {
+    const last = stack.split(",").map(s => s.trim()).pop();
+    assert(`font: '${key}' stack terminates in generic family`,
+      GENERICS.includes(last), `last='${last}'`);
+  }
+  // No stack contains a webfont URL (e.g. fonts.googleapis.com / @font-face)
+  // — this is the "no CDN risk" stability guarantee.
+  for (const [key, stack] of Object.entries(FONT_STACKS)) {
+    assert(`font: '${key}' contains no webfont URL`,
+      !stack.includes("googleapis") && !stack.includes("font-face") && !stack.includes("http"));
+  }
+}
+
+// ===== TEST 23: subtitle max-width clamp =====
+function clampMaxWidth(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 84;
+  return Math.max(30, Math.min(100, n));
+}
+{
+  assert("maxWidth: 50 → 50", clampMaxWidth(50) === 50);
+  assert("maxWidth: 84 (default) → 84", clampMaxWidth(84) === 84);
+  assert("maxWidth: 100 → 100", clampMaxWidth(100) === 100);
+  assert("maxWidth: 30 → 30 (floor)", clampMaxWidth(30) === 30);
+  assert("maxWidth: 10 → 30 (floor clamp)", clampMaxWidth(10) === 30);
+  assert("maxWidth: 200 → 100 (ceil clamp)", clampMaxWidth(200) === 100);
+  assert("maxWidth: -5 → 30 (floor clamp on negative)", clampMaxWidth(-5) === 30);
+  assert("maxWidth: NaN → 84 (safe default)", clampMaxWidth(NaN) === 84);
+  assert("maxWidth: undefined → 84 (safe default)", clampMaxWidth(undefined) === 84);
+  assert("maxWidth: 'abc' → 84 (safe default)", clampMaxWidth("abc") === 84);
+  assert("maxWidth: '75' string → 75 (coerced)", clampMaxWidth("75") === 75);
+}
+
+// ===== TEST 24: subtitle edge effects =====
+function hexToRgbaTest(hex, alpha) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
+  if (!m) return `rgba(0, 0, 0, ${alpha})`;
+  return `rgba(${parseInt(m[1],16)}, ${parseInt(m[2],16)}, ${parseInt(m[3],16)}, ${alpha})`;
+}
+function computeEdge(type, color, size) {
+  const c = /^#[0-9a-f]{6}$/i.test(color) ? color : "#000000";
+  const s = Math.max(0, Math.min(8, Number(size) || 2));
+  switch (type) {
+    case "none": return "none";
+    case "thin-outline": {
+      const o = Math.max(1, Math.round(s * 0.6));
+      return [
+        `${o}px 0 0 ${c}`, `-${o}px 0 0 ${c}`,
+        `0 ${o}px 0 ${c}`, `0 -${o}px 0 ${c}`,
+        `${o}px ${o}px 0 ${c}`, `-${o}px -${o}px 0 ${c}`,
+        `${o}px -${o}px 0 ${c}`, `-${o}px ${o}px 0 ${c}`,
+      ].join(", ");
+    }
+    case "thick-outline": {
+      const o = Math.max(1, Math.round(s));
+      const sh = [];
+      for (let r = 1; r <= o; r++) {
+        sh.push(`${r}px 0 0 ${c}`, `-${r}px 0 0 ${c}`, `0 ${r}px 0 ${c}`, `0 -${r}px 0 ${c}`,
+          `${r}px ${r}px 0 ${c}`, `-${r}px -${r}px 0 ${c}`,
+          `${r}px -${r}px 0 ${c}`, `-${r}px ${r}px 0 ${c}`);
+      }
+      return sh.join(", ");
+    }
+    case "drop-shadow": {
+      const o = Math.max(1, Math.round(s));
+      return `${o}px ${o}px ${Math.round(o * 1.5)}px ${c}, 0 0 ${o * 2}px ${hexToRgbaTest(c, 0.5)}`;
+    }
+    case "glow": {
+      const o = Math.max(2, s * 2);
+      return `0 0 ${o}px ${c}, 0 0 ${o * 2}px ${c}, 0 0 ${o * 3}px ${hexToRgbaTest(c, 0.6)}`;
+    }
+    case "dual-shadow": {
+      const o = Math.max(1, Math.round(s));
+      return `${o}px ${o}px 0 ${c}, ${o * 2}px ${o * 2}px ${o}px ${hexToRgbaTest(c, 0.5)}`;
+    }
+    case "engraved": {
+      const o = Math.max(1, Math.round(s * 0.5));
+      return `0 -${o}px 0 rgba(255,255,255,0.40), 0 ${o}px 0 ${c}`;
+    }
+    default: return "none";
+  }
+}
+function resolveEdge(s) {
+  let t = s.subtitleEdgeType || "drop-shadow";
+  if (s.subtitleShadow === false && t === "drop-shadow") t = "none";
+  return t;
+}
+{
+  assert("edge: 'none' → 'none'", computeEdge("none", "#000000", 2) === "none");
+  assert("edge: unknown type → 'none' fallback", computeEdge("rainbow", "#000000", 2) === "none");
+  assert("edge: thin-outline produces 8 shadows", (computeEdge("thin-outline", "#000000", 2).match(/#000000/g) || []).length === 8);
+  assert("edge: thick-outline at size 3 → 24 shadows (3 rings × 8)",
+    (computeEdge("thick-outline", "#000000", 3).match(/#000000/g) || []).length === 24);
+  assert("edge: drop-shadow includes blur", /\dpx\s+\dpx\s+\dpx/.test(computeEdge("drop-shadow", "#000000", 2)));
+  assert("edge: glow has 3 blur layers", (computeEdge("glow", "#ffffff", 3).match(/0 0/g) || []).length >= 3);
+  assert("edge: dual-shadow has solid + soft layer",
+    /\d+px\s+\d+px\s+0\s+#/.test(computeEdge("dual-shadow", "#000000", 2))
+    && computeEdge("dual-shadow", "#000000", 2).includes("rgba"));
+  assert("edge: engraved has white highlight", computeEdge("engraved", "#000000", 2).includes("rgba(255,255,255"));
+  assert("edge: invalid color → fallback #000000", computeEdge("drop-shadow", "not-a-color", 2).includes("#000000"));
+  assert("edge: size clamp >8 → 8", computeEdge("thin-outline", "#000000", 99) === computeEdge("thin-outline", "#000000", 8));
+  assert("edge: size clamp <1 → 0 floor", computeEdge("thin-outline", "#000000", 0).includes("1px"));
+  assert("edge: custom color flows through", computeEdge("glow", "#ff00aa", 2).includes("#ff00aa"));
+}
+{
+  // Resolver — legacy subtitleShadow=false maps drop-shadow → none
+  assert("resolve: default → drop-shadow", resolveEdge({}) === "drop-shadow");
+  assert("resolve: legacy shadow=false + default edge → none",
+    resolveEdge({ subtitleShadow: false }) === "none");
+  assert("resolve: legacy shadow=false but user picked thick-outline → thick-outline (no override)",
+    resolveEdge({ subtitleShadow: false, subtitleEdgeType: "thick-outline" }) === "thick-outline");
+  assert("resolve: shadow=true (default) + explicit glow → glow",
+    resolveEdge({ subtitleShadow: true, subtitleEdgeType: "glow" }) === "glow");
+  assert("resolve: shadow not set + edge=engraved → engraved",
+    resolveEdge({ subtitleEdgeType: "engraved" }) === "engraved");
+}
+
+// ===== TEST 25: subtitle background style application =====
+// Simulates a sparse "element" object that records style writes, then runs
+// the same switch the content-script + options-preview do. Verifies each
+// style writes a coherent set + resets stale properties from previous style.
+function fakeEl() {
+  const writes = {};
+  return {
+    style: new Proxy({}, {
+      set(target, key, val) {
+        target[key] = val;
+        writes[key] = val;
+        return true;
+      },
+      get(target, key) { return target[key]; },
+    }),
+    writes,
+  };
+}
+function applyBg(el, style, bgColor, bgOp) {
+  el.style.background = "transparent";
+  el.style.padding = "0";
+  el.style.borderRadius = "0";
+  el.style.border = "0";
+  el.style.boxShadow = "none";
+  el.style.backdropFilter = "none";
+  el.style.webkitBackdropFilter = "none";
+  switch (style) {
+    case "line": return;
+    case "pill":
+      el.style.background = hexToRgbaTest(bgColor, bgOp);
+      el.style.padding = "4px 14px";
+      el.style.borderRadius = "999px";
+      return;
+    case "glass":
+      el.style.background = hexToRgbaTest(bgColor, Math.min(0.5, bgOp));
+      el.style.padding = "8px 16px";
+      el.style.borderRadius = "12px";
+      el.style.backdropFilter = "blur(14px) saturate(180%)";
+      el.style.webkitBackdropFilter = "blur(14px) saturate(180%)";
+      el.style.border = `1px solid ${hexToRgbaTest(bgColor, Math.min(0.35, bgOp + 0.1))}`;
+      return;
+    case "gradient":
+      el.style.background = `linear-gradient(180deg, ${hexToRgbaTest(bgColor, bgOp)} 0%, ${hexToRgbaTest(bgColor, bgOp * 0.6)} 100%)`;
+      el.style.padding = "8px 18px";
+      el.style.borderRadius = "8px";
+      return;
+    case "outlined":
+      el.style.padding = "5px 12px";
+      el.style.borderRadius = "6px";
+      el.style.border = `2px solid ${hexToRgbaTest(bgColor, Math.max(0.4, bgOp))}`;
+      return;
+    case "floor-shadow":
+      el.style.padding = "4px 12px";
+      el.style.borderRadius = "8px";
+      el.style.boxShadow = `0 8px 24px 6px ${hexToRgbaTest(bgColor, Math.max(0.5, bgOp) * 0.8)}, 0 0 32px 8px ${hexToRgbaTest(bgColor, Math.max(0.5, bgOp) * 0.5)}`;
+      return;
+    case "box":
+    default:
+      el.style.background = hexToRgbaTest(bgColor, bgOp);
+      el.style.padding = "6px 12px";
+      el.style.borderRadius = "6px";
+      return;
+  }
+}
+{
+  // Reset behavior: switching style must clear stale properties
+  let e = fakeEl();
+  applyBg(e, "glass", "#000000", 0.5);
+  assert("bg-glass: sets backdrop-filter", e.writes.backdropFilter.includes("blur"));
+  assert("bg-glass: sets border", e.writes.border.includes("solid"));
+  // Now switch to box — backdrop-filter must be reset
+  applyBg(e, "box", "#000000", 0.5);
+  assert("bg-switch: glass→box clears backdrop-filter", e.writes.backdropFilter === "none");
+  assert("bg-switch: glass→box clears border", e.writes.border === "0");
+
+  // Floor-shadow: only box-shadow, no fill background
+  e = fakeEl();
+  applyBg(e, "floor-shadow", "#ffaa00", 0.6);
+  assert("bg-floor-shadow: bg stays transparent", e.writes.background === "transparent");
+  assert("bg-floor-shadow: boxShadow set", e.writes.boxShadow.includes("rgba"));
+
+  // Outlined: border only, no fill
+  e = fakeEl();
+  applyBg(e, "outlined", "#ff0000", 0.7);
+  assert("bg-outlined: bg stays transparent", e.writes.background === "transparent");
+  assert("bg-outlined: border set", e.writes.border.includes("2px solid"));
+
+  // Gradient: linear-gradient in bg
+  e = fakeEl();
+  applyBg(e, "gradient", "#000000", 0.8);
+  assert("bg-gradient: linear-gradient in bg", e.writes.background.includes("linear-gradient"));
+  assert("bg-gradient: two stops", e.writes.background.match(/rgba/g).length === 2);
+
+  // Pill: rounded
+  e = fakeEl();
+  applyBg(e, "pill", "#000000", 0.75);
+  assert("bg-pill: 999px radius", e.writes.borderRadius === "999px");
+
+  // Line: no styling
+  e = fakeEl();
+  applyBg(e, "line", "#000000", 0.5);
+  assert("bg-line: no background", e.writes.background === "transparent");
+  assert("bg-line: no padding", e.writes.padding === "0");
+
+  // Unknown → box default
+  e = fakeEl();
+  applyBg(e, "alien", "#000000", 0.75);
+  assert("bg-unknown: falls back to box (has padding)", e.writes.padding === "6px 12px");
+
+  // Glass: opacity capped at 0.5 even if user picks 1.0
+  e = fakeEl();
+  applyBg(e, "glass", "#000000", 1.0);
+  assert("bg-glass: opacity capped at 0.5",
+    e.writes.background === "rgba(0, 0, 0, 0.5)");
+}
+
+// ===== TEST 26: subtitle presets shape =====
+const PRESETS = {
+  "netflix":       { subtitleFontFamily: "sans", subtitleStyle: "line", subtitleEdgeType: "thin-outline", subtitleTextColor: "#ffffff" },
+  "yt-classic":    { subtitleFontFamily: "system", subtitleStyle: "box", subtitleEdgeType: "drop-shadow", subtitleTextColor: "#ffffff" },
+  "cinema":        { subtitleFontFamily: "humanist", subtitleStyle: "line", subtitleEdgeType: "glow", subtitleTextColor: "#ffffff" },
+  "fansub":        { subtitleFontFamily: "rounded", subtitleStyle: "line", subtitleEdgeType: "thick-outline", subtitleTextColor: "#ffeb3b" },
+  "minimalist":    { subtitleFontFamily: "sans", subtitleStyle: "glass", subtitleEdgeType: "none", subtitleTextColor: "#ffffff" },
+  "newspaper":     { subtitleFontFamily: "serif", subtitleStyle: "outlined", subtitleEdgeType: "none", subtitleTextColor: "#1a1a1a" },
+  "high-contrast": { subtitleFontFamily: "accessible", subtitleStyle: "box", subtitleEdgeType: "thin-outline", subtitleTextColor: "#ffeb3b" },
+  "floor":         { subtitleFontFamily: "humanist", subtitleStyle: "floor-shadow", subtitleEdgeType: "drop-shadow", subtitleTextColor: "#ffffff" },
+};
+{
+  const validFonts = ["system","sans","humanist","neogrotesque","serif","mono","condensed","rounded","accessible"];
+  const validStyles = ["box","pill","line","glass","gradient","outlined","floor-shadow"];
+  const validEdges = ["none","thin-outline","thick-outline","drop-shadow","glow","dual-shadow","engraved"];
+  assert("presets: 8 presets defined", Object.keys(PRESETS).length === 8);
+  for (const [name, p] of Object.entries(PRESETS)) {
+    assert(`preset '${name}': font is valid`, validFonts.includes(p.subtitleFontFamily));
+    assert(`preset '${name}': style is valid`, validStyles.includes(p.subtitleStyle));
+    assert(`preset '${name}': edge type is valid`, validEdges.includes(p.subtitleEdgeType));
+    assert(`preset '${name}': text color is hex`, /^#[0-9a-f]{6}$/i.test(p.subtitleTextColor));
+  }
+  // Specific look invariants — what each preset is supposed to feel like
+  assert("preset netflix: thin outline, no bg", PRESETS["netflix"].subtitleEdgeType === "thin-outline" && PRESETS["netflix"].subtitleStyle === "line");
+  assert("preset fansub: thick outline, yellow text", PRESETS["fansub"].subtitleEdgeType === "thick-outline" && PRESETS["fansub"].subtitleTextColor === "#ffeb3b");
+  assert("preset minimalist: glass style", PRESETS["minimalist"].subtitleStyle === "glass");
+  assert("preset newspaper: serif font + dark text", PRESETS["newspaper"].subtitleFontFamily === "serif" && PRESETS["newspaper"].subtitleTextColor === "#1a1a1a");
+  assert("preset cinema: glow effect", PRESETS["cinema"].subtitleEdgeType === "glow");
+  assert("preset floor: floor-shadow style", PRESETS["floor"].subtitleStyle === "floor-shadow");
+}
+
+log("");
+log(`SUMMARY: ${passed} passed, ${failed} failed`, failed === 0 ? "ok" : "fail");
+window.__smokeResult = { passed, failed };
+</script>
+</body>
+</html>

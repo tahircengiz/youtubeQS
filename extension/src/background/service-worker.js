@@ -42,15 +42,31 @@ function scheduleChannelIndexSave() {
   }, 3000);
 }
 
-function addToChannelIndex(channelId, videoId, score, replayScore, title, channelTitle) {
-  if (!channelId || score === null || score === undefined) return;
+// Opts-style signature so we can grow the persisted shape without churning
+// every callsite. Older entries that lack the newer fields (confidenceTier,
+// penaltyCodes, missingFactors) stay readable — consumers must treat those
+// fields as optional.
+function addToChannelIndex(channelId, videoId, opts) {
+  if (!channelId || opts == null) return;
+  const { score, replayScore, title, channelTitle,
+          confidenceTier, penaltyCodes, missingFactors } = opts;
+  if (score === null || score === undefined) return;
   if (!channelScoreIndex[channelId]) channelScoreIndex[channelId] = { title: channelTitle, videos: [] };
   channelScoreIndex[channelId].title = channelTitle || channelScoreIndex[channelId].title;
   const arr = channelScoreIndex[channelId].videos;
   const existing = arr.findIndex((e) => e.videoId === videoId);
   if (existing >= 0) arr.splice(existing, 1);
   const replay = (typeof replayScore === "number" && Number.isFinite(replayScore)) ? replayScore : null;
-  arr.unshift({ videoId, score, replayScore: replay, title, timestamp: Date.now() });
+  arr.unshift({
+    videoId,
+    score,
+    replayScore: replay,
+    title,
+    timestamp: Date.now(),
+    confidenceTier: confidenceTier || null,
+    penaltyCodes: Array.isArray(penaltyCodes) ? penaltyCodes.slice(0, 6) : [],
+    missingFactors: Array.isArray(missingFactors) ? missingFactors.slice(0, 8) : [],
+  });
   if (arr.length > MAX_PER_CHANNEL) arr.length = MAX_PER_CHANNEL;
   scheduleChannelIndexSave();
 }
@@ -140,6 +156,12 @@ async function handleChannelInfoRequest(channelId, fetchChannelData) {
     ? Math.round(videos.reduce((s, v) => s + v.score, 0) / videos.length)
     : null;
   const top = videos.slice().sort((a, b) => b.score - a.score).slice(0, 3);
+  // Most-recent-first → reverse for chronological trend in the hover card.
+  const trend = videos
+    .slice(0, 12)
+    .map((v) => v.score)
+    .filter((s) => typeof s === "number")
+    .reverse();
 
   // Replay-value rollup: only count entries that actually had heatmap data
   // (older entries from before this feature lack the field and stay null).
@@ -160,6 +182,7 @@ async function handleChannelInfoRequest(channelId, fetchChannelData) {
     cachedVideoCount: videos.length,
     averageScore: avg,
     topVideos: top,
+    trend,
     replayAverage,
     replayCoverage,
     replaySampleSize: replayScores.length,
@@ -398,8 +421,15 @@ async function handleScoreRequest(videoIds) {
     };
 
     if (result.score !== null && result.score !== undefined) {
-      const replayScore = result.details?.factors?.replayValue?.score ?? null;
-      addToChannelIndex(video.channelId, id, result.score, replayScore, video.title, video.channelTitle);
+      addToChannelIndex(video.channelId, id, {
+        score: result.score,
+        replayScore: result.details?.factors?.replayValue?.score ?? null,
+        title: video.title,
+        channelTitle: video.channelTitle,
+        confidenceTier: result.confidenceTier,
+        penaltyCodes: (result.details?.penalties?.reasons || []).map((r) => r.code),
+        missingFactors: result.details?.missing || [],
+      });
     }
   }
 

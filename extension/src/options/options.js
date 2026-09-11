@@ -1,0 +1,1228 @@
+import { getSettings, saveSettings } from "../shared/storage.js";
+import { DEFAULT_SETTINGS, MESSAGES, DAILY_QUOTA_LIMIT } from "../shared/constants.js";
+import { PRESETS, PRESET_ORDER, ACCENT_NAMES, DEFAULT_CUSTOM_COLORS } from "../shared/themes.js";
+
+const $ = (id) => document.getElementById(id);
+
+const weightKeys = ["engagement", "sentiment", "discussion", "channelPerf", "channelTrust", "replayValue", "descriptionQuality"];
+const thresholdKeys = ["green", "yellow", "orange"];
+
+const showKeys = ["showOnHome", "showOnSearch", "showOnWatch", "showOnSidebar", "showOnChannel"];
+const toggleKeys = ["enabled", "useReturnYouTubeDislike", "useSponsorBlock", "useMostReplayed", "useDeArrow", "useDeArrowThumbnails", "hideFilterEnabled", "hideLowConfidence", "hideWatched", "dimWatched", "enableSponsorTimeline", "autoSkipSponsorSegments", "valleyAutoSpeedEnabled", "showRealWatchTime", "highlightTopInFeed", "showHeatmapChapters", "subtitleEnabled", "seekButtonsEnabled", ...showKeys];
+
+async function load() {
+  const settings = await getSettings();
+
+  $("apiKey").value = settings.apiKey || "";
+  toggleKeys.forEach((k) => {
+    $(k).checked = !!settings[k];
+  });
+
+  weightKeys.forEach((k) => {
+    const pct = Math.round((settings.weights[k] || 0) * 100);
+    $("w-" + k).value = pct;
+    $("w-" + k + "-val").textContent = pct + "%";
+  });
+
+  thresholdKeys.forEach((k) => {
+    $("t-" + k).value = settings.thresholds[k];
+    $("t-" + k + "-val").textContent = String(settings.thresholds[k]);
+  });
+
+  $("hideBelowScore").value = settings.hideBelowScore;
+  $("hideBelowScore-val").textContent = String(settings.hideBelowScore);
+
+  // Valley speed selectors (normal + boost; both free-form numeric)
+  if ($("valleyAutoSpeedRate")) {
+    $("valleyAutoSpeedRate").value = String(settings.valleyAutoSpeedRate || 1.25);
+  }
+  if ($("valleyAutoSpeedNormalRate")) {
+    $("valleyAutoSpeedNormalRate").value = String(settings.valleyAutoSpeedNormalRate || 1.0);
+  }
+  if ($("seekSeconds")) {
+    $("seekSeconds").value = String(settings.seekSeconds ?? 5);
+  }
+
+  // Badge appearance — opacity, text color, text size
+  if ($("badgeBgOpacity")) {
+    const opPct = Math.round((settings.badgeBgOpacity ?? 1) * 100);
+    $("badgeBgOpacity").value = opPct;
+    $("badgeBgOpacity-val").textContent = opPct + "%";
+  }
+  if ($("badgeTextColor")) {
+    $("badgeTextColor").value = settings.badgeTextColor || "#ffffff";
+  }
+  if ($("badgeTextSize")) {
+    $("badgeTextSize").value = settings.badgeTextSize || 12;
+    $("badgeTextSize-val").textContent = (settings.badgeTextSize || 12) + "px";
+  }
+
+  // Custom subtitle — full style controls
+  if ($("subtitleFontFamily")) $("subtitleFontFamily").value = settings.subtitleFontFamily || "system";
+  if ($("subtitleFontWeight")) $("subtitleFontWeight").value = String(settings.subtitleFontWeight || 600);
+  if ($("subtitleFontSize")) {
+    $("subtitleFontSize").value = settings.subtitleFontSize || 24;
+    $("subtitleFontSize-val").textContent = (settings.subtitleFontSize || 24) + "px";
+  }
+  if ($("subtitleTextColor")) $("subtitleTextColor").value = settings.subtitleTextColor || "#ffffff";
+  if ($("subtitleBgColor")) $("subtitleBgColor").value = settings.subtitleBgColor || "#000000";
+  if ($("subtitleBgOpacity")) {
+    const op = Math.round((settings.subtitleBgOpacity ?? 0.75) * 100);
+    $("subtitleBgOpacity").value = op;
+    $("subtitleBgOpacity-val").textContent = op + "%";
+  }
+  if ($("subtitleMaxWidth")) {
+    const mw = settings.subtitleMaxWidth ?? 84;
+    $("subtitleMaxWidth").value = mw;
+    $("subtitleMaxWidth-val").textContent = mw + "%";
+  }
+  if ($("subtitleStyle")) $("subtitleStyle").value = settings.subtitleStyle || "box";
+  if ($("subtitleEdgeType")) {
+    // Honor legacy subtitleShadow=false on first display
+    let et = settings.subtitleEdgeType || "drop-shadow";
+    if (settings.subtitleShadow === false && et === "drop-shadow") et = "none";
+    $("subtitleEdgeType").value = et;
+  }
+  if ($("subtitleEdgeColor")) $("subtitleEdgeColor").value = settings.subtitleEdgeColor || "#000000";
+  if ($("subtitleEdgeSize")) {
+    const es = settings.subtitleEdgeSize ?? 2;
+    $("subtitleEdgeSize").value = es;
+    $("subtitleEdgeSize-val").textContent = es + "px";
+  }
+
+  refreshQuotaInfo();
+}
+
+function bindLiveLabels() {
+  weightKeys.forEach((k) => {
+    $("w-" + k).addEventListener("input", (e) => {
+      $("w-" + k + "-val").textContent = e.target.value + "%";
+    });
+  });
+  thresholdKeys.forEach((k) => {
+    $("t-" + k).addEventListener("input", (e) => {
+      $("t-" + k + "-val").textContent = e.target.value;
+    });
+  });
+  $("hideBelowScore").addEventListener("input", (e) => {
+    $("hideBelowScore-val").textContent = e.target.value;
+  });
+  if ($("badgeBgOpacity")) {
+    $("badgeBgOpacity").addEventListener("input", (e) => {
+      $("badgeBgOpacity-val").textContent = e.target.value + "%";
+    });
+  }
+  if ($("badgeTextSize")) {
+    $("badgeTextSize").addEventListener("input", (e) => {
+      $("badgeTextSize-val").textContent = e.target.value + "px";
+    });
+  }
+  if ($("subtitleFontSize")) {
+    $("subtitleFontSize").addEventListener("input", (e) => {
+      $("subtitleFontSize-val").textContent = e.target.value + "px";
+    });
+  }
+  if ($("subtitleBgOpacity")) {
+    $("subtitleBgOpacity").addEventListener("input", (e) => {
+      $("subtitleBgOpacity-val").textContent = e.target.value + "%";
+    });
+  }
+  if ($("subtitleMaxWidth")) {
+    $("subtitleMaxWidth").addEventListener("input", (e) => {
+      $("subtitleMaxWidth-val").textContent = e.target.value + "%";
+    });
+  }
+  if ($("subtitleEdgeSize")) {
+    $("subtitleEdgeSize").addEventListener("input", (e) => {
+      $("subtitleEdgeSize-val").textContent = e.target.value + "px";
+    });
+  }
+}
+
+// Build the new settings object from the form. Starts from the CURRENT
+// persisted settings (not DEFAULT_SETTINGS) so fields not represented in
+// the form — blockedChannels, favoriteChannels, subtitlePosition (set via
+// drag), etc. — are preserved across saves instead of being wiped.
+function collectSettings(base) {
+  const settings = { ...DEFAULT_SETTINGS, ...(base || {}) };
+  settings.apiKey = $("apiKey").value.trim();
+  toggleKeys.forEach((k) => {
+    settings[k] = $(k).checked;
+  });
+
+  const rawWeights = {};
+  let total = 0;
+  weightKeys.forEach((k) => {
+    const v = parseInt($("w-" + k).value, 10) || 0;
+    rawWeights[k] = v;
+    total += v;
+  });
+  const normalized = {};
+  weightKeys.forEach((k) => {
+    normalized[k] = total > 0 ? rawWeights[k] / total : DEFAULT_SETTINGS.weights[k];
+  });
+  settings.weights = normalized;
+
+  settings.thresholds = {
+    green: parseInt($("t-green").value, 10),
+    yellow: parseInt($("t-yellow").value, 10),
+    orange: parseInt($("t-orange").value, 10),
+  };
+
+  if (settings.thresholds.yellow >= settings.thresholds.green) {
+    settings.thresholds.yellow = settings.thresholds.green - 1;
+  }
+  if (settings.thresholds.orange >= settings.thresholds.yellow) {
+    settings.thresholds.orange = settings.thresholds.yellow - 1;
+  }
+
+  settings.hideBelowScore = parseInt($("hideBelowScore").value, 10);
+
+  // Valley speed rates — sanitize both to a sensible playbackRate range.
+  if ($("valleyAutoSpeedRate")) {
+    const r = parseFloat($("valleyAutoSpeedRate").value);
+    settings.valleyAutoSpeedRate = Number.isFinite(r) && r >= 1 && r <= 4 ? r : DEFAULT_SETTINGS.valleyAutoSpeedRate;
+  }
+  if ($("seekSeconds")) {
+    const s = parseInt($("seekSeconds").value, 10);
+    settings.seekSeconds = Number.isFinite(s) && s >= 1 && s <= 30 ? s : DEFAULT_SETTINGS.seekSeconds;
+  }
+  if ($("valleyAutoSpeedNormalRate")) {
+    const r = parseFloat($("valleyAutoSpeedNormalRate").value);
+    settings.valleyAutoSpeedNormalRate = Number.isFinite(r) && r >= 1 && r <= 4 ? r : DEFAULT_SETTINGS.valleyAutoSpeedNormalRate;
+  }
+
+  // Badge appearance
+  if ($("badgeBgOpacity")) {
+    const op = parseInt($("badgeBgOpacity").value, 10);
+    settings.badgeBgOpacity = Number.isFinite(op) && op >= 20 && op <= 100 ? op / 100 : DEFAULT_SETTINGS.badgeBgOpacity;
+  }
+  if ($("badgeTextColor")) {
+    const c = $("badgeTextColor").value;
+    settings.badgeTextColor = /^#[0-9a-f]{6}$/i.test(c) ? c : DEFAULT_SETTINGS.badgeTextColor;
+  }
+  if ($("badgeTextSize")) {
+    const s = parseInt($("badgeTextSize").value, 10);
+    settings.badgeTextSize = Number.isFinite(s) && s >= 10 && s <= 20 ? s : DEFAULT_SETTINGS.badgeTextSize;
+  }
+
+  // Custom subtitle
+  if ($("subtitleFontFamily")) {
+    const v = $("subtitleFontFamily").value;
+    settings.subtitleFontFamily = ["system","sans","humanist","neogrotesque","serif","mono","condensed","rounded","accessible"].includes(v) ? v : "system";
+  }
+  if ($("subtitleFontWeight")) {
+    const w = parseInt($("subtitleFontWeight").value, 10);
+    settings.subtitleFontWeight = [400, 600, 700].includes(w) ? w : 600;
+  }
+  if ($("subtitleFontSize")) {
+    const s = parseInt($("subtitleFontSize").value, 10);
+    settings.subtitleFontSize = Number.isFinite(s) && s >= 12 && s <= 56 ? s : DEFAULT_SETTINGS.subtitleFontSize;
+  }
+  if ($("subtitleTextColor")) {
+    const c = $("subtitleTextColor").value;
+    settings.subtitleTextColor = /^#[0-9a-f]{6}$/i.test(c) ? c : DEFAULT_SETTINGS.subtitleTextColor;
+  }
+  if ($("subtitleBgColor")) {
+    const c = $("subtitleBgColor").value;
+    settings.subtitleBgColor = /^#[0-9a-f]{6}$/i.test(c) ? c : DEFAULT_SETTINGS.subtitleBgColor;
+  }
+  if ($("subtitleBgOpacity")) {
+    const op = parseInt($("subtitleBgOpacity").value, 10);
+    settings.subtitleBgOpacity = Number.isFinite(op) && op >= 0 && op <= 100 ? op / 100 : DEFAULT_SETTINGS.subtitleBgOpacity;
+  }
+  if ($("subtitleMaxWidth")) {
+    const mw = parseInt($("subtitleMaxWidth").value, 10);
+    settings.subtitleMaxWidth = Number.isFinite(mw) && mw >= 30 && mw <= 100 ? mw : DEFAULT_SETTINGS.subtitleMaxWidth;
+  }
+  if ($("subtitleStyle")) {
+    const s = $("subtitleStyle").value;
+    const valid = ["box","pill","line","glass","gradient","outlined","floor-shadow"];
+    settings.subtitleStyle = valid.includes(s) ? s : "box";
+  }
+  if ($("subtitleEdgeType")) {
+    const t = $("subtitleEdgeType").value;
+    const valid = ["none","thin-outline","thick-outline","drop-shadow","glow","dual-shadow","engraved"];
+    settings.subtitleEdgeType = valid.includes(t) ? t : "drop-shadow";
+    // Migrate: once the user touches the new control, legacy subtitleShadow
+    // is no longer meaningful — fix it to true so the resolver doesn't second-
+    // guess their choice (resolver only overrides drop-shadow when shadow=false).
+    settings.subtitleShadow = settings.subtitleEdgeType !== "none";
+  }
+  if ($("subtitleEdgeColor")) {
+    const c = $("subtitleEdgeColor").value;
+    settings.subtitleEdgeColor = /^#[0-9a-f]{6}$/i.test(c) ? c : DEFAULT_SETTINGS.subtitleEdgeColor;
+  }
+  if ($("subtitleEdgeSize")) {
+    const sz = parseInt($("subtitleEdgeSize").value, 10);
+    settings.subtitleEdgeSize = Number.isFinite(sz) && sz >= 1 && sz <= 8 ? sz : DEFAULT_SETTINGS.subtitleEdgeSize;
+  }
+  // Preserve current position — set by drag, not by this form. If user clicked
+  // the reset button it was already written to storage; just carry forward
+  // whatever's there (or default).
+  // Get current value from a hidden read or carry from prior settings.
+
+  // ===== Theme tab fields =====
+  // themeMode is the source of truth for extension UI (light/dark/auto). We
+  // keep the localStorage copy alive for the head-inline FOUC bootstrap, but
+  // also mirror it to sync settings so JSON export/import carries it.
+  settings.themeMode = getStoredTheme();
+  if ($("ytPalette-selected")) {
+    const v = $("ytPalette-selected").value;
+    settings.ytPalette = (v in PRESETS || v === "custom") ? v : "system";
+  }
+  if ($("ytAccent")) {
+    const v = $("ytAccent").value;
+    settings.ytAccent = ACCENT_NAMES.includes(v) ? v : "default";
+  }
+  if ($("applyPaletteOnYouTube")) {
+    settings.applyPaletteOnYouTube = $("applyPaletteOnYouTube").checked;
+  }
+  // Custom colors — only collect when palette === "custom" so we don't
+  // overwrite a previously saved custom set when the user is on a preset.
+  if (settings.ytPalette === "custom") {
+    const slots = ["bg", "surface", "raised", "text", "textSecondary", "accent", "border"];
+    const out = {};
+    for (const s of slots) {
+      const el = $("ytcc-" + s);
+      out[s] = el && /^#[0-9a-f]{6}$/i.test(el.value) ? el.value : DEFAULT_CUSTOM_COLORS[s];
+    }
+    settings.ytPaletteCustom = out;
+  } else if (!settings.ytPaletteCustom) {
+    // First-touch seed so re-opening the form has sensible colors
+    settings.ytPaletteCustom = { ...DEFAULT_CUSTOM_COLORS };
+  }
+
+  return settings;
+}
+
+async function onSave() {
+  const status = $("saveStatus");
+  status.className = "status";
+  status.textContent = "Kaydediliyor…";
+  try {
+    const current = await getSettings();
+    const settings = collectSettings(current);
+    await saveSettings(settings);
+    status.className = "status ok";
+    status.textContent = "✓ Kaydedildi";
+    setTimeout(() => (status.textContent = ""), 2000);
+
+    if (settings.apiKey) {
+      validateApiKey(settings.apiKey);
+    } else {
+      $("apiKeyStatus").textContent = "";
+      $("apiKeyStatus").className = "status";
+    }
+  } catch (err) {
+    status.className = "status err";
+    status.textContent = "Hata: " + err.message;
+  }
+}
+
+async function validateApiKey(apiKey) {
+  const el = $("apiKeyStatus");
+  el.className = "status";
+  el.textContent = "Doğrulanıyor…";
+  try {
+    const result = await chrome.runtime.sendMessage({ type: "VALIDATE_API_KEY", apiKey });
+    if (result && result.ok) {
+      el.className = "status ok";
+      el.textContent = "✓ Geçerli API key";
+    } else {
+      el.className = "status err";
+      el.textContent = "✗ Geçersiz: " + (result?.error || "bilinmeyen hata");
+    }
+  } catch (err) {
+    el.className = "status err";
+    el.textContent = "✗ Doğrulama başarısız: " + err.message;
+  }
+}
+
+async function onClearCache() {
+  await chrome.runtime.sendMessage({ type: MESSAGES.CLEAR_CACHE });
+  const info = $("quotaInfo");
+  info.textContent = "Cache temizlendi.";
+  setTimeout(refreshQuotaInfo, 1200);
+}
+
+async function onResetDefaults() {
+  if (!confirm("Tüm ayarlar varsayılana dönsün mü? (API key korunur)")) return;
+  const current = await getSettings();
+  const next = { ...DEFAULT_SETTINGS, apiKey: current.apiKey };
+  await saveSettings(next);
+  await load();
+}
+
+function onToggleApiKeyVisibility() {
+  const input = $("apiKey");
+  const btn = $("toggleApiKeyVisibility");
+  if (input.type === "password") {
+    input.type = "text";
+    btn.textContent = "Gizle";
+  } else {
+    input.type = "password";
+    btn.textContent = "Göster";
+  }
+}
+
+// ===== Export / Import settings =====
+
+const EXPORT_FORMAT = "youtubeQS-settings";
+const EXPORT_VERSION = 1;
+
+function ioStatus(msg, kind) {
+  const el = $("ioStatus");
+  el.className = "status" + (kind ? " " + kind : "");
+  el.textContent = msg;
+}
+
+async function onExportSettings() {
+  try {
+    const settings = await getSettings();
+    const includeApiKey = $("includeApiKey").checked;
+    const payload = { ...settings };
+    if (!includeApiKey) delete payload.apiKey;
+
+    const file = {
+      _format: EXPORT_FORMAT,
+      _version: EXPORT_VERSION,
+      _exportedAt: new Date().toISOString(),
+      settings: payload,
+    };
+    const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    a.href = url;
+    a.download = `youtubeQS-settings-${ts}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    ioStatus(`✓ ${a.download} indirildi${includeApiKey ? " (API key dahil)" : " (API key hariç)"}`, "ok");
+  } catch (err) {
+    ioStatus("Hata: " + err.message, "err");
+  }
+}
+
+function onImportClick() {
+  $("importFile").click();
+}
+
+async function onImportFileChosen(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  event.target.value = ""; // reset so same file can be re-picked later
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if (data?._format !== EXPORT_FORMAT) {
+      throw new Error("Geçersiz format: youtubeQS export dosyası değil");
+    }
+    if (typeof data._version !== "number" || data._version > EXPORT_VERSION) {
+      throw new Error(`Desteklenmeyen versiyon: ${data._version}`);
+    }
+    if (!data.settings || typeof data.settings !== "object") {
+      throw new Error("settings alanı eksik veya geçersiz");
+    }
+    // Merge with defaults so missing keys fill in from defaults.
+    const current = await getSettings();
+    const next = {
+      ...DEFAULT_SETTINGS,
+      ...current,
+      ...data.settings,
+      weights: { ...DEFAULT_SETTINGS.weights, ...(data.settings.weights || {}) },
+      thresholds: { ...DEFAULT_SETTINGS.thresholds, ...(data.settings.thresholds || {}) },
+    };
+    // If the export didn't include apiKey, keep the current one.
+    if (data.settings.apiKey === undefined) next.apiKey = current.apiKey;
+
+    await saveSettings(next);
+    await load();
+    ioStatus(`✓ İçeri aktarıldı (${data._exportedAt ? "kaynak tarih: " + new Date(data._exportedAt).toLocaleString() : "tarihsiz"})`, "ok");
+  } catch (err) {
+    ioStatus("Hata: " + err.message, "err");
+  }
+}
+
+async function refreshQuotaInfo() {
+  try {
+    const resp = await chrome.runtime.sendMessage({ type: MESSAGES.GET_QUOTA });
+    if (resp && resp.ok) {
+      $("quotaInfo").textContent = `API kullanımı bugün: ${resp.used} / ${resp.limit || DAILY_QUOTA_LIMIT}`;
+    }
+  } catch {
+    $("quotaInfo").textContent = "Quota bilgisi alınamadı.";
+  }
+}
+
+async function onResetSubtitlePosition() {
+  const current = await getSettings();
+  const next = { ...current, subtitlePosition: { x: 0.5, y: 0.88 } };
+  await saveSettings(next);
+  ioStatus("✓ Altyazı pozisyonu sıfırlandı (alt-orta)", "ok");
+}
+
+// ===== Theme toggle (light / dark / auto) =====
+// Mirrors the head-inline bootstrap, but also wires up the segmented control
+// in the header. Persists choice in localStorage so the inline bootstrap
+// can apply it before the stylesheet evaluates (avoids FOUC).
+const THEME_KEY = "yqs:options:theme";
+const THEME_VALUES = ["light", "dark", "auto"];
+
+function getStoredTheme() {
+  try {
+    const v = localStorage.getItem(THEME_KEY);
+    return THEME_VALUES.includes(v) ? v : "auto";
+  } catch { return "auto"; }
+}
+
+function applyTheme(value) {
+  if (!THEME_VALUES.includes(value)) value = "auto";
+  document.documentElement.setAttribute("data-theme", value);
+  try { localStorage.setItem(THEME_KEY, value); } catch {}
+  // Reflect in segmented control UI
+  document.querySelectorAll(".theme-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.themeValue === value);
+  });
+  // Mirror into chrome.storage.sync so settings JSON export carries it and
+  // other extension surfaces (popup, stats) can read it later. Fire-and-forget.
+  try {
+    chrome.storage.sync.get("yqs_settings", (res) => {
+      const cur = res?.yqs_settings || {};
+      if (cur.themeMode === value) return;
+      chrome.storage.sync.set({ yqs_settings: { ...cur, themeMode: value } });
+    });
+  } catch {}
+}
+
+function initThemeToggle() {
+  applyTheme(getStoredTheme());
+  document.querySelectorAll(".theme-btn").forEach((btn) => {
+    btn.addEventListener("click", () => applyTheme(btn.dataset.themeValue));
+  });
+}
+
+// ===== Subtitle one-click style presets =====
+// Each preset writes a full bundle of subtitle settings. Applying a preset
+// just updates the form inputs + dispatches change events — Save still has
+// to be clicked to persist (consistent with the rest of the page).
+
+const SUBTITLE_PRESETS = {
+  "netflix": {
+    label: "Netflix",
+    subtitleFontFamily: "sans",
+    subtitleFontWeight: 600,
+    subtitleFontSize: 26,
+    subtitleTextColor: "#ffffff",
+    subtitleBgColor: "#000000",
+    subtitleBgOpacity: 0,
+    subtitleStyle: "line",
+    subtitleEdgeType: "thin-outline",
+    subtitleEdgeColor: "#000000",
+    subtitleEdgeSize: 2,
+    subtitleMaxWidth: 70,
+  },
+  "yt-classic": {
+    label: "YouTube classic",
+    subtitleFontFamily: "system",
+    subtitleFontWeight: 600,
+    subtitleFontSize: 22,
+    subtitleTextColor: "#ffffff",
+    subtitleBgColor: "#000000",
+    subtitleBgOpacity: 0.75,
+    subtitleStyle: "box",
+    subtitleEdgeType: "drop-shadow",
+    subtitleEdgeColor: "#000000",
+    subtitleEdgeSize: 2,
+    subtitleMaxWidth: 84,
+  },
+  "cinema": {
+    label: "Cinema",
+    subtitleFontFamily: "humanist",
+    subtitleFontWeight: 600,
+    subtitleFontSize: 28,
+    subtitleTextColor: "#ffffff",
+    subtitleBgColor: "#000000",
+    subtitleBgOpacity: 0,
+    subtitleStyle: "line",
+    subtitleEdgeType: "glow",
+    subtitleEdgeColor: "#000000",
+    subtitleEdgeSize: 3,
+    subtitleMaxWidth: 80,
+  },
+  "fansub": {
+    label: "Anime fansub",
+    subtitleFontFamily: "rounded",
+    subtitleFontWeight: 700,
+    subtitleFontSize: 26,
+    subtitleTextColor: "#ffeb3b",
+    subtitleBgColor: "#000000",
+    subtitleBgOpacity: 0,
+    subtitleStyle: "line",
+    subtitleEdgeType: "thick-outline",
+    subtitleEdgeColor: "#000000",
+    subtitleEdgeSize: 3,
+    subtitleMaxWidth: 80,
+  },
+  "minimalist": {
+    label: "Minimalist (glass)",
+    subtitleFontFamily: "sans",
+    subtitleFontWeight: 400,
+    subtitleFontSize: 22,
+    subtitleTextColor: "#ffffff",
+    subtitleBgColor: "#000000",
+    subtitleBgOpacity: 0.35,
+    subtitleStyle: "glass",
+    subtitleEdgeType: "none",
+    subtitleEdgeColor: "#000000",
+    subtitleEdgeSize: 1,
+    subtitleMaxWidth: 70,
+  },
+  "newspaper": {
+    label: "Newspaper",
+    subtitleFontFamily: "serif",
+    subtitleFontWeight: 600,
+    subtitleFontSize: 24,
+    subtitleTextColor: "#1a1a1a",
+    subtitleBgColor: "#fff5e0",
+    subtitleBgOpacity: 0.95,
+    subtitleStyle: "outlined",
+    subtitleEdgeType: "none",
+    subtitleEdgeColor: "#1a1a1a",
+    subtitleEdgeSize: 2,
+    subtitleMaxWidth: 78,
+  },
+  "high-contrast": {
+    label: "High contrast",
+    subtitleFontFamily: "accessible",
+    subtitleFontWeight: 700,
+    subtitleFontSize: 28,
+    subtitleTextColor: "#ffeb3b",
+    subtitleBgColor: "#000000",
+    subtitleBgOpacity: 1.0,
+    subtitleStyle: "box",
+    subtitleEdgeType: "thin-outline",
+    subtitleEdgeColor: "#000000",
+    subtitleEdgeSize: 1,
+    subtitleMaxWidth: 84,
+  },
+  "floor": {
+    label: "Floor shadow (cinematic)",
+    subtitleFontFamily: "humanist",
+    subtitleFontWeight: 600,
+    subtitleFontSize: 26,
+    subtitleTextColor: "#ffffff",
+    subtitleBgColor: "#000000",
+    subtitleBgOpacity: 0.85,
+    subtitleStyle: "floor-shadow",
+    subtitleEdgeType: "drop-shadow",
+    subtitleEdgeColor: "#000000",
+    subtitleEdgeSize: 2,
+    subtitleMaxWidth: 80,
+  },
+};
+
+function applySubtitlePreset(key) {
+  const preset = SUBTITLE_PRESETS[key];
+  if (!preset) return;
+  // Write each field into the form. Sliders also need their label refreshed —
+  // dispatching "input" triggers bindLiveLabels.
+  for (const [k, v] of Object.entries(preset)) {
+    if (k === "label") continue;
+    const el = document.getElementById(k);
+    if (!el) continue;
+    if (el.type === "checkbox") {
+      el.checked = !!v;
+    } else if (el.tagName === "SELECT") {
+      el.value = String(v);
+    } else if (el.type === "range" || el.type === "number") {
+      // For badge/subtitle opacity (stored 0-1, form 0-100) the form-level
+      // representation is what we set. Most presets already use form scale.
+      // subtitleBgOpacity: stored 0..1, form 0..100
+      if (k === "subtitleBgOpacity") {
+        el.value = Math.round(v * 100);
+      } else {
+        el.value = String(v);
+      }
+    } else if (el.type === "color") {
+      el.value = v;
+    } else {
+      el.value = String(v);
+    }
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  // Refresh preview explicitly in case nothing fired its handler.
+  if (typeof updateSubtitlePreview === "function") updateSubtitlePreview();
+}
+
+// ===== Modern color picker widget =====
+// Wraps a native <input type="color"> with a curated palette popover so users
+// don't have to launch the OS color dialog for common subtitle picks. The
+// underlying <input id="X"> is still the source of truth (so collectSettings
+// can read .value off it) — we just hide it visually and proxy clicks/changes.
+
+const SUBTITLE_PALETTE = [
+  // Row 1: classic readable whites/grays
+  "#ffffff", "#f5f5f5", "#cccccc", "#888888",
+  "#333333", "#1a1a1a", "#000000",
+  // Row 1 continued: cinema beige
+  "#fff5e0",
+  // Row 2: subtitle yellows
+  "#ffeb3b", "#ffd54f", "#ffc107", "#ffa726",
+  // Row 2 continued: warm reds/oranges
+  "#ff7043", "#e53935", "#c2185b", "#ad1457",
+  // Row 3: greens / cyan (clarity)
+  "#00e676", "#00c853", "#26c6da", "#00bcd4",
+  // Row 3 continued: blues
+  "#42a5f5", "#1e88e5", "#3949ab", "#5e35b1",
+];
+
+function isHex6(s) { return /^#[0-9a-f]{6}$/i.test(s || ""); }
+function normalizeHex(s) {
+  if (!s) return null;
+  let v = s.trim();
+  if (!v.startsWith("#")) v = "#" + v;
+  return isHex6(v) ? v.toLowerCase() : null;
+}
+
+// Wraps inputId (an <input type="color">) with a popover-based picker. Idempotent.
+function attachColorPicker(inputId) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  if (input.dataset.yqsCpWrapped === "1") return;
+  input.dataset.yqsCpWrapped = "1";
+
+  // Hide original input but keep it in the DOM as source-of-truth value carrier.
+  input.style.display = "none";
+
+  const wrap = document.createElement("div");
+  wrap.className = "yqs-cp";
+  input.parentElement.insertBefore(wrap, input);
+  wrap.appendChild(input);
+
+  // Swatch button
+  const swatch = document.createElement("button");
+  swatch.type = "button";
+  swatch.className = "yqs-cp-swatch";
+  swatch.setAttribute("aria-label", "Renk seç");
+  wrap.appendChild(swatch);
+
+  // Popover
+  const popover = document.createElement("div");
+  popover.className = "yqs-cp-popover";
+  popover.innerHTML = `
+    <div class="yqs-cp-section-label">Palet</div>
+    <div class="yqs-cp-palette" role="listbox"></div>
+    <div class="yqs-cp-section-label">Hex</div>
+    <div class="yqs-cp-hex-row">
+      <span class="yqs-cp-hex-prefix">#</span>
+      <input class="yqs-cp-hex" type="text" maxlength="7" inputmode="text" autocomplete="off" />
+      <input class="yqs-cp-hex-pick" type="color" />
+    </div>
+  `;
+  wrap.appendChild(popover);
+
+  const paletteEl = popover.querySelector(".yqs-cp-palette");
+  const hexInput = popover.querySelector(".yqs-cp-hex");
+  const nativePick = popover.querySelector(".yqs-cp-hex-pick");
+
+  // Render palette cells
+  SUBTITLE_PALETTE.forEach((color) => {
+    const cell = document.createElement("button");
+    cell.type = "button";
+    cell.className = "yqs-cp-cell";
+    cell.style.setProperty("--cell-color", color);
+    cell.dataset.color = color;
+    cell.setAttribute("aria-label", color);
+    cell.setAttribute("role", "option");
+    cell.addEventListener("click", (e) => {
+      e.preventDefault();
+      setValue(color);
+      closePopover();
+    });
+    paletteEl.appendChild(cell);
+  });
+
+  function refreshSwatch() {
+    const v = input.value || "#000000";
+    swatch.style.setProperty("--swatch-color", v);
+    hexInput.value = (v.startsWith("#") ? v.slice(1) : v).toUpperCase();
+    nativePick.value = v;
+    paletteEl.querySelectorAll(".yqs-cp-cell").forEach((c) => {
+      c.setAttribute("aria-selected", c.dataset.color.toLowerCase() === v.toLowerCase() ? "true" : "false");
+    });
+  }
+
+  function setValue(v) {
+    const norm = normalizeHex(v);
+    if (!norm) return;
+    input.value = norm;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    refreshSwatch();
+  }
+
+  function openPopover() {
+    wrap.classList.add("is-open");
+    setTimeout(() => document.addEventListener("click", onOutsideClick, true), 0);
+  }
+  function closePopover() {
+    wrap.classList.remove("is-open");
+    document.removeEventListener("click", onOutsideClick, true);
+  }
+  function onOutsideClick(e) {
+    if (!wrap.contains(e.target)) closePopover();
+  }
+
+  swatch.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    wrap.classList.contains("is-open") ? closePopover() : openPopover();
+  });
+  hexInput.addEventListener("input", () => {
+    const v = "#" + hexInput.value;
+    const norm = normalizeHex(v);
+    if (norm) setValue(norm);
+  });
+  nativePick.addEventListener("input", () => setValue(nativePick.value));
+
+  // Programmatic .value writes (load()) don't fire native events. We dispatch
+  // "change" on those inputs after load() completes (see DOMContentLoaded
+  // setup at the bottom of this file), so this listener catches them.
+  input.addEventListener("change", refreshSwatch);
+  input.addEventListener("input", refreshSwatch);
+
+  refreshSwatch();
+}
+
+// ===== Tab navigation =====
+// Clicking a .tab button activates the matching .tab-panel. Remembers the
+// last-viewed tab in sessionStorage so the user lands back where they were
+// after a page reload.
+const TAB_KEY = "yqs:options:lastTab";
+
+function switchTab(tabId) {
+  document.querySelectorAll(".tab").forEach((t) => {
+    t.classList.toggle("active", t.dataset.tab === tabId);
+  });
+  document.querySelectorAll(".tab-panel").forEach((p) => {
+    p.classList.toggle("active", p.dataset.tab === tabId);
+  });
+  try { sessionStorage.setItem(TAB_KEY, tabId); } catch {}
+}
+
+function initTabs() {
+  document.querySelectorAll(".tab").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+  });
+  let last = null;
+  try { last = sessionStorage.getItem(TAB_KEY); } catch {}
+  if (last && document.querySelector(`.tab[data-tab="${last}"]`)) {
+    switchTab(last);
+  }
+}
+
+// ===== Subtitle live preview =====
+// Mirrors the inline-style logic used by content-script.js when rendering the
+// real subtitle overlay. Reads form values, applies them to the preview text
+// element so the user sees instant feedback without going to YouTube.
+
+const PREVIEW_FONT_STACKS = {
+  system: "-apple-system, BlinkMacSystemFont, 'Segoe UI Variable', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+  sans: "'Inter', 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+  humanist: "Lato, 'Avenir Next', Avenir, 'Segoe UI', 'Trebuchet MS', Verdana, sans-serif",
+  neogrotesque: "'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif",
+  serif: "Georgia, Cambria, 'Iowan Old Style', 'Times New Roman', Times, serif",
+  mono: "'JetBrains Mono', 'Cascadia Mono', 'SF Mono', Consolas, Menlo, 'Courier New', monospace",
+  condensed: "'Arial Narrow', 'Roboto Condensed', 'Liberation Sans Narrow', Tahoma, sans-serif",
+  rounded: "'SF Pro Rounded', ui-rounded, Quicksand, Nunito, Comfortaa, 'Segoe UI', sans-serif",
+  accessible: "'Atkinson Hyperlegible', Verdana, 'DejaVu Sans', Tahoma, Geneva, sans-serif",
+};
+
+function hexToRgba(hex, alpha) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
+  if (!m) return `rgba(0, 0, 0, ${alpha})`;
+  return `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${alpha})`;
+}
+
+// Mirrors content-script.js's computeSubtitleEdgeCSS so the live preview
+// matches the actual on-YouTube rendering exactly.
+function computeEdgeCSS(type, color, size) {
+  const c = /^#[0-9a-f]{6}$/i.test(color) ? color : "#000000";
+  const s = Math.max(0, Math.min(8, Number(size) || 2));
+  switch (type) {
+    case "none": return "none";
+    case "thin-outline": {
+      const o = Math.max(1, Math.round(s * 0.6));
+      return [
+        `${o}px 0 0 ${c}`, `-${o}px 0 0 ${c}`,
+        `0 ${o}px 0 ${c}`, `0 -${o}px 0 ${c}`,
+        `${o}px ${o}px 0 ${c}`, `-${o}px -${o}px 0 ${c}`,
+        `${o}px -${o}px 0 ${c}`, `-${o}px ${o}px 0 ${c}`,
+      ].join(", ");
+    }
+    case "thick-outline": {
+      const o = Math.max(1, Math.round(s));
+      const sh = [];
+      for (let r = 1; r <= o; r++) {
+        sh.push(
+          `${r}px 0 0 ${c}`, `-${r}px 0 0 ${c}`,
+          `0 ${r}px 0 ${c}`, `0 -${r}px 0 ${c}`,
+          `${r}px ${r}px 0 ${c}`, `-${r}px -${r}px 0 ${c}`,
+          `${r}px -${r}px 0 ${c}`, `-${r}px ${r}px 0 ${c}`,
+        );
+      }
+      return sh.join(", ");
+    }
+    case "drop-shadow": {
+      const o = Math.max(1, Math.round(s));
+      return `${o}px ${o}px ${Math.round(o * 1.5)}px ${c}, 0 0 ${o * 2}px ${hexToRgba(c, 0.5)}`;
+    }
+    case "glow": {
+      const o = Math.max(2, s * 2);
+      return `0 0 ${o}px ${c}, 0 0 ${o * 2}px ${c}, 0 0 ${o * 3}px ${hexToRgba(c, 0.6)}`;
+    }
+    case "dual-shadow": {
+      const o = Math.max(1, Math.round(s));
+      return `${o}px ${o}px 0 ${c}, ${o * 2}px ${o * 2}px ${o}px ${hexToRgba(c, 0.5)}`;
+    }
+    case "engraved": {
+      const o = Math.max(1, Math.round(s * 0.5));
+      return `0 -${o}px 0 rgba(255,255,255,0.40), 0 ${o}px 0 ${c}`;
+    }
+    default: return "none";
+  }
+}
+
+function updateSubtitlePreview() {
+  const el = $("subtitlePreviewText");
+  if (!el) return;
+  const family = $("subtitleFontFamily")?.value || "system";
+  const weight = $("subtitleFontWeight")?.value || "600";
+  const size = Number($("subtitleFontSize")?.value || 24);
+  const textColor = $("subtitleTextColor")?.value || "#ffffff";
+  const bgColor = $("subtitleBgColor")?.value || "#000000";
+  const bgOpacity = (Number($("subtitleBgOpacity")?.value || 75)) / 100;
+  const style = $("subtitleStyle")?.value || "box";
+  const edgeType = $("subtitleEdgeType")?.value || "drop-shadow";
+  const edgeColor = $("subtitleEdgeColor")?.value || "#000000";
+  const edgeSize = Number($("subtitleEdgeSize")?.value || 2);
+  const maxW = Math.max(30, Math.min(100, Number($("subtitleMaxWidth")?.value || 84)));
+
+  el.style.maxWidth = maxW + "%";
+  el.style.fontFamily = PREVIEW_FONT_STACKS[family] || PREVIEW_FONT_STACKS.system;
+  el.style.fontWeight = weight;
+  el.style.fontSize = size + "px";
+  el.style.color = textColor;
+  el.style.textShadow = computeEdgeCSS(edgeType, edgeColor, edgeSize);
+  applyPreviewBackground(el, style, bgColor, bgOpacity);
+}
+
+// Mirror of content-script's applySubtitleBackground so what user sees in the
+// options preview is what they'll see on YouTube.
+function applyPreviewBackground(el, style, bgColor, bgOp) {
+  el.style.background = "transparent";
+  el.style.padding = "0";
+  el.style.borderRadius = "0";
+  el.style.border = "0";
+  el.style.boxShadow = "none";
+  el.style.backdropFilter = "none";
+  el.style.webkitBackdropFilter = "none";
+  switch (style) {
+    case "line":
+      return;
+    case "pill":
+      el.style.background = hexToRgba(bgColor, bgOp);
+      el.style.padding = "4px 14px";
+      el.style.borderRadius = "999px";
+      return;
+    case "glass": {
+      const cap = Math.min(0.5, bgOp);
+      el.style.background = hexToRgba(bgColor, cap);
+      el.style.padding = "8px 16px";
+      el.style.borderRadius = "12px";
+      el.style.backdropFilter = "blur(14px) saturate(180%)";
+      el.style.webkitBackdropFilter = "blur(14px) saturate(180%)";
+      el.style.border = `1px solid ${hexToRgba(bgColor, Math.min(0.35, bgOp + 0.1))}`;
+      return;
+    }
+    case "gradient":
+      el.style.background = `linear-gradient(180deg, ${hexToRgba(bgColor, bgOp)} 0%, ${hexToRgba(bgColor, bgOp * 0.6)} 100%)`;
+      el.style.padding = "8px 18px";
+      el.style.borderRadius = "8px";
+      return;
+    case "outlined":
+      el.style.padding = "5px 12px";
+      el.style.borderRadius = "6px";
+      el.style.border = `2px solid ${hexToRgba(bgColor, Math.max(0.4, bgOp))}`;
+      return;
+    case "floor-shadow": {
+      const op = Math.max(0.5, bgOp);
+      el.style.padding = "4px 12px";
+      el.style.borderRadius = "8px";
+      el.style.boxShadow = `0 8px 24px 6px ${hexToRgba(bgColor, op * 0.8)}, 0 0 32px 8px ${hexToRgba(bgColor, op * 0.5)}`;
+      return;
+    }
+    case "box":
+    default:
+      el.style.background = hexToRgba(bgColor, bgOp);
+      el.style.padding = "6px 12px";
+      el.style.borderRadius = "6px";
+      return;
+  }
+}
+
+function bindSubtitlePreview() {
+  const ids = [
+    "subtitleFontFamily", "subtitleFontWeight", "subtitleFontSize",
+    "subtitleTextColor", "subtitleBgColor", "subtitleBgOpacity",
+    "subtitleMaxWidth", "subtitleStyle",
+    "subtitleEdgeType", "subtitleEdgeColor", "subtitleEdgeSize",
+  ];
+  for (const id of ids) {
+    const el = $(id);
+    if (!el) continue;
+    el.addEventListener("input", updateSubtitlePreview);
+    el.addEventListener("change", updateSubtitlePreview);
+  }
+}
+
+// ===== Theme tab (YouTube palette) =====
+// The Theme tab lets the user pick a preset palette (or "custom"), optionally
+// override the accent color, and preview both in a mini YT mockup. The
+// selected key is stored in a hidden <input id="ytPalette-selected"> so
+// collectSettings can read it without scanning the radio cards. Live preview
+// applies palette colors directly to the mockup via inline CSS variables —
+// it doesn't touch YouTube itself; that happens via the content script when
+// settings are saved.
+
+const PALETTE_SLOTS = ["bg", "surface", "raised", "text", "textSecondary", "accent", "border"];
+
+function ensurePaletteSelectedInput() {
+  // Hidden input that holds the current palette key. Created if missing so
+  // we don't have to thread it through the HTML.
+  let el = $("ytPalette-selected");
+  if (!el) {
+    el = document.createElement("input");
+    el.type = "hidden";
+    el.id = "ytPalette-selected";
+    el.value = "system";
+    document.body.appendChild(el);
+  }
+  return el;
+}
+
+function buildPresetGrid() {
+  const grid = $("themePresetGrid");
+  if (!grid) return;
+  grid.innerHTML = "";
+  for (const key of PRESET_ORDER) {
+    const preset = PRESETS[key];
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "preset-card";
+    card.dataset.preset = key;
+    card.setAttribute("role", "radio");
+    const label = preset ? preset.label : "YouTube (varsayılan)";
+    const colors = preset ? preset.colors : null;
+    if (colors) {
+      card.innerHTML = `
+        <div class="preset-swatches" style="background:${colors.bg}">
+          <span class="ps-dot" style="background:${colors.surface}"></span>
+          <span class="ps-dot" style="background:${colors.accent}"></span>
+          <span class="ps-dot" style="background:${colors.text}"></span>
+        </div>
+        <div class="preset-label">${label}</div>
+      `;
+    } else {
+      card.innerHTML = `
+        <div class="preset-swatches preset-system">
+          <span>—</span>
+        </div>
+        <div class="preset-label">${label}</div>
+      `;
+    }
+    card.addEventListener("click", () => selectPalette(key));
+    grid.appendChild(card);
+  }
+  // Custom card at the end
+  const custom = document.createElement("button");
+  custom.type = "button";
+  custom.className = "preset-card preset-custom";
+  custom.dataset.preset = "custom";
+  custom.setAttribute("role", "radio");
+  custom.innerHTML = `
+    <div class="preset-swatches preset-rainbow"></div>
+    <div class="preset-label">Custom</div>
+  `;
+  custom.addEventListener("click", () => selectPalette("custom"));
+  grid.appendChild(custom);
+}
+
+function buildAccentDropdown() {
+  const sel = $("ytAccent");
+  if (!sel) return;
+  sel.innerHTML = "";
+  for (const name of ACCENT_NAMES) {
+    const opt = document.createElement("option");
+    opt.value = name;
+    opt.textContent = name === "default" ? "Default (preset accent)" : name;
+    if (name !== "default") {
+      const css = name.replace(/\s+/g, "").toLowerCase();
+      opt.style.color = css;
+    }
+    sel.appendChild(opt);
+  }
+}
+
+function selectPalette(key) {
+  const input = ensurePaletteSelectedInput();
+  input.value = key;
+  document.querySelectorAll(".preset-card").forEach((c) => {
+    c.classList.toggle("active", c.dataset.preset === key);
+    c.setAttribute("aria-checked", c.dataset.preset === key ? "true" : "false");
+  });
+  const customCard = $("customPaletteCard");
+  if (customCard) customCard.hidden = key !== "custom";
+  updateThemePreview();
+}
+
+function getCurrentPaletteColors() {
+  const key = $("ytPalette-selected")?.value || "system";
+  if (key === "system") return null;
+  let colors;
+  if (key === "custom") {
+    const out = {};
+    for (const s of PALETTE_SLOTS) {
+      const el = $("ytcc-" + s);
+      out[s] = el && /^#[0-9a-f]{6}$/i.test(el.value) ? el.value : DEFAULT_CUSTOM_COLORS[s];
+    }
+    colors = out;
+  } else {
+    const preset = PRESETS[key];
+    if (!preset || !preset.colors) return null;
+    colors = { ...preset.colors };
+  }
+  const accent = $("ytAccent")?.value;
+  if (accent && accent !== "default") {
+    colors = { ...colors, accent: accent.replace(/\s+/g, "").toLowerCase() };
+  }
+  return colors;
+}
+
+function updateThemePreview() {
+  const root = $("themePreview");
+  if (!root) return;
+  const colors = getCurrentPaletteColors();
+  if (!colors) {
+    // System → reset to neutral default look so the preview communicates
+    // "no override".
+    root.removeAttribute("style");
+    root.classList.add("tp-system");
+    return;
+  }
+  root.classList.remove("tp-system");
+  for (const slot of PALETTE_SLOTS) {
+    root.style.setProperty("--tp-" + slot, colors[slot]);
+  }
+}
+
+function bindCustomColorInputs() {
+  for (const s of PALETTE_SLOTS) {
+    const el = $("ytcc-" + s);
+    if (!el) continue;
+    el.addEventListener("input", updateThemePreview);
+    el.addEventListener("change", updateThemePreview);
+  }
+}
+
+function loadThemeTab(settings) {
+  buildPresetGrid();
+  buildAccentDropdown();
+  bindCustomColorInputs();
+
+  if ($("applyPaletteOnYouTube")) {
+    $("applyPaletteOnYouTube").checked = settings.applyPaletteOnYouTube !== false;
+  }
+
+  const palette = settings.ytPalette || "system";
+  selectPalette(palette in PRESETS || palette === "custom" ? palette : "system");
+
+  if ($("ytAccent")) {
+    $("ytAccent").value = ACCENT_NAMES.includes(settings.ytAccent) ? settings.ytAccent : "default";
+    $("ytAccent").addEventListener("change", updateThemePreview);
+  }
+
+  // Seed custom color pickers from saved custom colors (or default seed)
+  const custom = settings.ytPaletteCustom || DEFAULT_CUSTOM_COLORS;
+  for (const s of PALETTE_SLOTS) {
+    const el = $("ytcc-" + s);
+    if (!el) continue;
+    // Color inputs only accept #rrggbb. Convert/skip non-hex (e.g. rgba border).
+    const v = custom[s];
+    if (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v)) {
+      el.value = v;
+    } else {
+      // Fallback to default seed for the slot so picker has a sane value.
+      el.value = DEFAULT_CUSTOM_COLORS[s] && /^#[0-9a-f]{6}$/i.test(DEFAULT_CUSTOM_COLORS[s])
+        ? DEFAULT_CUSTOM_COLORS[s] : "#000000";
+    }
+  }
+
+  updateThemePreview();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  initThemeToggle();
+  initTabs();
+  bindLiveLabels();
+  // Upgrade native color inputs into the curated picker. Subtitle: text/bg/edge.
+  // Badge: number color. (badgeTextColor stays native — not subtitle-related;
+  // can be migrated later if we want consistency.)
+  ["subtitleTextColor", "subtitleBgColor", "subtitleEdgeColor"]
+    .forEach(attachColorPicker);
+  bindSubtitlePreview();
+  $("save").addEventListener("click", onSave);
+  $("clearCache").addEventListener("click", onClearCache);
+  $("resetDefaults").addEventListener("click", onResetDefaults);
+  $("toggleApiKeyVisibility").addEventListener("click", onToggleApiKeyVisibility);
+  $("exportSettings").addEventListener("click", onExportSettings);
+  $("importSettings").addEventListener("click", onImportClick);
+  $("importFile").addEventListener("change", onImportFileChosen);
+  if ($("resetSubtitlePosition")) {
+    $("resetSubtitlePosition").addEventListener("click", onResetSubtitlePosition);
+  }
+  if ($("applySubtitlePreset")) {
+    $("applySubtitlePreset").addEventListener("click", () => {
+      const key = $("subtitlePreset")?.value;
+      if (!key) {
+        ioStatus("Önce bir şablon seç.", "err");
+        setTimeout(() => ioStatus(""), 2000);
+        return;
+      }
+      applySubtitlePreset(key);
+      ioStatus(`✓ "${SUBTITLE_PRESETS[key].label}" şablonu uygulandı. Kalıcı için Kaydet'e bas.`, "ok");
+      setTimeout(() => ioStatus(""), 3000);
+    });
+  }
+  load().then(async () => {
+    // Surface load()'s programmatic .value writes to our color-picker
+    // refresh listener (which only fires on real events).
+    ["subtitleTextColor", "subtitleBgColor", "subtitleEdgeColor"].forEach((id) => {
+      document.getElementById(id)?.dispatchEvent(new Event("change"));
+    });
+    updateSubtitlePreview();
+    // Theme tab loads from settings, so wait for load() to populate the cache.
+    const settings = await getSettings();
+    // If settings.themeMode disagrees with localStorage (e.g. just imported a
+    // JSON), sync local and re-apply so the next page load doesn't flicker.
+    if (settings.themeMode && THEME_VALUES.includes(settings.themeMode)) {
+      const local = getStoredTheme();
+      if (settings.themeMode !== local) applyTheme(settings.themeMode);
+    }
+    loadThemeTab(settings);
+  });
+});
