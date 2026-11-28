@@ -1,4 +1,4 @@
-import { getSettings } from "../shared/storage.js";
+import { getSettings, saveSettings } from "../shared/storage.js";
 import { MESSAGES, DAILY_QUOTA_LIMIT } from "../shared/constants.js";
 
 const $ = (id) => document.getElementById(id);
@@ -10,7 +10,7 @@ function debouncedSet(partial) {
     saveTimer = null;
     const current = await getSettings();
     const next = { ...current, ...partial };
-    await chrome.storage.sync.set({ yqs_settings: next });
+    await saveSettings(next);
   }, 150);
 }
 
