@@ -1,5 +1,6 @@
 import { MESSAGES, STORAGE_KEYS } from "../shared/constants.js";
 import { getSettings } from "../shared/storage.js";
+import { getChannelLists, updateChannelList, migrateLegacyChannelLists } from "../shared/channel-lists.js";
 import { fetchVideos, fetchChannels, validateApiKey } from "./api-client.js";
 import { fetchDislikes } from "./dislike-client.js";
 import { fetchSponsorBlock, summarizeSegments } from "./sponsorblock-client.js";
@@ -18,6 +19,9 @@ chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === "install") {
     chrome.runtime.openOptionsPage();
   }
+  // Updates from v0.4.0 and earlier still carry the channel lists inside
+  // yqs_settings; move them to their own chunks.
+  migrateLegacyChannelLists().catch((err) => console.error("[yqs] channel list migration failed", err));
 });
 
 // ===== Per-channel score index =====
@@ -112,6 +116,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       handleHeatmapReport(message.videoId, message.markers, message.present)
         .then(() => sendResponse({ ok: true }))
         .catch((err) => sendResponse({ ok: false, error: err.message }));
+      return true;
+
+    case MESSAGES.GET_CHANNEL_LISTS:
+      getChannelLists()
+        .then((lists) => sendResponse({ ok: true, lists }))
+        .catch((err) => sendResponse({ ok: false, error: err.message }));
+      return true;
+
+    case MESSAGES.UPDATE_CHANNEL_LIST:
+      updateChannelList(message.channelId, message.action)
+        .then((lists) => sendResponse({ ok: true, lists }))
+        .catch((err) => {
+          console.error("[yqs] UPDATE_CHANNEL_LIST failed", err);
+          sendResponse({ ok: false, error: err.message });
+        });
       return true;
 
     default:

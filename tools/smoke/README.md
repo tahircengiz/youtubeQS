@@ -27,6 +27,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/smoke/server.ps1
 Then open <http://localhost:8765/> in a browser. The test runs on page load
 and prints `PASS`/`FAIL` lines plus a `SUMMARY` line.
 
+On macOS / Linux, any static server on the repo root works, e.g.
+`python3 -m http.server 8765 --bind 127.0.0.1`, then open
+<http://127.0.0.1:8765/tools/smoke/smoke-test.html>. The full run takes about
+30 s because of the content-script harness (TEST 28).
+
 ## What's covered
 
 - `analyzeMarkers` (real module import from
@@ -40,12 +45,24 @@ and prints `PASS`/`FAIL` lines plus a `SUMMARY` line.
 - `recomputeTop3` candidate filtering and ranking.
 - Auto-skip decision (`onAutoSkipTick`): in-segment seek, boundary inset to
   prevent loops, intro/outro not skipped, empty/null safety.
+- Settings and channel-list storage (real imports of
+  `extension/src/shared/storage.js` and `channel-lists.js`, against a
+  `chrome.storage.sync` mock that enforces Chrome's 8,192-byte item and
+  102,400-byte total quotas): large lists, one-click-at-a-time blocking,
+  chunk cleanup, migration from the v0.4.0 layout, hover-card action rules.
+- Content script on fake YouTube pages (TEST 28):
+  `content-script-harness.html` loads the real
+  `extension/src/content/content-script.js` in an iframe with `chrome.*`
+  mocked and switches the page path with `history.replaceState`. It checks the
+  "Nerede gösterilsin" toggles per page type and that the channel lists come
+  from the service worker.
 
 Decision-only logic (the parts that don't touch chrome APIs or the DOM) is
 *replicated* inline in the smoke test rather than imported — content-script.js
 is a content-script IIFE that uses `chrome.runtime`/`chrome.storage` and can't
 be loaded in a plain browser tab. If those helpers ever move to a shared
-module, swap the replication for an import.
+module, swap the replication for an import. Behaviour that needs the DOM goes
+through the harness instead.
 
 ## Adding a test
 

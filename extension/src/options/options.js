@@ -1,4 +1,5 @@
 import { getSettings, saveSettings } from "../shared/storage.js";
+import { saveChannelLists } from "../shared/channel-lists.js";
 import { DEFAULT_SETTINGS, MESSAGES, DAILY_QUOTA_LIMIT } from "../shared/constants.js";
 import { PRESETS, PRESET_ORDER, ACCENT_NAMES, DEFAULT_CUSTOM_COLORS } from "../shared/themes.js";
 
@@ -351,6 +352,8 @@ async function onResetDefaults() {
   const current = await getSettings();
   const next = { ...DEFAULT_SETTINGS, apiKey: current.apiKey };
   await saveSettings(next);
+  // Reset has always emptied the channel lists too; they are stored apart now.
+  await saveChannelLists({ blockedChannels: [], favoriteChannels: [] });
   await load();
 }
 
@@ -439,6 +442,12 @@ async function onImportFileChosen(event) {
     if (data.settings.apiKey === undefined) next.apiKey = current.apiKey;
 
     await saveSettings(next);
+    // saveSettings leaves the channel lists out; store the file's lists (a
+    // list the file does not carry keeps its current value).
+    await saveChannelLists({
+      blockedChannels: data.settings.blockedChannels,
+      favoriteChannels: data.settings.favoriteChannels,
+    });
     await load();
     ioStatus(`✓ İçeri aktarıldı (${data._exportedAt ? "kaynak tarih: " + new Date(data._exportedAt).toLocaleString() : "tarihsiz"})`, "ok");
   } catch (err) {

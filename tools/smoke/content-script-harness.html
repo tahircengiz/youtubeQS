@@ -1,0 +1,203 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>yqs content-script harness</title>
+<link rel="stylesheet" href="/extension/src/content/badge.css" />
+<style>
+  body { margin: 0; background: #fff; }
+  #cards a { display: block; width: 320px; height: 180px; }
+  #cards img { display: block; width: 320px; height: 180px; background: #ccc; }
+</style>
+</head>
+<body>
+<div id="cards"></div>
+<div id="watch"></div>
+<script>
+// Runs the real extension/src/content/content-script.js against fake YouTube
+// cards with the chrome.* APIs mocked, and reports each check to the parent
+// smoke test page (tools/smoke/smoke-test.html, TEST 28) via postMessage.
+// The page path is switched with history.replaceState, which is how the
+// content script sees which YouTube page it is on.
+
+const H = {
+  settings: {},                                   // what yqs_settings holds
+  lists: { blockedChannels: [], favoriteChannels: [] },
+  messages: [],                                   // every runtime.sendMessage
+  listeners: [],                                  // storage.onChanged listeners
+};
+const WATCH_ID = "watchvid0001";
+const CHANNEL = "UCharness000000000000001";
+
+function respond(msg) {
+  if (msg.type === "SCORE_REQUEST") {
+    const scores = {};
+    for (const id of msg.videoIds) {
+      scores[id] = id === WATCH_ID
+        ? { unscorable: "INSUFFICIENT_DATA", channelId: CHANNEL }
+        : { score: 80, tier: "green", confidenceTier: "high", channelId: CHANNEL };
+    }
+    return { ok: true, scores };
+  }
+  if (msg.type === "GET_CHANNEL_LISTS") return { ok: true, lists: structuredClone(H.lists) };
+  return { ok: true };
+}
+
+window.chrome = {
+  runtime: {
+    id: "harness",
+    lastError: null,
+    getURL: () => "data:text/javascript,",       // skip the page-world helpers
+    sendMessage(msg, cb) {
+      H.messages.push(msg);
+      setTimeout(() => cb && cb(respond(msg)), 0);
+    },
+    onMessage: { addListener() {} },
+  },
+  storage: {
+    sync: {
+      get(_keys, cb) { setTimeout(() => cb({ yqs_settings: structuredClone(H.settings) }), 0); },
+      set(_obj, cb) { if (cb) setTimeout(cb, 0); },
+    },
+    onChanged: { addListener(fn) { H.listeners.push(fn); } },
+  },
+};
+
+const results = [];
+const check = (name, ok, detail = "") => results.push({ name, ok: !!ok, detail });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const SCAN_WAIT = 700;                            // content script debounce is 350 ms
+
+let cardSeq = 0;
+function putCards(n) {
+  const box = document.getElementById("cards");
+  box.innerHTML = "";
+  for (let i = 0; i < n; i++) {
+    const item = document.createElement("ytd-rich-item-renderer");
+    const a = document.createElement("a");
+    a.href = "/watch?v=card" + String(++cardSeq).padStart(8, "0");
+    a.appendChild(document.createElement("img"));
+    item.appendChild(a);
+    box.appendChild(item);
+  }
+}
+const badgeCount = () => document.querySelectorAll("#cards .yqs-badge").length;
+const scoreRequests = () => H.messages.filter((m) => m.type === "SCORE_REQUEST").length;
+
+function changeSettings(patch) {
+  const oldValue = structuredClone(H.settings);
+  H.settings = { ...H.settings, ...patch };
+  const changes = { yqs_settings: { oldValue, newValue: structuredClone(H.settings) } };
+  H.listeners.forEach((fn) => fn(changes, "sync"));
+}
+function changeLists(lists) {
+  H.lists = structuredClone(lists);
+  H.listeners.forEach((fn) => fn({ yqs_blocked_n: { newValue: 1 } }, "sync"));
+}
+function goTo(path) { history.replaceState(null, "", path); }
+
+async function run() {
+  // ---- Home: toggle on, then off ----
+  goTo("/");
+  putCards(3);
+  await new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "/extension/src/content/content-script.js";
+    s.onload = resolve;
+    s.onerror = () => reject(new Error("content-script.js failed to load"));
+    document.body.appendChild(s);
+  });
+  await sleep(SCAN_WAIT);
+  check("showOn: home shows badges by default", badgeCount() === 3, `${badgeCount()} badges`);
+
+  changeSettings({ showOnHome: false });
+  await sleep(SCAN_WAIT);
+  check("showOn: home off removes existing badges", badgeCount() === 0, `${badgeCount()} badges`);
+
+  const before = scoreRequests();
+  putCards(2);
+  await sleep(SCAN_WAIT);
+  check("showOn: home off adds no badges to new cards", badgeCount() === 0, `${badgeCount()} badges`);
+  check("showOn: home off sends no score request", scoreRequests() === before, `${scoreRequests() - before} new`);
+
+  goTo("/feed/subscriptions");
+  putCards(2);
+  await sleep(SCAN_WAIT);
+  check("showOn: /feed/* follows the home toggle", badgeCount() === 0, `${badgeCount()} badges`);
+
+  changeSettings({ showOnHome: true });
+  await sleep(SCAN_WAIT);
+  check("showOn: home back on restores badges without new DOM changes", badgeCount() === 2, `${badgeCount()} badges`);
+
+  // ---- Search ----
+  goTo("/results?search_query=test");
+  putCards(2);
+  await sleep(SCAN_WAIT);
+  check("showOn: search shows badges when on", badgeCount() === 2, `${badgeCount()} badges`);
+  changeSettings({ showOnSearch: false });
+  await sleep(SCAN_WAIT);
+  check("showOn: search off removes badges", badgeCount() === 0, `${badgeCount()} badges`);
+
+  // ---- Channel pages (all four URL forms) ----
+  for (const path of ["/@harness/videos", "/channel/UCx/videos", "/c/harness", "/user/harness"]) {
+    goTo(path);
+    changeSettings({ showOnChannel: true });
+    putCards(2);
+    await sleep(SCAN_WAIT);
+    const on = badgeCount();
+    changeSettings({ showOnChannel: false });
+    await sleep(SCAN_WAIT);
+    check(`showOn: channel toggle governs ${path}`, on === 2 && badgeCount() === 0, `on=${on} off=${badgeCount()}`);
+  }
+
+  // ---- Pages without a toggle keep badges ----
+  goTo("/playlist?list=PLx");
+  putCards(2);
+  await sleep(SCAN_WAIT);
+  check("showOn: pages without a toggle still show badges", badgeCount() === 2, `${badgeCount()} badges`);
+
+  // ---- Watch page: panel follows showOnWatch, sidebar follows showOnSidebar ----
+  goTo("/watch?v=" + WATCH_ID);
+  document.getElementById("watch").innerHTML =
+    '<ytd-watch-metadata><div id="title"><h1>Harness video</h1></div></ytd-watch-metadata>';
+  putCards(2);
+  await sleep(SCAN_WAIT);
+  const panel = () => document.querySelector(".yqs-watch-panel");
+  const panelShown = () => !!panel() && getComputedStyle(panel()).display !== "none";
+  check("showOn: watch panel shown by default", panelShown());
+  check("showOn: watch page requested the watch video score",
+    H.messages.some((m) => m.type === "SCORE_REQUEST" && m.videoIds.includes(WATCH_ID)));
+  check("showOn: sidebar shows badges by default", badgeCount() === 2, `${badgeCount()} badges`);
+
+  changeSettings({ showOnWatch: false });
+  await sleep(SCAN_WAIT);
+  check("showOn: watch off hides the panel", !!panel() && !panelShown());
+  check("showOn: watch off leaves sidebar badges", badgeCount() === 2, `${badgeCount()} badges`);
+
+  changeSettings({ showOnWatch: true, showOnSidebar: false });
+  await sleep(SCAN_WAIT);
+  check("showOn: sidebar off removes sidebar badges", badgeCount() === 0, `${badgeCount()} badges`);
+  check("showOn: sidebar off leaves the watch panel", panelShown());
+
+  // ---- Channel lists come from the service worker, not from yqs_settings ----
+  goTo("/");
+  document.getElementById("watch").innerHTML = "";
+  putCards(2);
+  await sleep(SCAN_WAIT);
+  check("lists: content script asks the service worker for the lists",
+    H.messages.some((m) => m.type === "GET_CHANNEL_LISTS"));
+  changeLists({ blockedChannels: [CHANNEL], favoriteChannels: [] });
+  await sleep(SCAN_WAIT);
+  const blockedCards = () => document.querySelectorAll("#cards .yqs-card-channel-blocked").length;
+  check("lists: a list change in sync storage re-applies the block class", blockedCards() === 2, `${blockedCards()} blocked`);
+  changeSettings({ blockedChannels: [], favoriteChannels: [] });
+  await sleep(SCAN_WAIT);
+  check("lists: a stale copy inside yqs_settings does not override the lists", blockedCards() === 2, `${blockedCards()} blocked`);
+}
+
+run()
+  .catch((err) => check("harness ran without throwing", false, String(err && err.message || err)))
+  .finally(() => parent.postMessage({ type: "yqs-harness-result", results }, "*"));
+</script>
+</body>
+</html>

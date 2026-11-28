@@ -645,6 +645,11 @@
   transition: padding 0.18s ease;
 }
 
+/* Options → "Nerede gösterilsin" → "İzleme sayfası" off */
+.yqs-watch-panel.yqs-wp-off {
+  display: none !important;
+}
+
 .yqs-watch-panel * {
   box-sizing: border-box;
 }

@@ -14,6 +14,11 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { analyzeMarkers } from "/extension/src/background/heatmap-analyzer.js";
+import { getSettings, saveSettings } from "/extension/src/shared/storage.js";
+import {
+  CHANNEL_LIST_PREFIXES, isChannelListKey, getChannelLists, saveChannelLists,
+  updateChannelList, applyChannelAction, migrateLegacyChannelLists,
+} from "/extension/src/shared/channel-lists.js";
 
 const out = document.getElementById("out");
 const log = (msg, cls = "info") => {
@@ -1169,6 +1174,162 @@ const PRESETS = {
   assert("preset newspaper: serif font + dark text", PRESETS["newspaper"].subtitleFontFamily === "serif" && PRESETS["newspaper"].subtitleTextColor === "#1a1a1a");
   assert("preset cinema: glow effect", PRESETS["cinema"].subtitleEdgeType === "glow");
   assert("preset floor: floor-shadow style", PRESETS["floor"].subtitleStyle === "floor-shadow");
+}
+
+// ===== chrome.storage.sync mock for the storage tests below =====
+// Enforces Chrome's sync quotas: 8,192 bytes per item (key + JSON value) and
+// 102,400 bytes in total. Promise-based, like the MV3 API the modules use.
+const syncMock = (() => {
+  const enc = new TextEncoder();
+  let data = {};
+  const itemBytes = (k, v) => enc.encode(k).length + enc.encode(JSON.stringify(v)).length;
+  return {
+    reset(initial = {}) { data = structuredClone(initial); },
+    dump() { return structuredClone(data); },
+    maxItemBytes() { return Math.max(0, ...Object.entries(data).map(([k, v]) => itemBytes(k, v))); },
+    api: {
+      async get(keys) {
+        if (keys == null) return structuredClone(data);
+        const out = {};
+        for (const k of [].concat(keys)) if (k in data) out[k] = structuredClone(data[k]);
+        return out;
+      },
+      async set(items) {
+        for (const [k, v] of Object.entries(items)) {
+          if (itemBytes(k, v) > 8192) throw new Error(`QUOTA_BYTES_PER_ITEM quota exceeded (${k})`);
+        }
+        const next = { ...data, ...structuredClone(items) };
+        const total = Object.entries(next).reduce((s, [k, v]) => s + itemBytes(k, v), 0);
+        if (total > 102400) throw new Error("QUOTA_BYTES quota exceeded");
+        data = next;
+      },
+      async remove(keys) { for (const k of [].concat(keys)) delete data[k]; },
+    },
+  };
+})();
+globalThis.chrome = { storage: { sync: syncMock.api, onChanged: { addListener() {} } } };
+// Real channel IDs are "UC" + 22 characters.
+const channelIds = (n, tag) => Array.from({ length: n }, (_, i) => "UC" + tag + String(i).padStart(21, "0"));
+
+// ===== TEST 27: settings stay saveable with large channel lists =====
+// Regression: both lists used to live inside the yqs_settings item, so ~240
+// channels pushed it over 8,192 bytes and every settings save failed.
+{
+  syncMock.reset();
+  const base = await getSettings();
+  const big = { ...base, apiKey: "A".repeat(39), blockedChannels: channelIds(200, "b"), favoriteChannels: channelIds(100, "f") };
+  let err = null;
+  try { await saveSettings(big); } catch (e) { err = e; }
+  assert("settings: saving a full settings object with 300 listed channels works", !err, err ? err.message : "");
+  assert("settings: every sync item stays under 8192 bytes", syncMock.maxItemBytes() <= 8192, `${syncMock.maxItemBytes()} bytes`);
+  let err2 = null;
+  try { await saveSettings({ ...(await getSettings()), hideBelowScore: 55 }); } catch (e) { err2 = e; }
+  assert("settings: a later options save still works", !err2 && (await getSettings()).hideBelowScore === 55, err2 ? err2.message : "");
+}
+
+// ===== TEST 27b: channel lists in their own sync chunks (shared/channel-lists.js) =====
+{
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const throwsAsync = async (fn) => { try { await fn(); return null; } catch (e) { return e; } };
+
+  // Bulk write and read back
+  syncMock.reset();
+  const blocked = channelIds(600, "b"), favs = channelIds(300, "f");
+  await saveChannelLists({ blockedChannels: blocked, favoriteChannels: favs });
+  const lists = await getChannelLists();
+  assert("lists: 600 blocked + 300 favorites round-trip in order", same(lists.blockedChannels, blocked) && same(lists.favoriteChannels, favs));
+  assert("lists: every sync item stays under 8192 bytes", syncMock.maxItemBytes() <= 8192, `${syncMock.maxItemBytes()} bytes`);
+  assert("lists: a long list is split into several chunks", syncMock.dump().yqs_blocked_n > 1, `${syncMock.dump().yqs_blocked_n} chunks`);
+  const s = await getSettings();
+  assert("lists: getSettings returns the chunked lists", same(s.blockedChannels, blocked) && same(s.favoriteChannels, favs));
+  const err = await throwsAsync(() => saveSettings({ ...s, hideBelowScore: 61 }));
+  assert("lists: saving settings with 900 listed channels works", !err, err ? err.message : "");
+  assert("lists: the settings item carries no list copy", !("blockedChannels" in syncMock.dump().yqs_settings));
+  assert("lists: saving settings leaves the lists as they were", same((await getChannelLists()).blockedChannels, blocked));
+
+  // One hover-card click at a time, past the old ~240 limit
+  syncMock.reset();
+  const clickIds = channelIds(300, "c");
+  let clickErr = null;
+  for (const id of clickIds) {
+    clickErr = await throwsAsync(() => updateChannelList(id, "block"));
+    if (clickErr) break;
+  }
+  assert("lists: blocking 300 channels one click at a time works", !clickErr && (await getChannelLists()).blockedChannels.length === 300,
+    clickErr ? clickErr.message : "");
+
+  // Shrinking removes leftover chunks; the other list is untouched
+  syncMock.reset();
+  await saveChannelLists({ blockedChannels: blocked, favoriteChannels: favs });
+  await saveChannelLists({ blockedChannels: blocked.slice(0, 5) });
+  const dump = syncMock.dump();
+  const blockedChunkKeys = Object.keys(dump).filter((k) => /^yqs_blocked_\d+$/.test(k));
+  assert("lists: shrinking a list leaves one chunk", dump.yqs_blocked_n === 1 && blockedChunkKeys.length === 1, blockedChunkKeys.join(","));
+  assert("lists: shrinking one list keeps the other", same((await getChannelLists()).favoriteChannels, favs));
+
+  // Legacy layout (v0.4.0 and earlier): lists inside yqs_settings
+  const legacyBlocked = channelIds(3, "L"), legacyFavs = channelIds(2, "M");
+  syncMock.reset({ yqs_settings: { hideBelowScore: 33, blockedChannels: legacyBlocked, favoriteChannels: legacyFavs } });
+  assert("legacy: getSettings reads lists still inside yqs_settings", same((await getSettings()).blockedChannels, legacyBlocked));
+  assert("legacy: migration reports that it moved the lists", (await migrateLegacyChannelLists()) === true);
+  const migrated = syncMock.dump();
+  assert("legacy: migration removes the lists from yqs_settings",
+    !("blockedChannels" in migrated.yqs_settings) && !("favoriteChannels" in migrated.yqs_settings));
+  assert("legacy: migration keeps the other settings", migrated.yqs_settings.hideBelowScore === 33);
+  const afterMigration = await getChannelLists();
+  assert("legacy: migrated lists are intact", same(afterMigration.blockedChannels, legacyBlocked) && same(afterMigration.favoriteChannels, legacyFavs));
+  assert("legacy: a second migration has nothing to do", (await migrateLegacyChannelLists()) === false);
+
+  syncMock.reset({ yqs_settings: { hideBelowScore: 33, blockedChannels: legacyBlocked } });
+  await saveSettings({ ...(await getSettings()), hideBelowScore: 44 });
+  assert("legacy: saving settings before migration keeps the lists", same((await getChannelLists()).blockedChannels, legacyBlocked));
+  assert("legacy: saving settings before migration strips the item", !("blockedChannels" in syncMock.dump().yqs_settings));
+
+  // Hover-card action rules (unchanged from the old inline code)
+  const A = "UCaaaaaaaaaaaaaaaaaaaaaa", B = "UCbbbbbbbbbbbbbbbbbbbbbb";
+  assert("action: block adds once and drops the favorite",
+    same(applyChannelAction({ blockedChannels: [A], favoriteChannels: [A, B] }, A, "block"), { blockedChannels: [A], favoriteChannels: [B] }));
+  assert("action: fav adds once and drops the block",
+    same(applyChannelAction({ blockedChannels: [A, B], favoriteChannels: [A] }, A, "fav"), { blockedChannels: [B], favoriteChannels: [A] }));
+  assert("action: unblock keeps favorites",
+    same(applyChannelAction({ blockedChannels: [A], favoriteChannels: [B] }, A, "unblock"), { blockedChannels: [], favoriteChannels: [B] }));
+  assert("action: unfav keeps blocks",
+    same(applyChannelAction({ blockedChannels: [B], favoriteChannels: [A] }, A, "unfav"), { blockedChannels: [B], favoriteChannels: [] }));
+  assert("action: an unknown action changes nothing",
+    same(applyChannelAction({ blockedChannels: [A], favoriteChannels: [B] }, A, "nope"), { blockedChannels: [A], favoriteChannels: [B] }));
+  assert("action: a missing channelId is rejected", !!(await throwsAsync(() => updateChannelList("", "block"))));
+
+  // Over the 100 KB sync total: the write fails as a whole, old data stays
+  syncMock.reset();
+  await saveChannelLists({ blockedChannels: blocked });
+  const overErr = await throwsAsync(() => saveChannelLists({ blockedChannels: channelIds(4200, "x") }));
+  assert("lists: going over the sync total fails with an error", !!overErr && /QUOTA_BYTES/.test(overErr.message), overErr?.message || "");
+  assert("lists: a failed write leaves the stored list as it was", same((await getChannelLists()).blockedChannels, blocked));
+
+  // The content script mirrors these prefixes (isChannelListKey there)
+  assert("keys: prefixes match the content script mirror",
+    same(Object.values(CHANNEL_LIST_PREFIXES), ["yqs_blocked", "yqs_favorites"]));
+  assert("keys: chunk and count keys are list keys", isChannelListKey("yqs_blocked_0") && isChannelListKey("yqs_favorites_n"));
+  assert("keys: yqs_settings is not a list key", !isChannelListKey("yqs_settings"));
+}
+
+// ===== TEST 28: content script on fake YouTube pages (real file, mocked chrome.*) =====
+// tools/smoke/content-script-harness.html loads extension/src/content/content-script.js
+// in an iframe and reports its checks back here.
+{
+  const results = await new Promise((resolve) => {
+    const frame = document.createElement("iframe");
+    frame.src = "/tools/smoke/content-script-harness.html";
+    frame.style.cssText = "width:1200px;height:900px;border:1px solid #333;display:block;margin-top:12px";
+    const done = (r) => { clearTimeout(timer); window.removeEventListener("message", onMsg); frame.remove(); resolve(r); };
+    const timer = setTimeout(() => done([{ name: "finished within 60 s", ok: false }]), 60000);
+    function onMsg(e) {
+      if (e.source === frame.contentWindow && e.data?.type === "yqs-harness-result") done(e.data.results);
+    }
+    window.addEventListener("message", onMsg);
+    document.body.appendChild(frame);
+  });
+  for (const r of results) assert(`harness · ${r.name}`, r.ok, r.detail);
 }
 
 log("");

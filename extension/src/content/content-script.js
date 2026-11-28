@@ -337,7 +337,46 @@
   // those for context.
   const AUTO_SKIP_CATEGORIES = ["sponsor", "selfpromo"];
 
+  // ===== "Nerede gösterilsin" toggles (options → showOn*) =====
+  // The toggle that governs thumbnail badges on the current page. Feed pages
+  // (/feed/subscriptions, /feed/history, …) follow "Ana sayfa"; on /watch the
+  // thumbnails are the recommendations ("Önerilen"). Pages with no toggle of
+  // their own (playlist, hashtag, …) always show badges. The watch panel has
+  // its own toggle, showOnWatch (see applyWatchPanelCollapse).
+  function badgeToggleForPath(pathname) {
+    if (pathname === "/watch") return "showOnSidebar";
+    if (pathname === "/results") return "showOnSearch";
+    if (pathname === "/" || pathname.startsWith("/feed/")) return "showOnHome";
+    if (/^\/(@|channel\/|c\/|user\/)/.test(pathname)) return "showOnChannel";
+    return null;
+  }
+
+  function badgesEnabledHere() {
+    const key = badgeToggleForPath(location.pathname);
+    return !key || settings[key] !== false;
+  }
+
+  function removeAllBadges() {
+    document.querySelectorAll("." + BADGE_CLASS).forEach((badge) => {
+      const link = badge.parentElement;
+      const card = findCardContainer(badge);
+      if (card) {
+        card.classList.remove(HIDDEN_CLASS, BLOCKED_CLASS);
+        yqsHiddenCards.delete(card);
+      }
+      if (link) {
+        link.removeAttribute(BADGE_ATTR);
+        link.removeAttribute(TOP3_ATTR);
+      }
+      badge.remove();
+    });
+    pendingBadges.clear();
+  }
+
   function reapplyAllFiltersOnAll() {
+    // A showOn* toggle may have changed: drop the badges where they are now
+    // off, or rescan so the cards get them back where they are on again.
+    if (badgesEnabledHere()) scheduleScan(); else removeAllBadges();
     reapplyHideFilter();
     applyWatchPanelCollapse();
     document.querySelectorAll("." + BADGE_CLASS).forEach((badge) => {
@@ -369,16 +408,54 @@
     ensureSeekButtons();
   }
 
+  // blockedChannels / favoriteChannels live in their own sync chunks
+  // (shared/channel-lists.js), so they come from the service worker. A copy
+  // still inside yqs_settings from v0.4.0 and earlier is ignored here.
+  function applyStoredSettings(stored) {
+    const { blockedChannels, favoriteChannels, ...rest } = stored || {};
+    Object.assign(settings, rest);
+  }
+
+  // Mirrors isChannelListKey in shared/channel-lists.js.
+  function isChannelListKey(key) {
+    return key.startsWith("yqs_blocked_") || key.startsWith("yqs_favorites_");
+  }
+
+  function loadChannelLists() {
+    if (!isExtensionContextValid()) return;
+    try {
+      chrome.runtime.sendMessage({ type: "GET_CHANNEL_LISTS" }, (response) => {
+        const lastErr = chrome.runtime.lastError;
+        if (lastErr) {
+          if (isContextInvalidatedError(lastErr)) markExtensionContextDead(lastErr.message);
+          return;
+        }
+        if (!response || !response.ok) {
+          console.warn("[yqs] GET_CHANNEL_LISTS failed:", response?.error);
+          return;
+        }
+        settings.blockedChannels = response.lists?.blockedChannels || [];
+        settings.favoriteChannels = response.lists?.favoriteChannels || [];
+        reapplyAllFiltersOnAll();
+      });
+    } catch (err) {
+      if (isContextInvalidatedError(err)) markExtensionContextDead(err.message);
+    }
+  }
+
   chrome.storage.sync.get("yqs_settings", (res) => {
-    Object.assign(settings, res?.yqs_settings || {});
+    applyStoredSettings(res?.yqs_settings);
     applyBadgeStyle();
     applyYtPalette();
     applySubtitleStateFromSettings();
     reapplyAllFiltersOnAll();
+    loadChannelLists();
   });
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== "sync" || !changes.yqs_settings) return;
-    Object.assign(settings, changes.yqs_settings.newValue || {});
+    if (area !== "sync") return;
+    if (Object.keys(changes).some(isChannelListKey)) loadChannelLists();
+    if (!changes.yqs_settings) return;
+    applyStoredSettings(changes.yqs_settings.newValue);
     applyBadgeStyle();
     applyYtPalette();
     applySubtitleStateFromSettings();
@@ -388,6 +465,10 @@
   function applyWatchPanelCollapse() {
     document.querySelectorAll("." + WATCH_PANEL_CLASS).forEach((panel) => {
       panel.classList.toggle("yqs-collapsed", !!settings.watchPanelCollapsed);
+      // "İzleme sayfası" off only hides the panel. It stays in the DOM because
+      // the score request it starts also feeds the player tools (sponsor
+      // timeline, auto-skip, valley speed).
+      panel.classList.toggle("yqs-wp-off", settings.showOnWatch === false);
     });
   }
 
@@ -1028,6 +1109,11 @@
       scanLogged = true;
     }
 
+    // The showOn* toggle for this page only gates badges (and the score
+    // requests behind them); the watched-video filter below still applies.
+    const allowBadges = badgesEnabledHere();
+    if (!allowBadges) removeAllBadges();
+
     for (const link of links) {
       const videoId = extractVideoId(link.getAttribute("href"));
       if (!videoId) continue;
@@ -1035,6 +1121,7 @@
       const card = findCardContainer(link);
       const watchedPct = getWatchedProgress(link);
       applyWatchedClass(card, watchedPct);
+      if (!allowBadges) continue;
 
       const previousId = link.getAttribute(BADGE_ATTR);
       if (previousId === videoId) {
@@ -1310,7 +1397,8 @@
     if (panel) panel.remove();
 
     panel = document.createElement("div");
-    panel.className = WATCH_PANEL_CLASS + (settings.watchPanelCollapsed ? " yqs-collapsed" : "");
+    panel.className = WATCH_PANEL_CLASS + (settings.watchPanelCollapsed ? " yqs-collapsed" : "")
+      + (settings.showOnWatch === false ? " yqs-wp-off" : "");
     panel.dataset.videoId = videoId;
     panel.setAttribute(BADGE_STATE_ATTR, "loading");
     panel.innerHTML = `
@@ -2545,23 +2633,25 @@
     const channelId = channelCardEl?.dataset.channelId;
     if (!channelId) return;
     const action = btn.getAttribute("data-action");
-    chrome.storage.sync.get("yqs_settings", (res) => {
-      const cur = res?.yqs_settings || {};
-      let blocked = [...(cur.blockedChannels || [])];
-      let favs = [...(cur.favoriteChannels || [])];
-      if (action === "block") {
-        if (!blocked.includes(channelId)) blocked.push(channelId);
-        favs = favs.filter((c) => c !== channelId);
-      } else if (action === "unblock") {
-        blocked = blocked.filter((c) => c !== channelId);
-      } else if (action === "fav") {
-        if (!favs.includes(channelId)) favs.push(channelId);
-        blocked = blocked.filter((c) => c !== channelId);
-      } else if (action === "unfav") {
-        favs = favs.filter((c) => c !== channelId);
-      }
-      chrome.storage.sync.set({ yqs_settings: { ...cur, blockedChannels: blocked, favoriteChannels: favs } });
-    });
+    // The service worker owns the list storage (shared/channel-lists.js). The
+    // storage.onChanged event it causes reloads the lists here.
+    if (!isExtensionContextValid()) {
+      showExtensionReloadedBanner();
+      return;
+    }
+    try {
+      chrome.runtime.sendMessage({ type: "UPDATE_CHANNEL_LIST", channelId, action }, (response) => {
+        const lastErr = chrome.runtime.lastError;
+        if (lastErr) {
+          if (isContextInvalidatedError(lastErr)) markExtensionContextDead(lastErr.message);
+          else console.warn("[yqs] UPDATE_CHANNEL_LIST error:", lastErr.message);
+          return;
+        }
+        if (!response || !response.ok) console.warn("[yqs] UPDATE_CHANNEL_LIST failed:", response?.error);
+      });
+    } catch (err) {
+      if (isContextInvalidatedError(err)) markExtensionContextDead(err.message);
+    }
   }, true);
 
   // ===== Custom subtitle overlay =====
