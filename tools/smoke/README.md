@@ -66,9 +66,9 @@ through the harness instead.
 
 ## Node unit tests
 
-The pure background modules (score calculator, clickbait detector,
-description quality, heatmap analyzer, SponsorBlock and DeArrow summaries)
-also have Node unit tests in `tools/unit/`. They use only `node:test` and
+The pure modules (score calculator, clickbait detector, description
+quality, heatmap analyzer, SponsorBlock and DeArrow summaries, and the
+channel-list chunk helpers) also have Node unit tests in `tools/unit/`. They use only `node:test` and
 `node:assert`, so on a Mac with Node 22 there is nothing to install. From the
 repo root:
 
