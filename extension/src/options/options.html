@@ -10,6 +10,16 @@
   <link rel="stylesheet" href="options.css" />
 </head>
 <body>
+  <!-- Icon sprite: <svg class="icon"><use href="#yqs-i-…"/></svg> -->
+  <svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="yqs-i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5 16 16"/></symbol>
+    <symbol id="yqs-i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></symbol>
+    <symbol id="yqs-i-star" viewBox="0 0 24 24"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z"/></symbol>
+    <symbol id="yqs-i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></symbol>
+    <symbol id="yqs-i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="yqs-i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="yqs-i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></symbol>
+  </svg>
   <div class="app-shell">
     <header class="app-header">
       <div class="app-header-inner">
@@ -136,6 +146,34 @@
             <label class="toggle"><input type="checkbox" id="showOnSidebar" /><span>Önerilen (sidebar)</span></label>
             <label class="toggle"><input type="checkbox" id="showOnChannel" /><span>Kanal sayfası</span></label>
           </div>
+        </div>
+
+        <div class="card channels-card">
+          <h2>Kanallar</h2>
+          <p class="hint">Kanal kartından (bir kanal adının üzerine gelince açılır) engellediğin ya da favorilediğin kanallar. Buradan çıkardığın kanal açık YouTube sekmelerine hemen yansır.</p>
+          <div class="channel-search">
+            <svg class="icon" aria-hidden="true"><use href="#yqs-i-search"/></svg>
+            <input type="search" id="channelSearch" placeholder="Kanal adı ya da ID ile ara" autocomplete="off" spellcheck="false" aria-label="Kanallarda ara" />
+          </div>
+          <div class="channel-lists">
+            <section class="channel-panel" aria-labelledby="channelBlockedTitle">
+              <header class="channel-panel-head">
+                <span class="channel-panel-icon is-blocked"><svg class="icon" aria-hidden="true"><use href="#yqs-i-ban"/></svg></span>
+                <h3 id="channelBlockedTitle">Engelli</h3>
+                <span class="channel-count" id="channelBlockedCount">0</span>
+              </header>
+              <ul class="channel-list" id="channelBlockedList"></ul>
+            </section>
+            <section class="channel-panel" aria-labelledby="channelFavoriteTitle">
+              <header class="channel-panel-head">
+                <span class="channel-panel-icon is-favorite"><svg class="icon" aria-hidden="true"><use href="#yqs-i-star"/></svg></span>
+                <h3 id="channelFavoriteTitle">Favori</h3>
+                <span class="channel-count" id="channelFavoriteCount">0</span>
+              </header>
+              <ul class="channel-list" id="channelFavoriteList"></ul>
+            </section>
+          </div>
+          <div id="channelStatus" class="status" role="status"></div>
         </div>
 
         <div class="card">
