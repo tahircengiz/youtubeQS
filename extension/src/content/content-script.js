@@ -756,6 +756,8 @@
   function getWatchedProgress(thumbLink) {
     const candidates = thumbLink.querySelectorAll(
       "#progress, .ytd-thumbnail-overlay-resume-playback-renderer #progress, " +
+      // 2026-11 markup: one segment whose inline width is the watched share.
+      ".ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment, " +
       ".ytThumbnailOverlayProgressBarHostWatchedProgressBarSegmentFilled, " +
       ".YtThumbnailOverlayProgressBarHostWatchedProgressBarSegmentFilled"
     );
@@ -1099,8 +1101,27 @@
 
   const pendingBadges = new Map();
 
+  // YouTube changes the URL right after yt-navigate-start but swaps the page
+  // only around yt-navigate-finish (~0.7 s later). A scan in between would
+  // apply the new page's showOn* toggle to the old page's cards, so card scans
+  // wait for the navigation to finish.
+  let ytNavigating = false;
+  let ytNavigateTimer = null;
+  function endYtNavigation() {
+    clearTimeout(ytNavigateTimer);
+    ytNavigating = false;
+    scheduleScan();
+  }
+  document.addEventListener("yt-navigate-start", () => {
+    ytNavigating = true;
+    clearTimeout(ytNavigateTimer);
+    ytNavigateTimer = setTimeout(endYtNavigation, 5000);  // in case finish never fires
+  }, true);
+  document.addEventListener("yt-navigate-finish", endYtNavigation, true);
+
   let scanLogged = false;
   function scanCards() {
+    if (ytNavigating) return;
     const links = findThumbnailLinks();
     const toFetch = [];
 

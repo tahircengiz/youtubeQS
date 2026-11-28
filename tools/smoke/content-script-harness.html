@@ -69,7 +69,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const SCAN_WAIT = 700;                            // content script debounce is 350 ms
 
 let cardSeq = 0;
-function putCards(n) {
+// watched[i] > 0 adds YouTube's thumbnail progress bar (markup seen on
+// youtube.com in 2026-11) with that watched percentage to card i.
+function putCards(n, watched = []) {
   const box = document.getElementById("cards");
   box.innerHTML = "";
   for (let i = 0; i < n; i++) {
@@ -77,6 +79,13 @@ function putCards(n) {
     const a = document.createElement("a");
     a.href = "/watch?v=card" + String(++cardSeq).padStart(8, "0");
     a.appendChild(document.createElement("img"));
+    if (watched[i] > 0) {
+      a.insertAdjacentHTML("beforeend",
+        '<yt-thumbnail-overlay-progress-bar-view-model class="ytThumbnailOverlayProgressBarHost ytThumbnailOverlayProgressBarHostMedium">'
+        + '<div class="ytThumbnailOverlayProgressBarHostWatchedProgressBar ytThumbnailOverlayProgressBarHostUseLegacyBar">'
+        + `<div class="ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment" style="width: ${watched[i]}%;"></div>`
+        + "</div></yt-thumbnail-overlay-progress-bar-view-model>");
+    }
     item.appendChild(a);
     box.appendChild(item);
   }
@@ -193,6 +202,45 @@ async function run() {
   changeSettings({ blockedChannels: [], favoriteChannels: [] });
   await sleep(SCAN_WAIT);
   check("lists: a stale copy inside yqs_settings does not override the lists", blockedCards() === 2, `${blockedCards()} blocked`);
+
+  // ---- Watched-video filter reads YouTube's progress bar, also where badges are off ----
+  changeLists({ blockedChannels: [], favoriteChannels: [] });
+  changeSettings({ showOnHome: true, dimWatched: true, hideWatched: false });
+  putCards(3, [46, 0, 100]);
+  await sleep(SCAN_WAIT);
+  const dimmed = () => document.querySelectorAll("#cards .yqs-card-partial-watched").length;
+  const watchedHidden = () => document.querySelectorAll("#cards .yqs-card-watched-hidden").length;
+  check("watched: dims cards with YouTube's current progress bar", dimmed() === 2, `${dimmed()} dimmed`);
+  changeSettings({ showOnHome: false });
+  await sleep(SCAN_WAIT);
+  check("watched: home off removes badges but keeps the dimming",
+    badgeCount() === 0 && dimmed() === 2, `${badgeCount()} badges, ${dimmed()} dimmed`);
+  changeSettings({ hideWatched: true });
+  putCards(3, [46, 0, 100]);
+  await sleep(SCAN_WAIT);
+  check("watched: home off still hides fully watched cards",
+    badgeCount() === 0 && watchedHidden() === 1 && dimmed() === 1,
+    `${badgeCount()} badges, ${watchedHidden()} hidden, ${dimmed()} dimmed`);
+
+  // ---- SPA navigation: YouTube changes the URL ~0.7 s before it swaps the page ----
+  // From a page whose toggle is off to one whose toggle is on, the old page's
+  // cards are still on screen under the new URL until yt-navigate-finish.
+  changeSettings({ showOnHome: false, showOnSearch: true, dimWatched: false, hideWatched: false });
+  goTo("/");
+  putCards(3);
+  await sleep(SCAN_WAIT);
+  const spaBefore = scoreRequests();
+  document.dispatchEvent(new Event("yt-navigate-start"));
+  goTo("/results?search_query=spa");
+  document.getElementById("watch").appendChild(document.createElement("div"));  // a DOM change
+  await sleep(SCAN_WAIT);
+  check("spa: old home cards get no badges while the search page loads",
+    badgeCount() === 0 && scoreRequests() === spaBefore,
+    `${badgeCount()} badges, ${scoreRequests() - spaBefore} new requests`);
+  putCards(2);                                                                    // the search page
+  document.dispatchEvent(new Event("yt-navigate-finish"));
+  await sleep(SCAN_WAIT);
+  check("spa: the search page gets badges after yt-navigate-finish", badgeCount() === 2, `${badgeCount()} badges`);
 }
 
 run()
