@@ -50,6 +50,11 @@ On macOS / Linux, any static server on the repo root works, e.g.
   `chrome.storage.sync` mock that enforces Chrome's 8,192-byte item and
   102,400-byte total quotas): large lists, one-click-at-a-time blocking,
   chunk cleanup, migration from the v0.4.0 layout, hover-card action rules.
+- Options "Kanallar" card row model (TEST 27c, real import of
+  `extension/src/options/channel-rows.js`): channel names from the channel
+  index, then the API cache; the "Bilinmeyen kanal" label for unknown
+  channels; short IDs and channel links; Turkish alphabetical order; search by
+  name or ID that treats İ/I/ı/i as one letter; empty and duplicate IDs dropped.
 - Content script on fake YouTube pages (TEST 28):
   `content-script-harness.html` loads the real
   `extension/src/content/content-script.js` in an iframe with `chrome.*`
