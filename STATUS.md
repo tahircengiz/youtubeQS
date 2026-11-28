@@ -17,6 +17,8 @@ ardından v0.5.0 sürümü ve options sayfasının cilası.
 - ✔ Options "Kanallar" kartı (liste, arama, kaldırma, canlı güncelleme), Chrome'da elle doğrulandı: [#5](https://github.com/tahircengiz/youtubeQS/pull/5) (`97b731c`)
 - ✔ v0.5.0: manifest [#6](https://github.com/tahircengiz/youtubeQS/pull/6) (`0804ad0`), etiket `v0.5.0`, GitHub release yayında
 - ◐ Options sayfası kontrast düzeltmeleri (WCAG AA) ve smoke README'ye TEST 27c satırı: `fix/options-contrast` dalında sürüyor
+- ◐ `chrome://extensions` Errors incelemesi (v0.5.0 yüklü eklenti): YouTube ana sayfa konsolunda `[yqs]` hatası yok; Errors sayfası okunuyor
+- ◻ #3 davranışlarının gerçek YouTube'da sayfa türü bazında denenmesi (ana sayfa, arama, kanal, izleme, playlist)
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
 **Testler:** `node --test 'tools/unit/*.test.mjs'` 150/150 · `tools/smoke/smoke-test.html` 337/337 (tarayıcıda) · CI yeşil.
