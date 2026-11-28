@@ -37,10 +37,11 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 - **İstatistik panosu** — skor ve güven dağılımı, en sık penaltı sebepleri, faktör eksiklik raporu, en yüksek ve en düşük skorlu kanallar, cache ve quota (Options sayfasındaki "İstatistik" linki)
 - **JSON yedekleme** — ayarları dışa/içe aktarma; API key yalnız istenirse dosyaya girer
 
-### v0.4.0'dan sonra (`main`)
+### v0.5.0 ile gelenler
 
 - **"Nerede gösterilsin?" ayarları çalışıyor** — badge'ler bulunulan sayfanın ayarına uyar: `/` ve `/feed/*` → "Ana sayfa", `/results` → "Arama sonuçları", `/@…`, `/channel/…`, `/c/…`, `/user/…` → "Kanal sayfası", `/watch` sayfasındaki thumbnail'lar → "Önerilen (sidebar)". Ayarı olmayan sayfalarda badge'ler kalır. Bir ayar kapatılınca o sayfadaki mevcut badge'ler de kaldırılır. "İzleme sayfası" kapalıyken detay paneli gizlenir; oynatıcı araçlarını (SponsorBlock timeline, auto-skip, valley auto-speed) besleyen skor isteği sürer.
 - **Kanal listeleri ayrı sync anahtarlarında** — engellenen ve favori kanallar artık `yqs_settings` kaydının içinde değil; numaralı parçalarda (`yqs_blocked_0`, `yqs_blocked_1`, … ve `yqs_favorites_*`) ve bir sayaç anahtarında (`yqs_blocked_n`, `yqs_favorites_n`) tutulur. Parçalar ve sayaç tek `set()` çağrısıyla yazılır. Böylece Chrome'un 8.192 baytlık item sınırı yüzünden yaklaşık 240 kanaldan sonra tüm ayar kayıtlarının başarısız olması sorunu kalktı. v0.4.0 düzeninde kalan listeler okurken birleştirilir; eklenti güncellemesinde, ilk ayar kaydında ya da ilk liste değişikliğinde yeni düzene taşınır.
+- **Options'ta kanal yönetimi** — Genel sekmesindeki "Kanallar" kartında engelli ve favori listeleri sayılarıyla görünür; ada ya da kanal ID'sine göre aranır, her satırdaki "Kaldır" ile listeden çıkarılır. Adı bilinmeyen kanal "Bilinmeyen kanal" ve kısaltılmış ID ile gösterilir.
 
 ## Geliştirme durumu
 
@@ -262,7 +263,7 @@ Tırnaklar gerekli: Node 22 glob'u kendisi açar, `tools/unit/` gibi çıplak bi
 
 GitHub Actions (`.github/workflows/ci.yml`) her pull request'te ve `main`'e her push'ta önce tüm `.js` dosyalarına `node --check`, sonra bu testleri koşar.
 
-Tarayıcıda çalışan smoke test (`tools/smoke/smoke-test.html`) CI'da koşmaz. chrome.storage kullanan ayar ve kanal listesi kodunu ve gerçek content script'i (harness sayfasında) bu test kapsar. Son koşu: 314 passed, 0 failed. Çalıştırma: [tools/smoke/README.md](tools/smoke/README.md).
+Tarayıcıda çalışan smoke test (`tools/smoke/smoke-test.html`) CI'da koşmaz. chrome.storage kullanan ayar ve kanal listesi kodunu ve gerçek content script'i (harness sayfasında) bu test kapsar. Son koşu: 337 passed, 0 failed. Çalıştırma: [tools/smoke/README.md](tools/smoke/README.md).
 
 ## Tasarım notları
 
