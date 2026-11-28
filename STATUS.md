@@ -19,7 +19,7 @@ ardından v0.5.0 sürümü ve options sayfasının cilası.
 - ✔ Options sayfası kontrast düzeltmeleri (WCAG AA) ve smoke README'ye TEST 27c satırı: [#7](https://github.com/tahircengiz/youtubeQS/pull/7) (`c0b982c`)
 - ✔ `chrome://extensions` Errors incelemesi (2026-11-29): service worker hatası yok. İki kayıt var, ikisi de `content-script.js` başlangıcındaki sayfa betiği enjeksiyonundan (`heatmap-extractor.js` satır 54, `player-bridge.js`): "Unsafe attempt to load URL chrome-extension://…". Manifest doğru, normal 7 sayfa yüklemesinde tekrar etmedi; en olası neden eklenti yeniden yüklenirken açılan YouTube sayfası (doğrulanmadı). Öneri: "Clear all", eklentiyi yeniden yüklemeden tekrar ederse `onerror` ile tek yeniden deneme eklemek
 - ✔ #3 davranışları gerçek YouTube'da sayfa türü bazında denendi (2026-11-29, Mac Chrome); sonuç aşağıdaki
-  "Gerçek YouTube denemesi" bölümünde. İki hata bulundu ve `claude/test-show-on-pages-91d7bc` dalında düzeltildi (PR bekliyor):
+  "Gerçek YouTube denemesi" bölümünde. İki hata bulundu ve `claude/test-show-on-pages-91d7bc` dalında düzeltildi, [#8](https://github.com/tahircengiz/youtubeQS/pull/8):
   izlenen-video filtresi YouTube'un yeni ilerleme çubuğunu okumuyordu; SPA geçişinde kapalı sayfanın kartlarına badge ve skor isteği gidiyordu
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
