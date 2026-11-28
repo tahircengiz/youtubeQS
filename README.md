@@ -7,10 +7,10 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 - 🎯 **0–100 arası skor** — herkese açık metriklerle hesaplanır
 - 🟢🟡🟠🔴 **Renk kodlu badge** — thumbnail'lar üzerinde anında okunabilir
 - 🖱️ **Hover tooltip** — detaylı metrik açılımı (engagement, like ratio, vs.)
-- 📺 **Watch page** desteği — video başlığının yanında büyük skor
+- 📺 **Watch page detay paneli** — video başlığının altında açılıp kapanan panel: skor, güven, ağırlıklı faktör çubukları, clickbait analizi, SponsorBlock ve DeArrow özetleri
 - 📋 **Sidebar** desteği — önerilen videolarda da skor
-- ⚖️ **Ağırlık ayarları** — 5 faktörün önemi kullanıcı tarafından ayarlanabilir
-- 👎 **Return YouTube Dislike** (opsiyonel) — tahmini like/dislike oranı
+- ⚖️ **Ağırlık ayarları** — 7 faktörün önemi kullanıcı tarafından ayarlanabilir
+- 👎 **Return YouTube Dislike** (opsiyonel, varsayılan kapalı) — tahmini like/dislike oranı
 - 🔥 **Most Replayed** entegrasyonu — YouTube'un audience retention heatmap'inden hesaplanan "replay value" sinyali
 - 🏷️ **DeArrow** entegrasyonu — community-voted alternatif başlık varsa clickbait penalty boost'u
 - 📝 **Description quality** faktörü — auto-chapter sayısı, link spam, CTA yoğunluğu, sponsor dili sinyalleri
@@ -18,6 +18,29 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 - 💾 **Akıllı cache** — TTL'li + LRU, YouTube quota'sını korur
 - 📊 **Quota tracker** — günlük 10K limit izlenir, aşılırsa cache-only moda geçer
 - 🚫 **Edge case'ler** — Shorts, canlı yayın, yeni videolar otomatik handle edilir
+
+### v0.4.0 ile gelenler
+
+- **Sekmeli ayarlar** — Genel, Skor, Player, Görünüm ve Tema sekmeleri
+- **Temalar ve YouTube paletleri** — eklenti arayüzü için light/dark/auto; YouTube'a uygulanabilen 13 hazır palet (Dracula, Nord, Tokyo Night, Catppuccin, Gruvbox, Solarized, Rose Pine, Monokai, Midnight, Sepia), accent rengi ve özel palet
+- **Heatmap chapters** — Most Replayed tepe noktalarından bölüm listesi; açıklamada zaten chapter varsa gösterilmez
+- **Valley auto-speed** (varsayılan kapalı) — Most Replayed'de düşük ilgi gören bölümlerde otomatik hızlanma (varsayılan 1.25×)
+- **Gerçek izleme süresi** — SponsorBlock'un atlanabilir bölümleri düşülmüş süre
+- **SponsorBlock timeline ve auto-skip** — segmentler player çubuğunda renkli gösterilir; isteğe bağlı otomatik atlama yalnız sponsor ve self-promo bölümlerinde (varsayılan kapalı)
+- **Özel altyazı katmanı** (varsayılan kapalı) — font, renk, arka plan, kenar efekti, konum ve genişlik ayarlı
+- **Seek butonları** — player'da ±N saniye butonları (1–30 sn, varsayılan 5)
+- **Feed top-3 vurgusu** — sayfadaki en yüksek skorlu 3 video (skor ≥70) vurgulanır
+- **İzlenmiş videoları gizle veya soluklaştır**
+- **Kanal engelle / favori** — kanal hover kartından; engellenen kanalın videoları gizlenir
+- **DeArrow thumbnail'ları** (varsayılan kapalı) — community-voted keyframe ile thumbnail değişimi
+- **Badge görünümü** — arka plan opaklığı, yazı rengi ve yazı boyutu
+- **İstatistik panosu** — skor ve güven dağılımı, en sık penaltı sebepleri, faktör eksiklik raporu, en yüksek ve en düşük skorlu kanallar, cache ve quota (Options sayfasındaki "İstatistik" linki)
+- **JSON yedekleme** — ayarları dışa/içe aktarma; API key yalnız istenirse dosyaya girer
+
+### v0.4.0'dan sonra (`main`)
+
+- **"Nerede gösterilsin?" ayarları çalışıyor** — badge'ler bulunulan sayfanın ayarına uyar: `/` ve `/feed/*` → "Ana sayfa", `/results` → "Arama sonuçları", `/@…`, `/channel/…`, `/c/…`, `/user/…` → "Kanal sayfası", `/watch` sayfasındaki thumbnail'lar → "Önerilen (sidebar)". Ayarı olmayan sayfalarda badge'ler kalır. Bir ayar kapatılınca o sayfadaki mevcut badge'ler de kaldırılır. "İzleme sayfası" kapalıyken detay paneli gizlenir; oynatıcı araçlarını (SponsorBlock timeline, auto-skip, valley auto-speed) besleyen skor isteği sürer.
+- **Kanal listeleri ayrı sync anahtarlarında** — engellenen ve favori kanallar artık `yqs_settings` kaydının içinde değil; numaralı parçalarda (`yqs_blocked_0`, `yqs_blocked_1`, … ve `yqs_favorites_*`) ve bir sayaç anahtarında (`yqs_blocked_n`, `yqs_favorites_n`) tutulur. Parçalar ve sayaç tek `set()` çağrısıyla yazılır. Böylece Chrome'un 8.192 baytlık item sınırı yüzünden yaklaşık 240 kanaldan sonra tüm ayar kayıtlarının başarısız olması sorunu kalktı. v0.4.0 düzeninde kalan listeler okurken birleştirilir; eklenti güncellemesinde, ilk ayar kaydında ya da ilk liste değişikliğinde yeni düzene taşınır.
 
 ## Geliştirme durumu
 
@@ -33,6 +56,9 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 | 8 | DeArrow community başlık sinyali (clickbait booster) | ✅ |
 | 9 | Description quality faktörü (chapters, link spam, CTA) | ✅ |
 | 10 | Channel hover kartında Most Replayed ortalaması | ✅ |
+| 11 | v0.4.0: sekmeli ayarlar, temalar, player araçları, istatistik panosu | ✅ |
+| 12 | Sayfa bazlı gösterim ayarları, kanal listeleri ayrı sync anahtarlarında | ✅ |
+| 13 | CI (GitHub Actions) ve Node unit testleri | ✅ |
 
 ## Kurulum (development)
 
@@ -97,6 +123,7 @@ Eklenti, video istatistiklerini çekmek için **kendi Google API anahtarınızı
 youtubeQS/
 ├── README.md
 ├── .gitignore
+├── .github/workflows/ci.yml    # Sözdizimi kontrolü + Node unit testleri
 ├── extension/                  # ← Chrome "Load unpacked" target
 │   ├── manifest.json
 │   ├── icons/                  # 16/48/128 px PNG
@@ -116,16 +143,19 @@ youtubeQS/
 │       ├── content/
 │       │   ├── content-script.js   # DOM scanner + badge + watch panel + auto-skip
 │       │   ├── heatmap-extractor.js
+│       │   ├── player-bridge.js    # Page world: YouTube player hız API'si
 │       │   └── badge.css
 │       ├── options/                # Ayarlar paneli
 │       ├── popup/                  # Toolbar icon popup
 │       ├── stats/                  # İstatistik dashboard
-│       └── shared/                 # constants, storage
+│       └── shared/                 # constants, storage, themes, channel-lists
 ├── tools/                      # Dev tooling (commit'lenir)
+│   ├── unit/                   # Node unit testleri (node:test, bağımlılık yok)
 │   └── smoke/                  # Browser-based smoke tests
 │       ├── README.md
 │       ├── server.ps1
-│       └── smoke-test.html
+│       ├── smoke-test.html
+│       └── content-script-harness.html
 └── .claude/                    # Claude Code config
     ├── launch.json             # /preview start smoke launcher
     └── settings.local.json     # (gitignore — kişisel)
@@ -145,14 +175,14 @@ youtubeQS/
 | Faktör | Hesaplama | Varsayılan Ağırlık |
 |---|---|---|
 | **Engagement** | likes / views | 25% |
-| **Like Sentiment** *(opsiyonel)* | likes / (likes + dislikes) — RYD API'den | 21% |
+| **Like Sentiment** *(opsiyonel, varsayılan kapalı)* | likes / (likes + dislikes) — RYD API'den | 21% |
 | **Discussion** | comments / views | 8% |
 | **Channel Performance** | video views / kanal ortalama views | 12% |
 | **Channel Trust** | abone sayısı × kanal yaşı (log) | 17% |
 | **Most Replayed** *(varsa)* | audience retention heatmap'inin std-dev × log(1+peak) kompoziti | 9% |
 | **Description Quality** | uzunluk + chapter sayısı − link spam − CTA spam | 8% |
 
-Bir faktör için veri yoksa (örn. RYD kapalıysa, video Most Replayed eşiğine ulaşmamışsa), o faktör atlanır ve diğer faktörlerin ağırlıkları otomatik yeniden normalize edilir.
+Bir faktör için veri yoksa (örn. RYD kapalıysa, video Most Replayed eşiğine ulaşmamışsa), o faktör atlanır ve diğer faktörlerin ağırlıkları otomatik yeniden normalize edilir. RYD varsayılan kapalı olduğu için varsayılan kurulumda skor en fazla 6 faktör üzerinden hesaplanır.
 
 ### Description Quality faktörü
 
@@ -209,7 +239,7 @@ Watch sayfası açıldığında eklenti, sayfanın kendi yüklediği `window.ytI
 2. **API key**: Options → key gir → Kaydet → "✓ Geçerli API key" görünmeli
 3. **Ana sayfa**: youtube.com → thumbnail'larda renkli skor badge'leri 1-2 sn'de görünmeli
 4. **Arama**: rastgele terim ara → sonuçlarda badge'ler
-5. **Watch page**: bir video aç → başlık altında büyük "Skor X" badge'i
+5. **Watch page**: bir video aç → başlığın altında youtubeQS detay paneli (skor, güven, faktör çubukları); "Detayları aç/kapa" butonuyla daraltılır
 6. **Sidebar**: önerilen videolarda da badge'ler
 7. **Hover**: thumbnail'a bekleyince detaylı tooltip
 8. **Cache testi**: aynı sayfayı yenile → DevTools Network'te API çağrısı olmamalı
@@ -219,6 +249,20 @@ Watch sayfası açıldığında eklenti, sayfanın kendi yüklediği `window.ytI
    - <24 saatlik video → "🆕" görünmeli
 10. **Ağırlık testi**: Options → bir slider'ı 100 yap → kaydet → sayfayı yenile → skorlar değişmeli
 11. **RYD toggle**: Options → "Return YouTube Dislike" aç → kaydet → tooltip'te "Like oranı" satırı çıkmalı
+
+## Otomatik testler
+
+Saf modüller (skor hesaplayıcı, clickbait dedektörü, description quality, heatmap analyzer, SponsorBlock ve DeArrow özetleri, kanal listesi parçalama ve geri okuma) için Node unit testleri `tools/unit/` altında. Yalnız `node:test` ve `node:assert` kullanılır; `package.json` ve npm bağımlılığı yok. Node 22 olan bir Mac'te repo kökünden:
+
+```bash
+node --test 'tools/unit/*.test.mjs'
+```
+
+Tırnaklar gerekli: Node 22 glob'u kendisi açar, `tools/unit/` gibi çıplak bir klasör yolunu kabul etmez.
+
+GitHub Actions (`.github/workflows/ci.yml`) her pull request'te ve `main`'e her push'ta önce tüm `.js` dosyalarına `node --check`, sonra bu testleri koşar.
+
+Tarayıcıda çalışan smoke test (`tools/smoke/smoke-test.html`) CI'da koşmaz. chrome.storage kullanan ayar ve kanal listesi kodunu ve gerçek content script'i (harness sayfasında) bu test kapsar. Son koşu: 314 passed, 0 failed. Çalıştırma: [tools/smoke/README.md](tools/smoke/README.md).
 
 ## Tasarım notları
 
@@ -230,6 +274,3 @@ Watch sayfası açıldığında eklenti, sayfanın kendi yüklediği `window.ytI
 - Video stats: 6s TTL, channel: 24s TTL, dislike: 12s TTL, heatmap: 30 gün TTL (sadece türetilmiş istatistikler — `{hasHeatmap, stdDev, peakCount, score}`, ham bucket array'i değil), dearrow: 24s TTL
 - Most Replayed extractor `web_accessible_resources` üzerinden page-world'e enjekte edilir → izole world content script'in `window.ytInitialData`'ya erişim sorununu çözer, ek izin gerekmez
 
-## Detaylı plan dokümanı
-
-`/Users/tacengiz/.claude/plans/immutable-stirring-cosmos.md`

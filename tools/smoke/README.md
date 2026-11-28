@@ -64,6 +64,22 @@ be loaded in a plain browser tab. If those helpers ever move to a shared
 module, swap the replication for an import. Behaviour that needs the DOM goes
 through the harness instead.
 
+## Node unit tests
+
+The pure modules (score calculator, clickbait detector, description
+quality, heatmap analyzer, SponsorBlock and DeArrow summaries, and the
+channel-list chunk helpers) also have Node unit tests in `tools/unit/`. They use only `node:test` and
+`node:assert`, so on a Mac with Node 22 there is nothing to install. From the
+repo root:
+
+```
+node --test 'tools/unit/*.test.mjs'
+```
+
+Keep the quotes: Node 22 expands the glob itself, and it does not accept a bare
+directory such as `tools/unit/`. CI runs the same command on every pull request
+and push to `main` (`.github/workflows/ci.yml`).
+
 ## Adding a test
 
 Append to `smoke-test.html`:
