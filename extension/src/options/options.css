@@ -13,6 +13,10 @@ html, body {
   text-rendering: optimizeLegibility;
 }
 
+/* Plain links get the theme's link color; the UA default #0000ee is
+   unreadable on the dark cards. Classed links set their own color. */
+a { color: var(--accent-text); }
+
 :root {
   /* Color tokens — modern neutral palette w/ blue accent */
   --bg-page: #f4f5f7;
@@ -37,7 +41,7 @@ html, body {
   --accent-bg-strong: rgba(10, 132, 255, 0.18);
   --success: #1e7e34;
   --warn: #ff9f0a;
-  --danger: #ff453a;
+  --danger: #d70015;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04), 0 1px 1px rgba(0, 0, 0, 0.02);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
   --radius-sm: 6px;
@@ -74,6 +78,7 @@ html, body {
     --accent-bg: rgba(10, 132, 255, 0.18);
     --accent-bg-strong: rgba(10, 132, 255, 0.30);
     --success: #34c759;
+    --danger: #ff453a;
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30);
     --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.40);
   }
@@ -99,6 +104,7 @@ html, body {
   --accent-bg: rgba(10, 132, 255, 0.18);
   --accent-bg-strong: rgba(10, 132, 255, 0.30);
   --success: #34c759;
+  --danger: #ff453a;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30);
   --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.40);
 }
