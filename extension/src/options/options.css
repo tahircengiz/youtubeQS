@@ -28,11 +28,14 @@ html, body {
   --border-focus: #0a84ff;
   --text-1: #1d1d1f;
   --text-2: #515154;
-  --text-3: #86868b;
-  --accent: #0a84ff;
+  --text-3: #6e6e73;
+  /* --accent fills (white text on it); --accent-text is accent-colored
+     text on surfaces. Both meet WCAG AA 4.5:1 in each theme. */
+  --accent: #0062c4;
+  --accent-text: #0062c4;
   --accent-bg: rgba(10, 132, 255, 0.10);
   --accent-bg-strong: rgba(10, 132, 255, 0.18);
-  --success: #34c759;
+  --success: #1e7e34;
   --warn: #ff9f0a;
   --danger: #ff453a;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04), 0 1px 1px rgba(0, 0, 0, 0.02);
@@ -65,9 +68,12 @@ html, body {
     --border-focus: #0a84ff;
     --text-1: #f5f5f7;
     --text-2: #aeaeb2;
-    --text-3: #6e6e73;
+    --text-3: #98989d;
+    --accent: #0073e6;
+    --accent-text: #4da3ff;
     --accent-bg: rgba(10, 132, 255, 0.18);
     --accent-bg-strong: rgba(10, 132, 255, 0.30);
+    --success: #34c759;
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30);
     --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.40);
   }
@@ -87,9 +93,12 @@ html, body {
   --border-focus: #0a84ff;
   --text-1: #f5f5f7;
   --text-2: #aeaeb2;
-  --text-3: #6e6e73;
+  --text-3: #98989d;
+  --accent: #0073e6;
+  --accent-text: #4da3ff;
   --accent-bg: rgba(10, 132, 255, 0.18);
   --accent-bg-strong: rgba(10, 132, 255, 0.30);
+  --success: #34c759;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30);
   --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.40);
 }
@@ -164,7 +173,7 @@ html, body {
   padding: 6px 12px;
   border-radius: var(--radius-sm);
   background: var(--accent-bg);
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
@@ -252,8 +261,8 @@ html, body {
 }
 
 .tab.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
+  color: var(--accent-text);
+  border-bottom-color: var(--accent-text);
 }
 
 .tab-icon { font-size: 14px; }
@@ -324,7 +333,7 @@ html, body {
   cursor: pointer;
   font-size: 12px;
   font-weight: 500;
-  color: var(--accent);
+  color: var(--accent-text);
   user-select: none;
   list-style: none;
   display: inline-flex;
@@ -848,7 +857,7 @@ input[type="range"]::-moz-range-thumb {
   opacity: 0;
   transition: opacity 0.15s;
 }
-.channel-link:hover .channel-name-text { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.channel-link:hover .channel-name-text { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
 .channel-link:hover .channel-name .icon,
 .channel-link:focus-visible .channel-name .icon { opacity: 1; }
 
