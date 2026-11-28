@@ -18,10 +18,42 @@ ardından v0.5.0 sürümü ve options sayfasının cilası.
 - ✔ v0.5.0: manifest [#6](https://github.com/tahircengiz/youtubeQS/pull/6) (`0804ad0`), etiket `v0.5.0`, GitHub release yayında
 - ✔ Options sayfası kontrast düzeltmeleri (WCAG AA) ve smoke README'ye TEST 27c satırı: [#7](https://github.com/tahircengiz/youtubeQS/pull/7) (`c0b982c`)
 - ✔ `chrome://extensions` Errors incelemesi (2026-11-29): service worker hatası yok. İki kayıt var, ikisi de `content-script.js` başlangıcındaki sayfa betiği enjeksiyonundan (`heatmap-extractor.js` satır 54, `player-bridge.js`): "Unsafe attempt to load URL chrome-extension://…". Manifest doğru, normal 7 sayfa yüklemesinde tekrar etmedi; en olası neden eklenti yeniden yüklenirken açılan YouTube sayfası (doğrulanmadı). Öneri: "Clear all", eklentiyi yeniden yüklemeden tekrar ederse `onerror` ile tek yeniden deneme eklemek
-- ◻ #3 davranışlarının gerçek YouTube'da sayfa türü bazında denenmesi (ana sayfa, arama, kanal, izleme, playlist)
+- ✔ #3 davranışları gerçek YouTube'da sayfa türü bazında denendi (2026-11-29, Mac Chrome); sonuç aşağıdaki
+  "Gerçek YouTube denemesi" bölümünde. İki hata bulundu ve `claude/test-show-on-pages-91d7bc` dalında düzeltildi (PR bekliyor):
+  izlenen-video filtresi YouTube'un yeni ilerleme çubuğunu okumuyordu; SPA geçişinde kapalı sayfanın kartlarına badge ve skor isteği gidiyordu
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
-**Testler:** `node --test 'tools/unit/*.test.mjs'` 150/150 · `tools/smoke/smoke-test.html` 337/337 (tarayıcıda) · CI yeşil.
+**Testler:** `node --test 'tools/unit/*.test.mjs'` 150/150 · `tools/smoke/smoke-test.html` 342/342 (tarayıcıda) · CI yeşil.
+
+## Gerçek YouTube denemesi (2026-11-29)
+
+Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sınıfları ve konsoldaki
+`[yqs] requesting scores` satırları. "Yenilemesiz" = sayfanın `performance.timeOrigin` değeri değişmeden.
+
+| Sayfa türü | Toggle | Açık | Kapalı |
+|---|---|---|---|
+| `/` | `showOnHome` | 36 badge, 20+16 video istendi | 0 badge, istek yok; 2 kart soluk |
+| `/feed/subscriptions`, `/feed/history` | `showOnHome` | 36 / 6–14 badge | Geçmişte yenilemesiz 0; kaydırmada istek yok, soluk 6→16, gizli 8→21; abonelikler 0, istek yok |
+| `/results` | `showOnSearch` | 7–8 badge | Yenilemesiz 8→0; 310 kartta kaydırmada istek yok |
+| `/@…/videos` | `showOnChannel` | 30 badge | Yenilemesiz 0, kaydırmada istek yok; `/channel/UC…`, `/c/…`, `/user/…` (yönlendirmesiz) 0 |
+| `/watch` sidebar | `showOnSidebar` | 4–5 badge | Yenilemesiz 5→0; 40 kartta istek yok; panel ve player araçları yerinde |
+| `/watch` paneli | `showOnWatch` | `display: block`, skor dolu | `yqs-watch-panel yqs-wp-off`, `display: none`, skor dolu; SponsorBlock şeridi, ⏩ +5 sn, hız 1.2× çalışıyor |
+| `/playlist` | yok | 4 badge | Dört toggle kapalıyken de 4 badge, 4 istek |
+
+- Yenilemesiz geri açma: sidebar 0→4, panel `none`→`block`, arama 0→8. Kanal ve ana sayfanın geri açılışı canlı
+  ölçülmedi (kayıt ölçümden sonra düştü); tam yenilemede kanal 30, ana sayfa 36 badge.
+- SPA, düzeltmeden önce: ana sayfa (kapalı) → arama (açık) ve abonelikler (kapalı) → arama geçişinde eski sayfanın
+  42 kartına badge kondu ve 42 video istendi. YouTube URL'yi `yt-navigate-start`'tan ~14 ms sonra, sayfayı
+  `yt-navigate-finish`'ten sonra (~700 ms) değiştiriyor; 350 ms'lik tarama arada kalıyordu.
+- SPA, düzeltmeden sonra: ana sayfa (kapalı) → arama 8 (yalnız arama); kanal (kapalı) → ana sayfa 43 (yalnız ana
+  sayfa); ana sayfa → kanal (kapalı) 0; kanal (kapalı) → izleme 4 sidebar; arama (kapalı) → ana sayfa 36; ana sayfa →
+  arama (kapalı) 0; arama (kapalı) → izleme 5; izleme → izleme (sidebar kapalı) 0 ve yeni videoda panel dolu; kanal
+  (kapalı) → playlist 4; geri tuşu (popstate) → izleme 4.
+- İzlenen-video filtresi: YouTube kartlarında artık `.ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment`
+  (genişliği izlenen yüzde) var; eski seçicilerle 121 çubuğun hiçbiri eşleşmiyordu, yani "gizle / soluk göster" v0.5.0'da
+  hiç çalışmıyordu. Düzeltmeden sonra toggle kapalı sayfada da çalışıyor.
+- "Unsafe attempt to load URL" iki eklenti yenilemesi ve ~30 sayfa yüklemesinde test tab'ının konsolunda görülmedi;
+  Errors sayfası tekrar okunmadı.
 
 ## Kararlar
 
@@ -34,12 +66,19 @@ ardından v0.5.0 sürümü ve options sayfasının cilası.
   Kaldırmalar sırayla yazılır (okuma-değiştirme-yazma yarışı).
 - K5: Başarı mesajları nötr metin ve yeşil SVG ikonla gösterilir; yeşil metin açık zeminde düşük kontrastlı.
 - K6: PR'lar squash merge edilir, commit mesajları İngilizce; release notları Türkçe.
+- K7: Kart taraması `yt-navigate-start` ile `yt-navigate-finish` arasında bekler; bitişte yeniden tarama planlanır.
+  `finish` gelmezse kapı 5 sn sonra kendiliğinden açılır. Sayfa elemanından (`page-subtype`) toggle çıkarmak yerine
+  bu seçildi: yol eşlemesi (K1) aynı kalıyor.
+- K8: İzlenen yüzde YouTube'un yeni `…WatchedProgressBarSegment` öğesinin inline genişliğinden okunur; eski seçiciler
+  başka düzenler için duruyor.
 
 ## Açık riskler
 
 - [Orta] v0.5.0'dan v0.4.0'a dönülürse kanal listeleri görünmez. Önlem: dönmeden önce options'tan JSON dışa aktar.
 - [Düşük] Clickbait düzeltmesinin beklenen etkisi: Türkçe clickbait başlıkları artık 7 ya da 15 puan kaybedebilir.
-- [Düşük] Sürüm bir bütün olarak Chrome'da elle denenmedi; Kanallar kartı denendi.
+- [Düşük] Sürüm bir bütün olarak Chrome'da elle denenmedi; Kanallar kartı ve #3 toggle'ları denendi.
+- [Düşük] Filtre düzeltmesiyle "%90+ izlenmişleri gizle" açık olanlarda tamamen izlenmiş videolar ilk kez gerçekten
+  gizlenecek; geçmiş sayfası (`/feed/history`) da buna dahil.
 
 ## Takip (henüz dokunulmadı)
 
@@ -48,6 +87,9 @@ ardından v0.5.0 sürümü ve options sayfasının cilası.
 - description-quality: "İndirim kodu" (büyük İ) sponsor sayımına girmiyor.
 - Options: `subtitle-preview-stage` sıkışık padding ve bir iç içe kart (tasarım denetimi bulgusu, karar bekliyor).
 - README'de "Tasarım notları" başlığı iki kez geçiyor.
+- Options: değişiklik "Kaydet"e basılmadan yazılmıyor; denemede iki kayıt ölçümden sonra ya da hiç düşmedi. Kaydedilmemiş
+  değişiklik göstergesi ya da toggle'larda otomatik kayıt düşünülebilir.
+- İzlenen filtresi: `/feed/history`'de "%90+ gizle" geçmişin çoğunu gizliyor; bu sayfanın muaf tutulması karar bekliyor.
 - Fikirler (öncelik sırasıyla): cache'i 10 MB sınırına karşı korumak (`unlimitedStorage`, türe göre ayrı anahtar);
   SponsorBlock ve DeArrow için hash-prefix sorgusu; popup yenileme; başlık ve anahtar kelime filtresi; klavye
   kısayolları; "skor yanlış" işaretleme; IntersectionObserver; Shorts desteği; lokalizasyon (en/tr).
