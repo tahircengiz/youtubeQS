@@ -60,7 +60,11 @@ On macOS / Linux, any static server on the repo root works, e.g.
   `extension/src/content/content-script.js` in an iframe with `chrome.*`
   mocked and switches the page path with `history.replaceState`. It checks the
   "Nerede gösterilsin" toggles per page type and that the channel lists come
-  from the service worker.
+  from the service worker. It also checks the watched-video filter against
+  YouTube's current thumbnail progress bar markup (also where badges are off),
+  and that no card is scanned between `yt-navigate-start` and
+  `yt-navigate-finish`, while the old page is still on screen under the new
+  URL.
 
 Decision-only logic (the parts that don't touch chrome APIs or the DOM) is
 *replicated* inline in the smoke test rather than imported — content-script.js
