@@ -1,7 +1,8 @@
 import { getSettings, saveSettings } from "../shared/storage.js";
-import { saveChannelLists } from "../shared/channel-lists.js";
-import { DEFAULT_SETTINGS, MESSAGES, DAILY_QUOTA_LIMIT } from "../shared/constants.js";
+import { saveChannelLists, getChannelLists, updateChannelList, isChannelListKey } from "../shared/channel-lists.js";
+import { DEFAULT_SETTINGS, MESSAGES, DAILY_QUOTA_LIMIT, STORAGE_KEYS } from "../shared/constants.js";
 import { PRESETS, PRESET_ORDER, ACCENT_NAMES, DEFAULT_CUSTOM_COLORS } from "../shared/themes.js";
+import { buildChannelRows } from "./channel-rows.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -471,6 +472,198 @@ async function onResetSubtitlePosition() {
   const next = { ...current, subtitlePosition: { x: 0.5, y: 0.88 } };
   await saveSettings(next);
   ioStatus("✓ Altyazı pozisyonu sıfırlandı (alt-orta)", "ok");
+}
+
+// ===== Channels card (blocked / favorite lists) =====
+// Lists come from shared/channel-lists.js; names from the local channel index
+// and API cache (see channel-rows.js). Removing goes through
+// updateChannelList, the same path the hover card's buttons use. Changes made
+// elsewhere (hover card, another options tab, import, reset) arrive through
+// storage.onChanged.
+const CHANNEL_PANELS = {
+  blockedChannels: {
+    listId: "channelBlockedList",
+    countId: "channelBlockedCount",
+    icon: "ban",
+    action: "unblock",
+    removeLabel: "Engeli kaldır",
+    removedText: (name) => `${name} engel listesinden çıkarıldı. Videoları yeniden görünür.`,
+    emptyTitle: "Engellenmiş kanal yok",
+    emptyText: "Bir kanal adının üzerine gel, açılan kartta Engelle'ye bas. O kanalın videoları gizlenir ve kanal burada listelenir.",
+  },
+  favoriteChannels: {
+    listId: "channelFavoriteList",
+    countId: "channelFavoriteCount",
+    icon: "star",
+    action: "unfav",
+    removeLabel: "Favoriden çıkar",
+    removedText: (name) => `${name} favorilerden çıkarıldı.`,
+    emptyTitle: "Favori kanal yok",
+    emptyText: "Kanal kartındaki Favorile butonuyla eklediğin kanallar burada listelenir.",
+  },
+};
+
+const channelState = {
+  lists: { blockedChannels: [], favoriteChannels: [] },
+  index: {},
+  cache: {},
+};
+let channelRefreshToken = 0;
+let channelRefreshTimer = null;
+// updateChannelList reads, changes and writes both lists. Two removals that
+// overlap would each write back the row the other just removed, so this page
+// runs them one after another.
+let channelUpdateQueue = Promise.resolve();
+
+function svgIcon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `#yqs-i-${name}`);
+  svg.appendChild(use);
+  return svg;
+}
+
+function channelEmptyItem(panel, query) {
+  const li = document.createElement("li");
+  li.className = "channel-empty";
+  const title = document.createElement("strong");
+  const text = document.createElement("span");
+  if (query) {
+    li.appendChild(svgIcon("search"));
+    title.textContent = `"${query}" ile eşleşen kanal yok`;
+    text.textContent = "Arama kanal adına ve kanal ID'sine bakar.";
+  } else {
+    li.appendChild(svgIcon(panel.icon));
+    title.textContent = panel.emptyTitle;
+    text.textContent = panel.emptyText;
+  }
+  li.append(title, text);
+  return li;
+}
+
+function channelRowItem(row, listName, panel) {
+  const li = document.createElement("li");
+  li.className = "channel-row";
+
+  const link = document.createElement("a");
+  link.className = "channel-link";
+  link.href = row.url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.title = `YouTube'da aç: ${row.id}`;
+  const name = document.createElement("span");
+  name.className = row.title ? "channel-name" : "channel-name is-unknown";
+  const nameText = document.createElement("span");
+  nameText.className = "channel-name-text";
+  nameText.textContent = row.label;
+  name.append(nameText, svgIcon("external"));
+  const id = document.createElement("span");
+  id.className = "channel-id";
+  id.textContent = row.shortId;
+  link.append(name, id);
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "ghost channel-remove";
+  btn.dataset.list = listName;
+  btn.dataset.channelId = row.id;
+  btn.setAttribute("aria-label", `${panel.removeLabel}: ${row.label}`);
+  btn.append(svgIcon("x"), document.createTextNode("Kaldır"));
+
+  li.append(link, btn);
+  return li;
+}
+
+// Re-rendering replaces the rows; keep the list's scroll position and the
+// focused button (when its row is still there).
+function renderChannelLists() {
+  const query = $("channelSearch").value.trim();
+  const active = document.activeElement;
+  const focusId = active?.classList?.contains("channel-remove") ? active.dataset.channelId : null;
+  for (const [listName, panel] of Object.entries(CHANNEL_PANELS)) {
+    const ids = channelState.lists[listName] || [];
+    const rows = buildChannelRows(ids, { index: channelState.index, cache: channelState.cache, query });
+    const list = $(panel.listId);
+    const scrollTop = list.scrollTop;
+    list.replaceChildren(...(rows.length > 0
+      ? rows.map((row) => channelRowItem(row, listName, panel))
+      : [channelEmptyItem(panel, ids.length > 0 ? query : "")]));
+    list.scrollTop = scrollTop;
+    if (focusId && active.dataset.list === listName) {
+      list.querySelector(`.channel-remove[data-channel-id="${CSS.escape(focusId)}"]`)?.focus();
+    }
+    const count = $(panel.countId);
+    count.textContent = query ? `${rows.length} / ${ids.length}` : String(ids.length);
+    count.title = query ? `${ids.length} kanaldan ${rows.length} tanesi eşleşiyor` : `${ids.length} kanal`;
+  }
+}
+
+function channelStatus(msg, kind) {
+  const el = $("channelStatus");
+  el.className = "status" + (kind ? " " + kind : "");
+  el.replaceChildren(svgIcon(kind === "err" ? "alert" : "check"), document.createTextNode(msg));
+}
+
+async function refreshChannelLists() {
+  const token = ++channelRefreshToken;
+  try {
+    const [lists, local] = await Promise.all([
+      getChannelLists(),
+      chrome.storage.local.get([STORAGE_KEYS.channelIndex, STORAGE_KEYS.cache]),
+    ]);
+    if (token !== channelRefreshToken) return;
+    channelState.lists = lists;
+    channelState.index = local[STORAGE_KEYS.channelIndex] || {};
+    channelState.cache = local[STORAGE_KEYS.cache] || {};
+    renderChannelLists();
+  } catch (err) {
+    channelStatus("Kanal listeleri okunamadı: " + err.message, "err");
+  }
+}
+
+// set() and remove() of one save each fire an event; refresh once.
+function scheduleChannelRefresh() {
+  clearTimeout(channelRefreshTimer);
+  channelRefreshTimer = setTimeout(refreshChannelLists, 60);
+}
+
+async function onChannelListClick(event) {
+  const btn = event.target.closest(".channel-remove");
+  if (!btn || btn.disabled) return;
+  const listName = btn.dataset.list;
+  const panel = CHANNEL_PANELS[listName];
+  const channelId = btn.dataset.channelId;
+  const list = $(panel.listId);
+  const position = [...list.querySelectorAll(".channel-remove")].indexOf(btn);
+  const name = buildChannelRows([channelId], channelState)[0]?.label || channelId;
+  btn.disabled = true;
+  try {
+    const update = channelUpdateQueue.then(() => updateChannelList(channelId, panel.action));
+    channelUpdateQueue = update.catch(() => {});
+    channelState.lists = await update;
+    renderChannelLists();
+    channelStatus(panel.removedText(name), "ok");
+    // Keep keyboard focus in the list after the row goes away.
+    const buttons = list.querySelectorAll(".channel-remove");
+    const next = buttons[Math.min(position, buttons.length - 1)];
+    (next || $("channelSearch")).focus();
+  } catch (err) {
+    btn.disabled = false;
+    channelStatus("Kaldırılamadı: " + err.message, "err");
+  }
+}
+
+function initChannelsCard() {
+  $("channelSearch").addEventListener("input", renderChannelLists);
+  for (const panel of Object.values(CHANNEL_PANELS)) {
+    $(panel.listId).addEventListener("click", onChannelListClick);
+  }
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "sync" && Object.keys(changes).some(isChannelListKey)) scheduleChannelRefresh();
+  });
+  refreshChannelLists();
 }
 
 // ===== Theme toggle (light / dark / auto) =====
@@ -1188,6 +1381,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initThemeToggle();
   initTabs();
   bindLiveLabels();
+  initChannelsCard();
   // Upgrade native color inputs into the curated picker. Subtitle: text/bg/edge.
   // Badge: number color. (badgeTextColor stays native — not subtitle-related;
   // can be migrated later if we want consistency.)

@@ -19,6 +19,7 @@ import {
   CHANNEL_LIST_PREFIXES, isChannelListKey, getChannelLists, saveChannelLists,
   updateChannelList, applyChannelAction, migrateLegacyChannelLists,
 } from "/extension/src/shared/channel-lists.js";
+import { buildChannelRows, shortChannelId, UNKNOWN_CHANNEL_LABEL } from "/extension/src/options/channel-rows.js";
 
 const out = document.getElementById("out");
 const log = (msg, cls = "info") => {
@@ -1311,6 +1312,62 @@ const channelIds = (n, tag) => Array.from({ length: n }, (_, i) => "UC" + tag + 
     same(Object.values(CHANNEL_LIST_PREFIXES), ["yqs_blocked", "yqs_favorites"]));
   assert("keys: chunk and count keys are list keys", isChannelListKey("yqs_blocked_0") && isChannelListKey("yqs_favorites_n"));
   assert("keys: yqs_settings is not a list key", !isChannelListKey("yqs_settings"));
+}
+
+// ===== TEST 27c: options "Kanallar" card row model (options/channel-rows.js) =====
+{
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const idA = "UCaaaaaaaaaaaaaaaaaaaaaa"; // 24 chars, like real channel IDs
+  const idB = "UCbbbbbbbbbbbbbbbbbbbbbb";
+  const idC = "UCcccccccccccccccccccccc";
+  const idD = "UCdddddddddddddddddddddd";
+  const idE = "UCeeeeeeeeeeeeeeeeeeeeee";
+  const index = {
+    [idA]: { title: "Zeki Müren Arşivi", videos: [] },
+    [idB]: { title: "Çağrı Tekno", videos: [] },
+    [idC]: { title: "   ", videos: [] },           // blank title counts as unknown
+  };
+  const cache = {
+    [`channel:${idB}`]: { value: { title: "Cache Adı" }, expires: 0 }, // index wins
+    [`channel:${idC}`]: { value: { title: "ali usta" }, expires: 0 },  // fills a blank index title
+    [`channel:${idD}`]: { value: { title: "İSTANBUL Gezi" }, expires: 0 }, // expired entries still give a name
+  };
+  const ids = [idE, idA, idB, idC, idD];
+  const rows = buildChannelRows(ids, { index, cache });
+  const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
+
+  assert("rows: one row per ID", rows.length === 5, `${rows.length}`);
+  assert("rows: title from the channel index", byId[idA].title === "Zeki Müren Arşivi");
+  assert("rows: the index title wins over the cache", byId[idB].title === "Çağrı Tekno");
+  assert("rows: a blank index title falls back to the cache", byId[idC].title === "ali usta");
+  assert("rows: title from the cache when the index has none", byId[idD].title === "İSTANBUL Gezi");
+  assert("rows: no name anywhere gives a null title", byId[idE].title === null);
+  assert("rows: unknown channels are labelled", byId[idE].label === UNKNOWN_CHANNEL_LABEL && UNKNOWN_CHANNEL_LABEL === "Bilinmeyen kanal");
+  assert("rows: known channels are labelled with their title", byId[idA].label === "Zeki Müren Arşivi");
+  assert("rows: link opens the channel page", byId[idA].url === `https://www.youtube.com/channel/${idA}`);
+  assert("rows: short ID keeps head and tail", byId[idE].shortId === "UCeeee…eeee", byId[idE].shortId);
+  assert("short ID: a short value is left as is", shortChannelId("UCabc") === "UCabc");
+
+  // Sort: known titles in Turkish order (case ignored), unknown ones last
+  assert("sort: Turkish alphabetical order, unknown last",
+    same(rows.map((r) => r.id), [idC, idB, idD, idA, idE]), rows.map((r) => r.label).join(" | "));
+
+  // Search by name or ID, case-insensitive, Turkish dotted/dotless i folded
+  const q = (query) => buildChannelRows(ids, { index, cache, query }).map((r) => r.id);
+  assert("search: empty query keeps every row", q("").length === 5 && q("   ").length === 5);
+  assert("search: by name, case ignored", same(q("zeki"), [idA]));
+  assert("search: Turkish letters match", same(q("çağrı"), [idB]) && same(q("ÇAĞRI"), [idB]));
+  assert("search: İ/i/I/ı all match each other", same(q("istanbul"), [idD]) && same(q("ıstanbul"), [idD]) && same(q("ISTANBUL"), [idD]));
+  assert("search: by channel ID", same(q("UCeeee"), [idE]) && same(q("ucEEEE"), [idE]));
+  assert("search: unknown channels match their label", same(q("bilinmeyen"), [idE]));
+  assert("search: surrounding spaces ignored", same(q("  zeki  "), [idA]));
+  assert("search: no match gives no rows", q("yokböylebirkanal").length === 0);
+
+  // Bad input
+  assert("rows: non-string, empty and duplicate IDs are dropped",
+    same(buildChannelRows([idA, "", null, 42, idA]).map((r) => r.id), [idA]));
+  assert("rows: missing index and cache do not throw", buildChannelRows([idA])[0].label === UNKNOWN_CHANNEL_LABEL);
+  assert("rows: a missing ID list gives no rows", buildChannelRows(undefined).length === 0);
 }
 
 // ===== TEST 28: content script on fake YouTube pages (real file, mocked chrome.*) =====
