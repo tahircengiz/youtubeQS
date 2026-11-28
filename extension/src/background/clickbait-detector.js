@@ -5,13 +5,17 @@ const CLICKBAIT_PHRASES = [
   { re: /\b(this\s+changed\s+everything|what\s+happened\s+next|gone\s+wrong)\b/i, weight: 18, label: "tease" },
   { re: /\b(must\s+watch|asla|must\s+see)\b/i, weight: 10, label: "imperatif" },
 
+  // `\b` only sees ASCII word characters, so it finds no boundary next to ş/ı
+  // and a keyword that starts or ends with one never matched. Where that
+  // happens the pattern uses Unicode letter lookarounds (/u) instead.
+  // "İ" is folded to "i" before matching, see analyzeClickbait.
   { re: /\binanmayacaks[ıi]n[ıi]z?\b/i, weight: 22, label: "curiosity-gap" },
-  { re: /\b(şok|şoke|akl[ıi]n[ıi]z?\s*duracak|şaşk[ıi]na\s*dön)/i, weight: 20, label: "şok söylemi" },
+  { re: /(?<![\p{L}\p{N}_])(şok|şoke|akl[ıi]n[ıi]z?\s*duracak|şaşk[ıi]na\s*dön)/iu, weight: 20, label: "şok söylemi" },
   { re: /\bbiliyor\s*muydunuz\b/i, weight: 12, label: "tease" },
   { re: /\b(gerçek|s[ıi]r|gizem|gizemli)\s+(ortaya|aç[ıi]kland[ıi]|burada)/i, weight: 22, label: "sır/gerçek tease" },
   { re: /\b(asla|sak[ıi]n|kesinlikle)\s+(yapma|alma|izleme)/i, weight: 15, label: "negatif imperatif" },
-  { re: /\b(müthiş|inan[ıi]lmaz|olay|efsane)\b/i, weight: 10, label: "abartı" },
-  { re: /\b(kimse\s+anlatmam[ıi]ş|kimsenin\s+söylemediği|saklad[ıi]klar[ıi])\b/i, weight: 22, label: "komplo söylem" },
+  { re: /\b(müthiş|inan[ıi]lmaz|olay|efsane)(?![\p{L}\p{N}_])/iu, weight: 10, label: "abartı" },
+  { re: /\b(kimse\s+anlatmam[ıi]ş|kimsenin\s+söylemediği|saklad[ıi]klar[ıi])(?![\p{L}\p{N}_])/iu, weight: 22, label: "komplo söylem" },
   { re: /\bbunu\s+(izle|gör|izlemek\s+zorundas[ıi]n)/i, weight: 15, label: "imperatif" },
 ];
 
@@ -62,12 +66,15 @@ function tagTitleRelevance(title, tags) {
 export function analyzeClickbait(video) {
   const title = video?.title || "";
   const tags = Array.isArray(video?.tags) ? video.tags : [];
+  // "İ" has no simple case folding to "i", so /i alone misses "İnanılmaz" and
+  // all-caps Turkish. Phrase checks run on a copy with İ -> i.
+  const phraseTitle = title.replace(/İ/g, "i");
 
   let score = 0;
   const flags = [];
 
   for (const p of CLICKBAIT_PHRASES) {
-    if (p.re.test(title)) {
+    if (p.re.test(phraseTitle)) {
       score += p.weight;
       flags.push({ code: "PHRASE_" + p.label.toUpperCase().replace(/[^A-Z0-9]/g, "_"), note: `Başlıkta "${p.label}" ifadesi` });
     }
@@ -101,7 +108,7 @@ export function analyzeClickbait(video) {
     flags.push({ code: "LIST_OPENER", note: "Liste başlığı (Top N / 10 Şey)" });
   }
 
-  if (BRACKETED_TEASE.test(title)) {
+  if (BRACKETED_TEASE.test(phraseTitle)) {
     score += 12;
     flags.push({ code: "BRACKETED_TEASE", note: "Köşeli parantez içinde tease" });
   }

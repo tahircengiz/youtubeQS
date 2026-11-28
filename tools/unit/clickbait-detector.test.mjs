@@ -68,6 +68,40 @@ describe("analyzeClickbait: Turkish phrases", () => {
   }
 });
 
+// `\b` only knows ASCII word characters, and "İ" does not case-fold to "i",
+// so these used to score 0.
+describe("analyzeClickbait: Turkish letters at word edges", () => {
+  const cases = [
+    ["Şok eden görüntüler", 20, "şok söylemi"],
+    ["şaşkına döndüren karar", 20, "şok söylemi"],
+    ["Müthiş bir gün", 10, "abartı"],
+    ["İnanılmaz bir gün", 10, "abartı"],
+    ["Kimse anlatmamış", 22, "komplo söylem"],
+    ["Sakladıkları belgeler", 22, "komplo söylem"],
+    ["İnanmayacaksınız ama doğru", 22, "curiosity-gap"],
+    ["Bunu İzle ve karar ver", 15, "imperatif"],
+  ];
+  for (const [title, expected, label] of cases) {
+    test(`${label}: "${title}"`, () => {
+      const r = run(title);
+      assert.equal(r.score, expected);
+      assert.equal(r.flags.length, 1);
+      assert.ok(r.flags[0].note.includes(label), r.flags[0].note);
+    });
+  }
+
+  test("Turkish all-caps with İ", () => {
+    // 22 phrase + 22 caps
+    assert.equal(run("İNANMAYACAKSINIZ").score, 44);
+    assert.deepEqual(codes(run("[GİZLİ] belgeler")), ["BRACKETED_TEASE"]);
+  });
+
+  test("a keyword inside a longer word still does not match", () => {
+    assert.equal(run("olaylar ve gelişmeler").score, 0);
+    assert.equal(run("efsaneler kitabı").score, 0);
+  });
+});
+
 describe("analyzeClickbait: caps ratio", () => {
   test(">= 70% capitals is heavy (+22)", () => {
     const r = run("THIS IS AN AMAZING VIDEO");
