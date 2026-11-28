@@ -16,8 +16,8 @@ ardından v0.5.0 sürümü ve options sayfasının cilası.
 - ✔ README v0.4.0 ve v0.5.0 özellikleriyle güncellendi: [#4](https://github.com/tahircengiz/youtubeQS/pull/4), [#6](https://github.com/tahircengiz/youtubeQS/pull/6)
 - ✔ Options "Kanallar" kartı (liste, arama, kaldırma, canlı güncelleme), Chrome'da elle doğrulandı: [#5](https://github.com/tahircengiz/youtubeQS/pull/5) (`97b731c`)
 - ✔ v0.5.0: manifest [#6](https://github.com/tahircengiz/youtubeQS/pull/6) (`0804ad0`), etiket `v0.5.0`, GitHub release yayında
-- ◐ Options sayfası kontrast düzeltmeleri (WCAG AA) ve smoke README'ye TEST 27c satırı: `fix/options-contrast` dalında sürüyor
-- ◐ `chrome://extensions` Errors incelemesi (v0.5.0 yüklü eklenti): YouTube ana sayfa konsolunda `[yqs]` hatası yok; Errors sayfası okunuyor
+- ✔ Options sayfası kontrast düzeltmeleri (WCAG AA) ve smoke README'ye TEST 27c satırı: [#7](https://github.com/tahircengiz/youtubeQS/pull/7) (`c0b982c`)
+- ✔ `chrome://extensions` Errors incelemesi (2026-11-29): service worker hatası yok. İki kayıt var, ikisi de `content-script.js` başlangıcındaki sayfa betiği enjeksiyonundan (`heatmap-extractor.js` satır 54, `player-bridge.js`): "Unsafe attempt to load URL chrome-extension://…". Manifest doğru, normal 7 sayfa yüklemesinde tekrar etmedi; en olası neden eklenti yeniden yüklenirken açılan YouTube sayfası (doğrulanmadı). Öneri: "Clear all", eklentiyi yeniden yüklemeden tekrar ederse `onerror` ile tek yeniden deneme eklemek
 - ◻ #3 davranışlarının gerçek YouTube'da sayfa türü bazında denenmesi (ana sayfa, arama, kanal, izleme, playlist)
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
