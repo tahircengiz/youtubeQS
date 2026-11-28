@@ -40,3 +40,7 @@ build/
 
 # OS / misc
 .cache/
+
+# Claude Code personal settings (per-machine permissions etc.). The launch.json
+# next to it IS committed — it's how teammates run /preview start smoke.
+.claude/settings.local.json

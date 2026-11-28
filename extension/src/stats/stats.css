@@ -265,3 +265,103 @@ button.ghost:hover { background: #e5e5ea; }
   color: #6e6e73;
   font-size: 13px;
 }
+
+/* ===== Two-column card (confidence pie + penalty list) ===== */
+.card.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 22px;
+}
+@media (max-width: 720px) {
+  .card.two-col { grid-template-columns: 1fr; }
+}
+.card.two-col > div > h2 { margin-top: 0; }
+
+/* ===== Confidence pie ===== */
+.conf-pie {
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  margin: 8px auto 12px;
+  background: #eee;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+.conf-pie[data-empty="true"] { background: #eee; }
+
+.conf-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+}
+.conf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #1d1d1f;
+}
+.conf-chip::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c, #888);
+  display: inline-block;
+}
+
+/* ===== Penalty / factor-gap rows (shared style) ===== */
+.penalty-summary {
+  font-size: 12.5px;
+  color: #6e6e73;
+  margin-bottom: 10px;
+}
+.penalty-row {
+  display: grid;
+  grid-template-columns: 1.4fr 2fr 80px;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+}
+.penalty-label {
+  color: #1d1d1f;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.penalty-bar {
+  display: block;
+  height: 8px;
+  background: rgba(0, 0, 0, 0.06);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.penalty-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #e07a00 0%, #ef6755 100%);
+  border-radius: 4px;
+  transition: width 0.25s;
+}
+.penalty-fill[data-tier="ok"]     { background: linear-gradient(90deg, #4ad167 0%, #2eb24a 100%); }
+.penalty-fill[data-tier="warn"]   { background: linear-gradient(90deg, #f0cf52 0%, #e0a017 100%); }
+.penalty-fill[data-tier="danger"] { background: linear-gradient(90deg, #ef6755 0%, #c0392b 100%); }
+.penalty-count {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #6e6e73;
+}
+.penalty-count strong {
+  color: #1d1d1f;
+  font-weight: 600;
+}
+
+/* ===== Sparkline (channel trend column) ===== */
+.spark {
+  vertical-align: middle;
+  display: inline-block;
+}
+.spark-empty {
+  color: #aaa;
+  font-size: 11px;
+}
