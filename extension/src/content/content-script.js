@@ -777,6 +777,9 @@
   function applyWatchedClass(card, pct) {
     if (!card) return;
     card.classList.remove(WATCHED_CLASS, PARTIAL_CLASS);
+    // Every video in the watch history has been watched: filtering there
+    // would only empty the page.
+    if (location.pathname === "/feed/history") return;
     if (pct >= (settings.hideWatchedThreshold || 90)) {
       if (settings.hideWatched) card.classList.add(WATCHED_CLASS);
       else if (settings.dimWatched) card.classList.add(PARTIAL_CLASS);

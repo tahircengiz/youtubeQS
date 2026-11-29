@@ -61,7 +61,8 @@ On macOS / Linux, any static server on the repo root works, e.g.
   mocked and switches the page path with `history.replaceState`. It checks the
   "Nerede gösterilsin" toggles per page type and that the channel lists come
   from the service worker. It also checks the watched-video filter against
-  YouTube's current thumbnail progress bar markup (also where badges are off),
+  YouTube's current thumbnail progress bar markup (also where badges are off)
+  and that it is not applied on the watch history page (`/feed/history`),
   and that no card is scanned between `yt-navigate-start` and
   `yt-navigate-finish`, while the old page is still on screen under the new
   URL.
