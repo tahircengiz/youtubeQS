@@ -54,9 +54,21 @@ düzeltmeleri; v0.5.2 olarak yayınlandı.
   ileri/geri sar düğmeleri hemen, badge'ler (7), panel ve 5 düğme 250 ms içinde geri geldi, panel 500 ms içinde skorla
   doldu; sayfa yenilenmedi. Kapalıyken konsolda skor isteği yok. Palet bu profilde kapalı olduğu için canlıda denenmedi
   (harness'ta var)
+- ✔ DeArrow küçük resimleri (`useDeArrowThumbnails`) kapatılınca YouTube'un resmi yenilemesiz geri geliyor, açılınca
+  DeArrow'unki geri geliyor (K17): [#24](https://github.com/tahircengiz/youtubeQS/pull/24) (`1d8243c`). Önce yazılan 8
+  harness kontrolünden 3'ü düzeltmeden önce başarısızdı; geri yüklemedeki video kontrolünü kaldıran mutantta 3 kontrol
+  düştü ve yeniden kullanılan karta eski videonun resmi kondu. Yüklü eklentide gerçek YouTube'da ölçüldü (2026-11-29,
+  Mac Chrome, eklenti yenilendikten sonra açılan `/results` sayfası; anahtarı kullanıcı çevirdi, sayfaya kurulan
+  250 ms'lik sayaç kaydetti): popup'tan kapatınca 10 ve 12 DeArrow resminin hepsi aynı örnekte YouTube'un kendi resmine
+  döndü, rozetler 0'a indi; açınca görünür 4 kart kapanıştan 2,5 sn sonraki örnekte, kalanlar kaydırınca DeArrow
+  oldu (12/12). Hiçbir
+  turda resmi başka videoya ait kart yok (DeArrow 0, YouTube 0); `timeOrigin` değişmedi. Options'taki ayar kapatılıp
+  açıldı ama sekme o sırada arka planda dondurulmuştu: iki değişiklik dönüşte art arda uygulandı, ara durum kayda
+  girmedi, sonunda 12/12 DeArrow doğruydu (ara durum harness'ta ölçülü). Ana sayfadaki 36 videonun hiçbirinde DeArrow
+  resmi yoktu
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
-**Testler:** `node --test 'tools/unit/*.test.mjs'` 206/206 · `tools/smoke/smoke-test.html` 356/356 (tarayıcıda) · CI yeşil.
+**Testler:** `node --test 'tools/unit/*.test.mjs'` 206/206 · `tools/smoke/smoke-test.html` 364/364 (tarayıcıda) · CI yeşil.
 
 ## v0.5.2 öncesi Chrome turu (2026-11-29)
 
@@ -164,7 +176,17 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
   geri gelir; bunun için `reapplyAllFiltersOnAll` artık her ayar değişiminde tarama planlıyor (badge'leri kapalı izleme
   sayfası da). Palet de kapanır, çünkü etiket "master switch" diyor; muaf tutmak `resolvePaletteColors`'ta tek satır.
   Heatmap raporları kapalıyken de iletilir: sayfadan okunur, yalnız cache'e yazılır, açılınca skor eksiksiz olur.
-  DeArrow küçük resimleri geri yüklenmez (Takip). Service worker'daki `{}` cevabı (`service-worker.js:346`) değişmedi.
+  DeArrow küçük resimleri K17'de. Service worker'daki `{}` cevabı (`service-worker.js:346`) değişmedi.
+- K17: DeArrow küçük resimleri rozetle birlikte gelir ve gider ([#24](https://github.com/tahircengiz/youtubeQS/pull/24)):
+  rozetlerin kaldırıldığı her yerde (`removeAllBadges`; master switch ve sayfanın badge toggle'ı) ve
+  `useDeArrowThumbnails` kapanınca YouTube'un resmi geri konur; ayar açılınca ekrandaki skorlardan, master switch
+  açılınca yeniden taramayla gelen skorlardan yeniden uygulanır. YouTube bir kartın `<a>` ve `<img>`'sini başka video
+  için kullandığından `img`, değiştirildiği videonun kimliğini (`data-yqs-dearrow-id`) YouTube'un URL'siyle birlikte
+  taşır; geri yükleme yalnız `img` hâlâ o videonun DeArrow resmini gösteriyorsa ve link hâlâ o videoyu gösteriyorsa
+  yapılır, YouTube bu arada başka `src` verdiyse o kalır. Link artık rozetin videosunu göstermiyorsa ya da `img`'nin
+  henüz `src`'si yoksa resim değiştirilmez (YouTube önceden konan `src`'yi zaten eziyor). Link üstündeki "zaten
+  değiştirildi" işareti kalktı, yeniden uygulamayı engelliyordu; yüklenemeyen resim aynı video için yeniden denenmez.
+  Yalnız master switch ve ayarda geri yüklemek yerine bu seçildi: resim rozetin arkasındaki skordan geliyor.
 
 ## Açık riskler
 
@@ -179,10 +201,12 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 
 ## Takip (henüz dokunulmadı)
 
-- README'deki smoke sayısı 342, son koşu 347 (`README.md` "Son koşu" satırı).
-- Master switch kapanınca DeArrow küçük resimleri (`useDeArrowThumbnails`, varsayılanı kapalı) sayfa değişene ya da
-  yenilenene kadar DeArrow'unki kalıyor. Geri yükleme, YouTube'un yeniden kullandığı `img`'ye yanlış resim koyabilir.
+- Olası, ölçülmedi: skor geldiğinde resmi henüz yüklenmemiş karta (ana sayfada 36 kartın 6'sı, viewport'un altında)
+  DeArrow resmi konmuyor ve sonra yeniden denenmiyor. Eski kodda da sonuç aynıydı: YouTube önceden konan `src`'yi resmi
+  yükleyince eziyor (6/6). Arama sayfasında kaydırınca 12/12 geldi.
 - `.claude/launch.json`'daki `smoke` sunucusu `powershell.exe` istiyor; Mac'te `python3 -m http.server` gerekiyor.
+  `preview_start` ile başlatılan Python `~/Documents`'a erişemiyor (`PermissionError`); #24'te sunucu kabukta açıldı,
+  smoke ayrı profilli headless Chrome'da (`--virtual-time-budget`) koşuldu, çünkü gizli uygulama paneli zamanlayıcıları kısıyor.
 - Options (düşük öncelik): içe aktarılan JSON'daki `themeMode` (başlıktaki açık/koyu düğmesi) sayfa yeniden açılana kadar
   uygulanmıyor.
 - Fikirler (öncelik sırasıyla): cache'i 10 MB sınırına karşı korumak (`unlimitedStorage`, türe göre ayrı anahtar);
