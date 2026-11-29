@@ -34,7 +34,7 @@ bunları v0.5.1 olarak yayınlamak.
   356 px'ten 65 px'e indi
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
-**Testler:** `node --test 'tools/unit/*.test.mjs'` 198/198 · `tools/smoke/smoke-test.html` 342/342 (tarayıcıda) · CI yeşil.
+**Testler:** `node --test 'tools/unit/*.test.mjs'` 206/206 · `tools/smoke/smoke-test.html` 342/342 (tarayıcıda) · CI yeşil.
 
 ## Gerçek YouTube denemesi (2026-11-29)
 
@@ -95,6 +95,13 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
   toggle'ı değiştirip YouTube sekmesine geçmekti ve popup zaten otomatik kaydediyordu. Yüklü eklentide merge'den sonra
   denendi (2026-11-29, kullanıcı bildirdi): toggle, select ve sayı alanı kaydoldu, açık YouTube sekmeleri yenilemeden
   uydu ([sonuç](https://github.com/tahircengiz/youtubeQS/pull/16#issuecomment-7253226714)).
+- K12: Options sayfası açıkken başka yüzeyden (popup, player araç çubuğu, başka options sekmesi) değişen ayar formda
+  gösterilir ([#18](https://github.com/tahircengiz/youtubeQS/pull/18)). `autosave.staleKeys` yalnız dışarıdan gelen ve
+  formun göstermediği değerleri bulur; sayfanın kendi yazması, formda olmayan ayarlar (`subtitlePosition`,
+  `watchPanelCollapsed`) ve item'a eklenen varsayılan anahtarlar sayılmaz. Form alan alan değil bütün olarak yeniden
+  yüklenir; önce burada bekleyen değişiklik yazılır, yazma başarısızsa kullanıcının değerleri korunur ve form bir sonraki
+  kayıttan sonra yenilenir. İçe aktarma ve "Varsayılana dön" aynı yenilemeyi kullanır. Tema sekmesi bu yenilemenin
+  dışında (Takip'teki palet maddesi).
 
 ## Açık riskler
 
@@ -106,14 +113,15 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 - [Düşük] "Unsafe attempt to load URL" kayıtları geri gelebilir; önlem K10.
 - [Düşük] #15'in önizleme değişikliği yalnız `chrome.*` mock'uyla ve ekran görüntüsüyle doğrulandı; yüklü eklentide
   açılmadı.
+- [Düşük] #18 (K12) yalnız `chrome.*` mock'uyla denendi. Önlem: eklenti yeniden yüklenince options açıkken popup'tan
+  "Eklenti açık"ı kapatıp options sekmesinde anahtarın kapandığını görmek.
 - [Düşük] #17 yüklü eklentide denenmedi; "sonra" ölçümü yeni kodun sayfaya kopyasıyla yapıldı. Önlem: eklenti yeniden
   yüklenince aynı ASR videosunda (`YV0ciLmD1l0`) overlay yüksekliğini ölçmek.
 
 ## Takip (henüz dokunulmadı)
 
-- Options: sayfa açıkken popup ya da player araç çubuğundan değişen ayar formda güncellenmiyor; K11'den sonra ezilmiyor
-  ama form eski değeri gösteriyor.
-- Options: JSON içe aktarma ve "Varsayılana dön" Tema sekmesindeki palet seçimini yeniden yüklemiyor.
+- Options: JSON içe aktarma ve "Varsayılana dön" Tema sekmesindeki palet seçimini yeniden yüklemiyor. Düzeltme yeri
+  #18'in `reloadForm` fonksiyonu (Tema sekmesini de yenilemek); başka options sekmesinde değişen palet de böylece görünür.
 - İzlenen filtresi: `/feed/history`'de "%90+ gizle" geçmişin çoğunu gizliyor; bu sayfanın muaf tutulması karar bekliyor.
 - Fikirler (öncelik sırasıyla): cache'i 10 MB sınırına karşı korumak (`unlimitedStorage`, türe göre ayrı anahtar);
   SponsorBlock ve DeArrow için hash-prefix sorgusu; popup yenileme; başlık ve anahtar kelime filtresi; klavye
