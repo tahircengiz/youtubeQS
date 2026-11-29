@@ -91,7 +91,9 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
   yazmalar arası en az 600 ms (en fazla 100/dk; sync sınırı 120/dk, 1.800/saat). Sekme gizlenince bekleyen yazma hemen
   gider; kaydedilmemiş ya da başarısız yazma varken sayfa kapatılırsa tarayıcı sorar. Tema düğmesi `themeMode`'u kendisi
   yazar. Seçenekler (kaydedilmemiş göstergesi, yalnız toggle'larda otomatik kayıt) yerine bu seçildi: denemedeki hata
-  toggle'ı değiştirip YouTube sekmesine geçmekti ve popup zaten otomatik kaydediyordu.
+  toggle'ı değiştirip YouTube sekmesine geçmekti ve popup zaten otomatik kaydediyordu. Yüklü eklentide merge'den sonra
+  denendi (2026-11-29, kullanıcı bildirdi): toggle, select ve sayı alanı kaydoldu, açık YouTube sekmeleri yenilemeden
+  uydu ([sonuç](https://github.com/tahircengiz/youtubeQS/pull/16#issuecomment-7253226714)).
 
 ## Açık riskler
 
@@ -101,8 +103,6 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 - [Düşük] Filtre düzeltmesiyle "%90+ izlenmişleri gizle" açık olanlarda tamamen izlenmiş videolar ilk kez gerçekten
   gizlenecek; geçmiş sayfası (`/feed/history`) da buna dahil.
 - [Düşük] "Unsafe attempt to load URL" kayıtları geri gelebilir; önlem K10.
-- [Düşük] Otomatik kayıt (K11) yalnız `chrome.*` mock'uyla denendi; yüklü eklentide gerçek `chrome.storage.sync` ile
-  denenmedi.
 - [Düşük] #15'in önizleme değişikliği yalnız `chrome.*` mock'uyla ve ekran görüntüsüyle doğrulandı; yüklü eklentide
   açılmadı.
 
