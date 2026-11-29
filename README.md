@@ -263,7 +263,7 @@ Tırnaklar gerekli: Node 22 glob'u kendisi açar, `tools/unit/` gibi çıplak bi
 
 GitHub Actions (`.github/workflows/ci.yml`) her pull request'te ve `main`'e her push'ta önce tüm `.js` dosyalarına `node --check`, sonra bu testleri koşar.
 
-Tarayıcıda çalışan smoke test (`tools/smoke/smoke-test.html`) CI'da koşmaz. chrome.storage kullanan ayar ve kanal listesi kodunu ve gerçek content script'i (harness sayfasında) bu test kapsar. Son koşu: 337 passed, 0 failed. Çalıştırma: [tools/smoke/README.md](tools/smoke/README.md).
+Tarayıcıda çalışan smoke test (`tools/smoke/smoke-test.html`) CI'da koşmaz. chrome.storage kullanan ayar ve kanal listesi kodunu ve gerçek content script'i (harness sayfasında) bu test kapsar. Son koşu: 342 passed, 0 failed. Çalıştırma: [tools/smoke/README.md](tools/smoke/README.md).
 
 ## Tasarım notları
 
