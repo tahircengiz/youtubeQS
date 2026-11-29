@@ -47,6 +47,24 @@ export const DOM_SCAN_DEBOUNCE_MS = 300;
 export const API_BATCH_SIZE = 50;
 export const DAILY_QUOTA_LIMIT = 10000;
 
+export const CACHE_KINDS = ["video", "snippet", "channel", "dislike", "sponsorblock", "heatmap", "dearrow"];
+export const cacheKindKey = (kind) => `yqs_cache_${kind}`;
+export const ALL_CACHE_STORAGE_KEYS = [
+  "yqs_cache",
+  ...CACHE_KINDS.map(cacheKindKey),
+];
+
+export function mergeCacheBuckets(storageItems) {
+  const merged = {};
+  const legacy = storageItems?.yqs_cache;
+  if (legacy && typeof legacy === "object") Object.assign(merged, legacy);
+  for (const kind of CACHE_KINDS) {
+    const bucket = storageItems?.[cacheKindKey(kind)];
+    if (bucket && typeof bucket === "object") Object.assign(merged, bucket);
+  }
+  return merged;
+}
+
 export const STORAGE_KEYS = {
   settings: "yqs_settings",
   cache: "yqs_cache",

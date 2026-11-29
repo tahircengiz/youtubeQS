@@ -154,7 +154,7 @@
       if (raw && raw.length > 0) {
         const markers = leanMarkers(raw);
         if (markers.length >= 10) {
-          window.postMessage({ source: SOURCE, videoId, present: true, markers, via: "json" }, "*");
+          window.postMessage({ source: SOURCE, videoId, present: true, markers, via: "json" }, window.location.origin);
           return true;
         }
       }
@@ -162,7 +162,7 @@
       // on the page, regardless of where YouTube stashes the raw data).
       const svgMarkers = extractFromSvg();
       if (svgMarkers && svgMarkers.length >= 10) {
-        window.postMessage({ source: SOURCE, videoId, present: true, markers: svgMarkers, via: "svg" }, "*");
+        window.postMessage({ source: SOURCE, videoId, present: true, markers: svgMarkers, via: "svg" }, window.location.origin);
         return true;
       }
       // Nothing yet — keep polling.
@@ -192,7 +192,7 @@
     const id = currentWatchVideoId();
     if (!id || id === lastReported) return;
     try {
-      window.postMessage({ source: SOURCE, videoId: id, present: false }, "*");
+      window.postMessage({ source: SOURCE, videoId: id, present: false }, window.location.origin);
       lastReported = id;
     } catch {}
   }

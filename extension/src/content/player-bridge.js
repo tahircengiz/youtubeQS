@@ -42,15 +42,15 @@
   }
 
   window.addEventListener("message", (event) => {
-    if (event.source !== window) return;
+    if (event.source !== window || event.origin !== window.location.origin) return;
     const d = event.data;
     if (!d || d.source !== "yqs-player" || d.cmd !== "setRate") return;
     const ok = setRate(Number(d.rate));
     // Echo back so the content script can confirm the bridge is alive.
-    window.postMessage({ source: SOURCE, cmd: "setRateAck", rate: d.rate, ok }, "*");
+    window.postMessage({ source: SOURCE, cmd: "setRateAck", rate: d.rate, ok }, window.location.origin);
   });
 
   // Mark presence so the content script can detect "bridge ready" before
   // sending its first command.
-  window.postMessage({ source: SOURCE, cmd: "ready" }, "*");
+  window.postMessage({ source: SOURCE, cmd: "ready" }, window.location.origin);
 })();

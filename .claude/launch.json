@@ -3,12 +3,8 @@
   "configurations": [
     {
       "name": "smoke",
-      "runtimeExecutable": "powershell.exe",
-      "runtimeArgs": [
-        "-NoProfile",
-        "-Command",
-        "$ErrorActionPreference='Continue'; $root=(Get-Location).Path; $L=[System.Net.HttpListener]::new(); $L.Prefixes.Add('http://localhost:8765/'); $L.Start(); $mime=@{'.html'='text/html; charset=utf-8'; '.js'='application/javascript; charset=utf-8'; '.css'='text/css; charset=utf-8'; '.json'='application/json; charset=utf-8'; '.ico'='image/x-icon'}; while ($L.IsListening) { try { $ctx=$L.GetContext(); $rel=[System.Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath).TrimStart('/'); if ([string]::IsNullOrEmpty($rel)) { $rel='tools/smoke/smoke-test.html' }; $p=Join-Path $root $rel; if (Test-Path $p -PathType Leaf) { $ext=[IO.Path]::GetExtension($p).ToLower(); $ctx.Response.ContentType = if ($mime.ContainsKey($ext)) { $mime[$ext] } else { 'application/octet-stream' }; $b=[IO.File]::ReadAllBytes($p); $ctx.Response.ContentLength64=$b.Length; $ctx.Response.OutputStream.Write($b,0,$b.Length) } else { $ctx.Response.StatusCode=404; $b=[Text.Encoding]::UTF8.GetBytes('not found: '+$rel); $ctx.Response.ContentLength64=$b.Length; $ctx.Response.OutputStream.Write($b,0,$b.Length) }; $ctx.Response.Close() } catch { try { $ctx.Response.StatusCode=500; $ctx.Response.Close() } catch {} } }"
-      ],
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/smoke/server.mjs"],
       "port": 8765
     }
   ]

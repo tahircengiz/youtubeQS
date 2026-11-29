@@ -4,14 +4,34 @@ import { MESSAGES, DAILY_QUOTA_LIMIT } from "../shared/constants.js";
 const $ = (id) => document.getElementById(id);
 
 let saveTimer = null;
-function debouncedSet(partial) {
-  if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
+let pendingPartial = {};
+let saveChain = Promise.resolve();
+
+function flushSave() {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
     saveTimer = null;
-    const current = await getSettings();
-    const next = { ...current, ...partial };
-    await saveSettings(next);
-  }, 150);
+  }
+  const patch = pendingPartial;
+  pendingPartial = {};
+  if (Object.keys(patch).length === 0) return saveChain;
+  saveChain = saveChain
+    .then(async () => {
+      const current = await getSettings();
+      await saveSettings({ ...current, ...patch });
+    })
+    .catch((err) => console.warn("[yqs:popup] save failed:", err));
+  return saveChain;
+}
+
+function queueSave(partial, immediate = false) {
+  Object.assign(pendingPartial, partial);
+  if (immediate) {
+    flushSave();
+    return;
+  }
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushSave, 150);
 }
 
 function applyFilterEnabled(enabled) {
@@ -23,6 +43,11 @@ function applyFilterEnabled(enabled) {
 
 async function init() {
   const settings = await getSettings();
+
+  if (settings.themeMode && ["light", "dark", "auto"].includes(settings.themeMode)) {
+    document.documentElement.setAttribute("data-theme", settings.themeMode);
+    try { localStorage.setItem("yqs:options:theme", settings.themeMode); } catch {}
+  }
 
   $("enabled").checked = !!settings.enabled;
 
@@ -46,22 +71,32 @@ async function init() {
 }
 
 $("enabled").addEventListener("change", (e) => {
-  debouncedSet({ enabled: e.target.checked });
+  queueSave({ enabled: e.target.checked }, true);
 });
 
 $("hideFilterEnabled").addEventListener("change", (e) => {
   applyFilterEnabled(e.target.checked);
-  debouncedSet({ hideFilterEnabled: e.target.checked });
+  queueSave({ hideFilterEnabled: e.target.checked }, true);
 });
 
 $("hideBelowScore").addEventListener("input", (e) => {
   $("hideBelowScore-val").textContent = e.target.value;
-  debouncedSet({ hideBelowScore: parseInt(e.target.value, 10) });
+  queueSave({ hideBelowScore: parseInt(e.target.value, 10) }, false);
+});
+
+$("hideBelowScore").addEventListener("change", (e) => {
+  $("hideBelowScore-val").textContent = e.target.value;
+  queueSave({ hideBelowScore: parseInt(e.target.value, 10) }, true);
 });
 
 $("hideLowConfidence").addEventListener("change", (e) => {
-  debouncedSet({ hideLowConfidence: e.target.checked });
+  queueSave({ hideLowConfidence: e.target.checked }, true);
 });
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") flushSave();
+});
+window.addEventListener("pagehide", flushSave);
 
 $("openOptions").addEventListener("click", () => {
   chrome.runtime.openOptionsPage();

@@ -1,10 +1,13 @@
+import { pool, timeoutSignal } from "./utils.js";
+
 const RYD_BASE = "https://returnyoutubedislikeapi.com/votes";
 const CONCURRENT_LIMIT = 8;
+const FETCH_TIMEOUT_MS = 4000;
 
 async function fetchOne(videoId) {
   const url = `${RYD_BASE}?videoId=${encodeURIComponent(videoId)}`;
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: timeoutSignal(FETCH_TIMEOUT_MS) });
     if (!res.ok) return null;
     const json = await res.json();
     if (typeof json.dislikes !== "number") return null;
@@ -17,24 +20,6 @@ async function fetchOne(videoId) {
   } catch {
     return null;
   }
-}
-
-async function pool(items, worker, limit) {
-  const results = {};
-  let i = 0;
-
-  async function next() {
-    while (i < items.length) {
-      const idx = i++;
-      const id = items[idx];
-      const value = await worker(id);
-      results[id] = value;
-    }
-  }
-
-  const workers = Array.from({ length: Math.min(limit, items.length) }, () => next());
-  await Promise.all(workers);
-  return results;
 }
 
 export async function fetchDislikes(videoIds) {

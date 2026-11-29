@@ -2,7 +2,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-import { summarizeBranding } from "../../extension/src/background/dearrow-client.js";
+import { summarizeBranding, parseBrandingHashResponse, fetchDeArrow } from "../../extension/src/background/dearrow-client.js";
+import { sha256HexPrefix } from "../../extension/src/background/utils.js";
 
 describe("summarizeBranding", () => {
   test("no data returns null", () => {
@@ -60,5 +61,43 @@ describe("summarizeBranding", () => {
 
     const original = summarizeBranding({ titles: [], thumbnails: [{ original: true, votes: 1, locked: true }] });
     assert.deepEqual(original.alternativeThumbnail, { useYouTubeDefault: true, votes: 1, locked: true });
+  });
+});
+
+describe("hash-prefix DeArrow lookup", () => {
+  test("parseBrandingHashResponse extracts requested videoIDs and defaults missing ones", () => {
+    const parsed = parseBrandingHashResponse({
+      otherVid: { titles: [{ title: "Other" }], thumbnails: [] },
+      targetVid: { titles: [{ title: "Clean", votes: 4 }], thumbnails: [{ timestamp: 12 }] },
+    }, ["targetVid", "missingVid"]);
+    assert.equal(parsed.targetVid.titles.length, 1);
+    assert.deepEqual(parsed.missingVid, { titles: [], thumbnails: [] });
+    assert.equal("otherVid" in parsed, false);
+  });
+
+  test("fetchDeArrow queries /api/branding/<4-char-sha256> without full videoID", async () => {
+    const origFetch = globalThis.fetch;
+    const urls = [];
+    const id = "dQw4w9WgXcQ";
+    const prefix = await sha256HexPrefix(id, 4);
+    globalThis.fetch = async (url) => {
+      urls.push(url);
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { [id]: { titles: [{ title: "Never Gonna Give You Up", votes: 99, locked: true }], thumbnails: [] } };
+        },
+      };
+    };
+    try {
+      const res = await fetchDeArrow([id]);
+      assert.equal(urls.length, 1);
+      assert.ok(urls[0].includes(`/api/branding/${prefix}?`), urls[0]);
+      assert.equal(urls[0].includes(id), false);
+      assert.equal(res[id].titles[0].title, "Never Gonna Give You Up");
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 });

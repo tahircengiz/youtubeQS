@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   test:
-    name: Syntax check and unit tests
+    name: Syntax check, unit tests and browser smoke tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -23,8 +23,13 @@ jobs:
           node-version: 22
 
       - name: Syntax check
-        run: find extension tools -name '*.js' -print0 | xargs -0 -n1 node --check
+        run: |
+          find extension tools \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
+          node -e "JSON.parse(require('node:fs').readFileSync('extension/manifest.json', 'utf8'))"
 
       # Quoted glob: Node expands it itself and does not accept a bare directory.
       - name: Unit tests
         run: node --test 'tools/unit/*.test.mjs'
+
+      - name: Browser smoke tests
+        run: node tools/smoke/run-smoke.mjs

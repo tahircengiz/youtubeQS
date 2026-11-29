@@ -2,7 +2,14 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-import { sponsorPenalty, summarizeSegments } from "../../extension/src/background/sponsorblock-client.js";
+import {
+  sponsorPenalty,
+  summarizeSegments,
+  unionSeconds,
+  parseHashPrefixResponse,
+  fetchSponsorBlock,
+} from "../../extension/src/background/sponsorblock-client.js";
+import { sha256HexPrefix } from "../../extension/src/background/utils.js";
 
 const seg = (start, end, category) => ({ start, end, category, votes: 0 });
 
@@ -52,6 +59,34 @@ describe("summarizeSegments", () => {
     assert.equal(r.segmentCount, 0);
     assert.deepEqual(r.byCategory, {});
   });
+
+  test("overlapping segments are merged rather than double-counted", () => {
+    const segments = [
+      seg(10, 70, "sponsor"),
+      seg(40, 100, "selfpromo"),
+      seg(20, 50, "sponsor"),
+    ];
+    const r = summarizeSegments({ segments, duration: 200 }, 200);
+    assert.equal(r.totalSeconds, 90);
+    assert.equal(r.sponsorAdSeconds, 90);
+    assert.equal(r.byCategory.sponsor.seconds, 60);
+    assert.equal(r.byCategory.sponsor.count, 2);
+    assert.equal(r.byCategory.selfpromo.seconds, 60);
+    assert.equal(r.sponsorAdPct, 90 / 200);
+  });
+
+  test("shares clamp at 1 when segments exceed reported duration", () => {
+    const r = summarizeSegments({ segments: [seg(0, 120, "sponsor")], duration: 100 }, 100);
+    assert.equal(r.pctOfVideo, 1);
+    assert.equal(r.sponsorAdPct, 1);
+  });
+});
+
+describe("unionSeconds", () => {
+  test("merges overlapping, touching, nested and unsorted intervals", () => {
+    assert.equal(unionSeconds([]), 0);
+    assert.equal(unionSeconds([seg(50, 80, "sponsor"), seg(10, 30, "sponsor"), seg(30, 60, "sponsor")]), 70);
+  });
 });
 
 describe("sponsorPenalty", () => {
@@ -62,5 +97,45 @@ describe("sponsorPenalty", () => {
     assert.equal(sponsorPenalty(pct(90)), 4);
     assert.equal(sponsorPenalty(pct(89)), 0);
     assert.equal(sponsorPenalty(null), 0);
+  });
+});
+
+describe("hash-prefix SponsorBlock lookup", () => {
+  test("parseHashPrefixResponse keeps only requested videoIDs", () => {
+    const parsed = parseHashPrefixResponse([
+      { videoID: "otherVid000", videoDuration: 500, segments: [{ segment: [0, 20], category: "sponsor", votes: 5 }] },
+      { videoID: "targetVid01", videoDuration: 300, segments: [{ segment: [10, 40], category: "sponsor", votes: 3 }] },
+    ], ["targetVid01", "missingVid2"]);
+    assert.equal(parsed.targetVid01.duration, 300);
+    assert.equal(parsed.targetVid01.segments.length, 1);
+    assert.deepEqual(parsed.missingVid2, { segments: [], duration: null });
+    assert.equal("otherVid000" in parsed, false);
+  });
+
+  test("fetchSponsorBlock queries /api/skipSegments/<4-char-sha256> without full videoID", async () => {
+    const origFetch = globalThis.fetch;
+    const requestedUrls = [];
+    const id = "dQw4w9WgXcQ";
+    const expectedPrefix = await sha256HexPrefix(id, 4);
+    globalThis.fetch = async (url) => {
+      requestedUrls.push(url);
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return [{ videoID: id, videoDuration: 212, segments: [{ segment: [0, 18], category: "intro", votes: 10 }] }];
+        },
+      };
+    };
+    try {
+      const res = await fetchSponsorBlock([id]);
+      assert.equal(requestedUrls.length, 1);
+      assert.ok(requestedUrls[0].includes(`/api/skipSegments/${expectedPrefix}?`), requestedUrls[0]);
+      assert.equal(requestedUrls[0].includes(id), false);
+      assert.equal(res[id].segments.length, 1);
+      assert.equal(res[id].duration, 212);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 });

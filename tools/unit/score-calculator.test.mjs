@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-import { computeScore, tierFor } from "../../extension/src/background/score-calculator.js";
+import { computeScore, tierFor, parseDurationSeconds } from "../../extension/src/background/score-calculator.js";
 import { DEFAULT_THRESHOLDS, DEFAULT_WEIGHTS } from "../../extension/src/shared/constants.js";
 
 function approx(actual, expected, eps = 1e-9) {
@@ -244,5 +244,44 @@ describe("computeScore: 0-100 clamp", () => {
     // clamp in computeScore with a direct caller that passes a larger value.
     const r = score({ weights: { replayValue: 1 }, heatmapStats: { hasHeatmap: true, score: 150 } });
     assert.equal(r.score, 100);
+  });
+});
+
+describe("computeScore: hidden likes and disabled comments", () => {
+  test("null commentCount skips discussion instead of scoring 0", () => {
+    const r = score({ video: { viewCount: 10_000, likeCount: 400, commentCount: null } });
+    assert.equal(r.details.factors.discussion, null);
+    assert.ok(r.details.missing.includes("discussion"));
+    assert.equal(r.score, 70); // engagement alone, not dragged down by 0 discussion
+  });
+
+  test("null likeCount skips engagement/sentiment and does not trigger BOT_VIEW_SIGNAL", () => {
+    const r = penalized({
+      video: { viewCount: 500_000, likeCount: null, commentCount: 0 },
+      dislikeCount: 100,
+    });
+    assert.equal(r.details.factors.engagement, null);
+    assert.equal(r.details.factors.sentiment, null);
+    assert.deepEqual(reasonCodes(r), []);
+    assert.equal(r.score, 90);
+  });
+
+  test("BOT_VIEW_SIGNAL still fires when likeCount is present and commentCount is null", () => {
+    const r = penalized({ video: { viewCount: 200_000, likeCount: 50, commentCount: null } });
+    assert.deepEqual(reasonCodes(r), ["BOT_VIEW_SIGNAL"]);
+    assert.equal(r.score, 80);
+  });
+});
+
+describe("parseDurationSeconds", () => {
+  test("parses seconds, minutes, hours and multi-day ISO durations", () => {
+    assert.equal(parseDurationSeconds("PT45S"), 45);
+    assert.equal(parseDurationSeconds("PT12M34S"), 12 * 60 + 34);
+    assert.equal(parseDurationSeconds("PT1H2M3S"), 3600 + 120 + 3);
+    assert.equal(parseDurationSeconds("P1DT2H30M15S"), 86400 + 7200 + 1800 + 15);
+    assert.equal(parseDurationSeconds("P2D"), 2 * 86400);
+    assert.equal(parseDurationSeconds("PT"), null);
+    assert.equal(parseDurationSeconds("invalid"), null);
+    assert.equal(parseDurationSeconds(null), null);
   });
 });

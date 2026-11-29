@@ -26,8 +26,30 @@
   ].join(",");
 
   const TITLE_ANCHOR_IDS = new Set(["video-title-link", "video-title", "title", "channel-name", "avatar-link", "author-text", "owner-name"]);
-  const SHORTS_HREF_RE = /\/shorts\//;
-  const WATCH_HREF_RE = /\/watch\?v=([A-Za-z0-9_-]{8,})/;
+  const {
+    escapeHtml,
+    extractVideoId,
+    isShortsLink,
+    formatCount,
+    formatDuration,
+    buildSparklineHTML,
+    isMusicLikeContent,
+    realWatchTime,
+    confidenceLabel,
+    countryFlag,
+    uniqueTopics,
+    tierForScore,
+  } = globalThis.yqsUtils;
+  const {
+    SUBTITLE_FONT_STACKS,
+    computeSubtitleEdgeCSS,
+    resolveSubtitleEdgeType,
+    applySubtitleBackground,
+  } = globalThis.yqsSubtitleStyle;
+
+  function debugLog(...args) {
+    if (settings.debug) console.log(...args);
+  }
 
   const FACTOR_LABELS = {
     engagement: "Engagement",
@@ -39,8 +61,6 @@
     descriptionQuality: "Description",
   };
   const FACTOR_ORDER = ["engagement", "sentiment", "discussion", "channelPerf", "channelTrust", "replayValue", "descriptionQuality"];
-
-  console.log("[yqs] content script loaded on", location.href);
 
   // Inject the page-world heatmap extractor so we can read window.ytInitialData
   // (content scripts run in an isolated world). One-shot per document.
@@ -83,7 +103,7 @@
   let pendingHeatmapRescore = null;
 
   window.addEventListener("message", (event) => {
-    if (event.source !== window) return;
+    if (event.source !== window || event.origin !== window.location.origin) return;
     const d = event.data;
     if (!d || d.source !== "yqs-heatmap" || !d.videoId) return;
     if (extensionContextDead || !isExtensionContextValid()) return;
@@ -118,6 +138,14 @@
   // ===== Settings cache (read from chrome.storage.sync) =====
 
   let settings = {
+    enabled: true,
+    showOnHome: true,
+    showOnSearch: true,
+    showOnWatch: true,
+    showOnSidebar: true,
+    showOnChannel: true,
+    useDeArrowThumbnails: false,
+    thresholds: { green: 80, yellow: 50, orange: 30 },
     hideFilterEnabled: false,
     hideBelowScore: 40,
     hideLowConfidence: false,
@@ -154,6 +182,10 @@
     subtitleMaxWidth: 84,
     seekButtonsEnabled: true,
     seekSeconds: 5,
+    ytPalette: "system",
+    ytAccent: "default",
+    ytPaletteCustom: null,
+    applyPaletteOnYouTube: true,
   };
 
   // Pushes the user-tunable badge styling into CSS custom properties on the
@@ -174,154 +206,8 @@
     } catch {}
   }
 
-  // ===== YouTube palette injection =====
-  // Materializes the user's selected theme preset into a <style> element on
-  // <head> that overrides YouTube's --yt-spec-* design tokens. We re-import
-  // the palette catalog from shared/themes.js via a dynamic ESM-ish path:
-  // content scripts can't use static `import` so we inline the build
-  // pipeline (the catalog is small — ~30 lines of data + a builder).
-  //
-  // Inlining keeps the catalog identical to shared/themes.js. If you edit
-  // one, copy the relevant slice to the other. Single source of truth lives
-  // in shared/themes.js (used by options + popup), this is the runtime
-  // mirror so we don't pull a whole ESM loader into the content world.
-  const YQS_PALETTE_STYLE_ID = "yqs-yt-palette-override";
-  const YT_VAR_MAP_CONTENT = {
-    bg:            ["--yt-spec-base-background", "--yt-spec-general-background-a", "--yt-spec-general-background-b"],
-    surface:       ["--yt-spec-raised-background", "--yt-spec-menu-background"],
-    raised:        ["--yt-spec-additive-background", "--yt-spec-inverted-background"],
-    text:          ["--yt-spec-text-primary", "--yt-spec-text-primary-inverse"],
-    textSecondary: ["--yt-spec-text-secondary"],
-    accent:        ["--yt-spec-call-to-action", "--yt-spec-call-to-action-inverse", "--yt-spec-brand-background-primary", "--yt-spec-themed-blue"],
-    border:        ["--yt-spec-10-percent-layer", "--yt-spec-outline"],
-  };
-  const PRESETS_CONTENT = {
-    dracula:         { bg:"#282a36", surface:"#21222c", raised:"#343746", text:"#f8f8f2", textSecondary:"#bfbfbf", accent:"#bd93f9", border:"rgba(248,248,242,0.10)" },
-    nord:            { bg:"#2e3440", surface:"#3b4252", raised:"#434c5e", text:"#eceff4", textSecondary:"#d8dee9", accent:"#88c0d0", border:"rgba(236,239,244,0.10)" },
-    tokyoNight:      { bg:"#1a1b26", surface:"#16161e", raised:"#24283b", text:"#c0caf5", textSecondary:"#a9b1d6", accent:"#7aa2f7", border:"rgba(192,202,245,0.10)" },
-    catppuccinMocha: { bg:"#1e1e2e", surface:"#181825", raised:"#313244", text:"#cdd6f4", textSecondary:"#bac2de", accent:"#cba6f7", border:"rgba(205,214,244,0.10)" },
-    catppuccinLatte: { bg:"#eff1f5", surface:"#e6e9ef", raised:"#dce0e8", text:"#4c4f69", textSecondary:"#6c6f85", accent:"#8839ef", border:"rgba(76,79,105,0.12)" },
-    gruvboxDark:     { bg:"#282828", surface:"#1d2021", raised:"#3c3836", text:"#ebdbb2", textSecondary:"#d5c4a1", accent:"#d79921", border:"rgba(235,219,178,0.10)" },
-    gruvboxLight:    { bg:"#fbf1c7", surface:"#f2e5bc", raised:"#ebdbb2", text:"#3c3836", textSecondary:"#665c54", accent:"#b57614", border:"rgba(60,56,54,0.12)" },
-    solarizedDark:   { bg:"#002b36", surface:"#073642", raised:"#0a4757", text:"#fdf6e3", textSecondary:"#93a1a1", accent:"#268bd2", border:"rgba(253,246,227,0.10)" },
-    solarizedLight:  { bg:"#fdf6e3", surface:"#eee8d5", raised:"#e4dec3", text:"#073642", textSecondary:"#586e75", accent:"#268bd2", border:"rgba(7,54,66,0.12)" },
-    rosePine:        { bg:"#191724", surface:"#1f1d2e", raised:"#26233a", text:"#e0def4", textSecondary:"#908caa", accent:"#ebbcba", border:"rgba(224,222,244,0.10)" },
-    monokai:         { bg:"#272822", surface:"#1d1e19", raised:"#3e3d32", text:"#f8f8f2", textSecondary:"#cfcfc2", accent:"#f92672", border:"rgba(248,248,242,0.10)" },
-    midnight:        { bg:"#000000", surface:"#0a0a0a", raised:"#161616", text:"#ffffff", textSecondary:"#b0b0b0", accent:"#ff0033", border:"rgba(255,255,255,0.08)" },
-    sepia:           { bg:"#f4ecd8", surface:"#ede4cb", raised:"#e3d8b8", text:"#5b4636", textSecondary:"#7c6b58", accent:"#9a6a3a", border:"rgba(91,70,54,0.14)" },
-  };
-  function resolvePaletteColors() {
-    if (!settings.applyPaletteOnYouTube || !extensionEnabled()) return null;
-    const key = settings.ytPalette || "system";
-    if (key === "system") return null;
-    let colors = null;
-    if (key === "custom") {
-      const c = settings.ytPaletteCustom;
-      if (!c || typeof c !== "object") return null;
-      colors = { ...c };
-    } else {
-      const preset = PRESETS_CONTENT[key];
-      if (!preset) return null;
-      colors = { ...preset };
-    }
-    const accent = settings.ytAccent;
-    if (accent && accent !== "default") {
-      colors.accent = String(accent).replace(/\s+/g, "").toLowerCase();
-    }
-    return colors;
-  }
-  // Direct paint surfaces — YT hardcodes background-color on these instead of
-  // reading our overridden CSS vars, so we re-paint them with !important on
-  // top. Grouped by which palette slot they should pick up.
-  //
-  // bg = page canvas, surface = header/sidebar/menus, raised = cards/chips,
-  // text = primary text, accent = brand buttons.
-  const YT_PAINT_RULES = `
-    /* Page canvas */
-    html, body, ytd-app, #content.ytd-app, ytd-page-manager,
-    ytd-browse, ytd-search, ytd-watch-flexy, ytd-shorts,
-    ytd-two-column-browse-results-renderer, ytd-rich-grid-renderer,
-    ytd-section-list-renderer, ytd-item-section-renderer,
-    ytd-watch-next-secondary-results-renderer,
-    #primary.ytd-watch-flexy, #secondary.ytd-watch-flexy,
-    #columns.ytd-browse, #contents.ytd-rich-grid-renderer,
-    tp-yt-app-drawer #contentContainer, tp-yt-app-drawer #scrim {
-      background-color: var(--yqs-yt-bg) !important;
-      color: var(--yqs-yt-text) !important;
-    }
-
-    /* Header / sidebar / menus / overlay surfaces */
-    ytd-masthead, #masthead, #masthead-container, #frosted-glass.ytd-app,
-    ytd-mini-guide-renderer, ytd-guide-renderer, #guide-content,
-    tp-yt-app-drawer, tp-yt-app-drawer #contentContainer.tp-yt-app-drawer,
-    ytd-popup-container, tp-yt-paper-dialog, ytd-multi-page-menu-renderer,
-    ytd-menu-popup-renderer, tp-yt-paper-listbox, ytd-engagement-panel-section-list-renderer,
-    ytd-comments, #comments, ytd-comments-header-renderer {
-      background-color: var(--yqs-yt-surface) !important;
-      color: var(--yqs-yt-text) !important;
-    }
-
-    /* Raised surfaces — chips, cards, hover states, inputs */
-    yt-chip-cloud-chip, ytd-feed-filter-chip-bar-renderer yt-chip-cloud-chip,
-    ytd-rich-item-renderer #dismissible, ytd-video-renderer,
-    ytd-compact-video-renderer, ytd-playlist-renderer,
-    ytd-comment-thread-renderer, ytd-comment-renderer,
-    ytd-watch-metadata, #above-the-fold.ytd-watch-metadata,
-    ytd-merch-shelf-renderer, ytd-shelf-renderer,
-    #search-input, ytd-searchbox #container.ytd-searchbox {
-      background-color: var(--yqs-yt-raised) !important;
-      color: var(--yqs-yt-text) !important;
-    }
-
-    /* Text — primary + secondary */
-    .ytd-app, ytd-rich-item-renderer, #video-title, .title.ytd-watch-metadata,
-    yt-formatted-string, yt-attributed-string, .ytd-channel-name,
-    #channel-name a, #text.ytd-channel-name a {
-      color: var(--yqs-yt-text) !important;
-    }
-    #metadata-line, .ytd-video-meta-block, #subscribers,
-    .ytd-comment-renderer #header-author,
-    #info.ytd-watch-metadata, .ytd-watch-info-text {
-      color: var(--yqs-yt-text-secondary) !important;
-    }
-
-    /* Accent — brand/CTA buttons */
-    ytd-button-renderer.style-primary[is-paper-button] tp-yt-paper-button,
-    ytd-button-renderer.style-primary tp-yt-paper-button,
-    yt-button-renderer.style-primary tp-yt-paper-button,
-    .ytSubscribeButtonViewModelSubscribeButton,
-    yt-spec-button-shape-next[data-style="brand"] button,
-    ytd-mini-subscribe-button-renderer {
-      background-color: var(--yqs-yt-accent) !important;
-      color: var(--yqs-yt-bg) !important;
-    }
-  `;
-
   function applyYtPalette() {
-    const existing = document.getElementById(YQS_PALETTE_STYLE_ID);
-    const colors = resolvePaletteColors();
-    if (!colors) {
-      if (existing) existing.remove();
-      return;
-    }
-    const lines = [":root {"];
-    for (const [slot, value] of Object.entries(colors)) {
-      const vars = YT_VAR_MAP_CONTENT[slot];
-      if (!vars) continue;
-      for (const v of vars) lines.push(`  ${v}: ${value} !important;`);
-    }
-    for (const [slot, value] of Object.entries(colors)) {
-      // Use camelCase → kebab for textSecondary so CSS selectors stay readable.
-      const tokenName = slot === "textSecondary" ? "text-secondary" : slot;
-      lines.push(`  --yqs-yt-${tokenName}: ${value};`);
-    }
-    lines.push("}");
-    lines.push(YT_PAINT_RULES);
-    const css = lines.join("\n");
-    const target = existing || document.createElement("style");
-    target.id = YQS_PALETTE_STYLE_ID;
-    target.textContent = css;
-    if (!existing) (document.head || document.documentElement).appendChild(target);
+    globalThis.yqsPalette.applyYtPalette(settings, extensionEnabled());
   }
   const yqsHiddenCards = new Set();
   const WATCHED_CLASS = "yqs-card-watched-hidden";
@@ -330,7 +216,6 @@
   const TOP3_ATTR = "data-yqs-top3";
   const TOP3_MIN_SCORE = 70;
   const TOP3_COUNT = 3;
-  const SKIPPABLE_SB_CATEGORIES = ["sponsor", "selfpromo", "intro", "outro", "interaction", "preview", "filler"];
   // Categories that the player-bar auto-skip toggle will jump past when enabled.
   // Intentionally narrow: paid sponsor reads + creator self-promo (membership,
   // Patreon, merch). Intros/outros/recaps stay watchable — many viewers value
@@ -356,6 +241,12 @@
     document.querySelectorAll("." + WATCH_PANEL_CLASS
       + ", .yqs-autoskip-btn, .yqs-valleyspeed-btn, .yqs-subtitle-btn, .yqs-seek-btn")
       .forEach((el) => el.remove());
+    if (playerResizeObserver) {
+      try { playerResizeObserver.disconnect(); } catch {}
+      playerResizeObserver = null;
+    }
+    if (tooltipEl) tooltipEl.removeAttribute("data-visible");
+    if (channelCardEl) channelCardEl.removeAttribute("data-visible");
     clearSponsorTimeline();
     lastWatchId = null;
   }
@@ -381,6 +272,7 @@
 
   function removeAllBadges() {
     document.querySelectorAll("." + BADGE_CLASS).forEach((badge) => {
+      untrackBadgeVisibility(badge);
       const link = badge.parentElement;
       const card = findCardContainer(badge);
       if (card) {
@@ -393,6 +285,7 @@
       }
       badge.remove();
     });
+    visibleBadges.clear();
     pendingBadges.clear();
     restoreAllDearrowThumbnails();  // they come with the score behind the badge
   }
@@ -442,8 +335,57 @@
     document.querySelectorAll(".yqs-autoskip-btn").forEach(updateAutoSkipButtonState);
     document.querySelectorAll(".yqs-valleyspeed-btn").forEach(updateValleyButtonState);
     document.querySelectorAll(".yqs-subtitle-btn").forEach(updateSubtitleButtonState);
+    syncWatchPanelSubtitleControls();
     updateSeekButtonLabels();
     ensureSeekButtons();
+  }
+
+  // Serialized, context-guarded settings writer for content-script controls
+  // (panel collapse, player toolbar toggles, subtitle drag/size). Prevents
+  // overlapping read-modify-write races and uncaught invalidated-context throws.
+  let settingWriteQueue = Promise.resolve();
+  function patchSetting(partial) {
+    if (!isExtensionContextValid()) return;
+    settingWriteQueue = settingWriteQueue
+      .then(() => new Promise((resolve) => {
+        if (!isExtensionContextValid()) { resolve(); return; }
+        try {
+          chrome.storage.sync.get("yqs_settings", (res) => {
+            const getErr = chrome.runtime.lastError;
+            if (getErr) {
+              if (isContextInvalidatedError(getErr)) markExtensionContextDead(getErr.message);
+              resolve();
+              return;
+            }
+            const cur = res?.yqs_settings || {};
+            try {
+              chrome.storage.sync.set({ yqs_settings: { ...cur, ...partial } }, () => {
+                const setErr = chrome.runtime.lastError;
+                if (setErr && isContextInvalidatedError(setErr)) markExtensionContextDead(setErr.message);
+                resolve();
+              });
+            } catch (err) {
+              if (isContextInvalidatedError(err)) markExtensionContextDead(err.message);
+              resolve();
+            }
+          });
+        } catch (err) {
+          if (isContextInvalidatedError(err)) markExtensionContextDead(err.message);
+          resolve();
+        }
+      }))
+      .catch(() => {});
+  }
+
+  function syncWatchPanelSubtitleControls() {
+    const size = Number(settings.subtitleFontSize) || 24;
+    const on = !!settings.subtitleEnabled;
+    document.querySelectorAll(".yqs-wp-sub-size").forEach((el) => {
+      el.textContent = size + "px";
+    });
+    document.querySelectorAll('.yqs-wp-subtitle [data-yqs-sub-action="toggle"]').forEach((btn) => {
+      btn.textContent = on ? "AÇIK" : "KAPALI";
+    });
   }
 
   // blockedChannels / favoriteChannels live in their own sync chunks
@@ -452,6 +394,9 @@
   function applyStoredSettings(stored) {
     const { blockedChannels, favoriteChannels, ...rest } = stored || {};
     Object.assign(settings, rest);
+    if (stored?.thresholds) {
+      settings.thresholds = { green: 80, yellow: 50, orange: 30, ...stored.thresholds };
+    }
   }
 
   // Mirrors isChannelListKey in shared/channel-lists.js.
@@ -481,13 +426,16 @@
     }
   }
 
+  let settingsReady = false;
   chrome.storage.sync.get("yqs_settings", (res) => {
+    settingsReady = true;
     applyStoredSettings(res?.yqs_settings);
     applyBadgeStyle();
     applyYtPalette();
     applySubtitleStateFromSettings();
     reapplyAllFiltersOnAll();
     loadChannelLists();
+    startMainObserver();
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "sync") return;
@@ -513,10 +461,7 @@
   function toggleWatchPanelCollapsed() {
     const next = !settings.watchPanelCollapsed;
     settings.watchPanelCollapsed = next;
-    chrome.storage.sync.get("yqs_settings", (res) => {
-      const current = res?.yqs_settings || {};
-      chrome.storage.sync.set({ yqs_settings: { ...current, watchPanelCollapsed: next } });
-    });
+    patchSetting({ watchPanelCollapsed: next });
     applyWatchPanelCollapse();
   }
 
@@ -550,18 +495,6 @@
     else if (action === "pos-mid") setSubtitlePosition("mid");
     else if (action === "pos-bot") setSubtitlePosition("bot");
   }, true);
-
-  // ===== Utilities =====
-
-  function escapeHtml(str) {
-    if (str === null || str === undefined) return "";
-    return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
 
   // ===== Extension-context guard =====
   // When the user reloads the extension in chrome://extensions, every existing
@@ -611,150 +544,6 @@
     banner.querySelector(".yqs-stale-reload").addEventListener("click", () => location.reload());
     banner.querySelector(".yqs-stale-close").addEventListener("click", () => banner.remove());
     (document.body || document.documentElement).appendChild(banner);
-  }
-
-  function extractVideoId(href) {
-    if (!href) return null;
-    const m = href.match(WATCH_HREF_RE);
-    return m ? m[1] : null;
-  }
-
-  function formatCount(n) {
-    if (n === null || n === undefined || isNaN(n)) return "—";
-    if (n >= 1e9) return (n / 1e9).toFixed(1) + "B";
-    if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
-    if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
-    return String(n);
-  }
-
-  function formatDuration(sec) {
-    if (!sec || isNaN(sec)) return null;
-    const h = Math.floor(sec / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    const s = sec % 60;
-    if (h > 0) return `${h}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
-    return `${m}:${String(s).padStart(2,"0")}`;
-  }
-
-  // Inline SVG sparkline for the channel hover card. Fixed 0–100 vertical
-  // range so cross-channel comparisons look consistent. Color = trend slope.
-  function buildSparklineHTML(values) {
-    if (!Array.isArray(values) || values.length < 2) return "";
-    const w = 92, h = 22;
-    const n = values.length;
-    const step = w / (n - 1);
-    const pts = values.map((v, i) => {
-      const x = (i * step).toFixed(1);
-      const y = (h - (Math.max(0, Math.min(100, v)) / 100) * h).toFixed(1);
-      return `${x},${y}`;
-    }).join(" ");
-    const last = values[n - 1];
-    const lastY = (h - (Math.max(0, Math.min(100, last)) / 100) * h).toFixed(1);
-    const slope = values[n - 1] - values[0];
-    const stroke = slope > 5 ? "#4ad167" : slope < -5 ? "#ef6755" : "#bbb";
-    const title = `Son ${n} skor: ${values.join(" → ")}`;
-    return `
-      <svg class="yqs-cc-spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeHtml(title)}">
-        <title>${escapeHtml(title)}</title>
-        <polyline points="${pts}" fill="none" stroke="${stroke}" stroke-width="1.5" stroke-linejoin="round"/>
-        <circle cx="${w}" cy="${lastY}" r="2.2" fill="${stroke}"/>
-      </svg>
-    `;
-  }
-
-  // Heuristic: is this video "music-like" (music video, concert, lyric video,
-  // live album, etc.) where uniform 1× playback is the desired experience?
-  // Valley auto-speed would butcher musical structure, so we suppress it.
-  //
-  // Signals (both already in cache, no extra API calls):
-  //   1. videoCategoryId === "10" → YouTube's official "Music" category. ~98%
-  //      reliable; creators select this when uploading.
-  //   2. Any video/channel topic URL containing "music" or "concert" — catches
-  //      videos creators miscategorized as People & Blogs / Entertainment.
-  //
-  // False-positive cost is low: user can still manually speed up via YT's own
-  // playback menu. False-negative cost is mild annoyance + a YT menu reset.
-  function isMusicLikeContent(data) {
-    if (!data) return false;
-    if (data?.details?.categoryId === "10") return true;
-    const topics = [
-      ...(data.videoTopics || []),
-      ...(data.channelTopics || []),
-    ];
-    for (const t of topics) {
-      if (typeof t !== "string") continue;
-      // Wikipedia topic URLs like /wiki/Music, /wiki/Pop_music, /wiki/Concert,
-      // /wiki/Hip_hop_music, /wiki/Music_video, /wiki/Live_album.
-      if (/\/wiki\/[^?#]*[Mm]usic/.test(t)) return true;
-      if (/\/wiki\/Concert(_|$)/.test(t)) return true;
-    }
-    return false;
-  }
-
-  // Computes the "real" watch time after stripping SponsorBlock segments that
-  // a viewer would normally skip (sponsor reads, intros, outros, interaction
-  // begs, recaps, filler). Music-offtopic stays in — in non-music videos it
-  // often is content. Returns null when nothing meaningful would be saved.
-  function realWatchTime(durSec, sb) {
-    if (!durSec || durSec <= 0) return null;
-    if (!sb || !sb.byCategory) return null;
-    let skip = 0;
-    for (const cat of SKIPPABLE_SB_CATEGORIES) {
-      skip += sb.byCategory[cat]?.seconds || 0;
-    }
-    if (skip < 10) return null;
-    const real = Math.max(0, durSec - skip);
-    return { realSec: Math.round(real), savedSec: Math.round(skip) };
-  }
-
-  function confidenceLabel(tier) {
-    return tier === "high" ? "Yüksek güven"
-      : tier === "medium" ? "Orta güven"
-      : tier === "low" ? "Düşük güven" : "Güven bilinmiyor";
-  }
-
-  function countryFlag(code) {
-    if (!code || typeof code !== "string" || code.length !== 2) return "";
-    const c = code.toUpperCase();
-    if (!/^[A-Z]{2}$/.test(c)) return "";
-    const A = 0x1F1E6;
-    try {
-      return String.fromCodePoint(A + c.charCodeAt(0) - 65, A + c.charCodeAt(1) - 65);
-    } catch {
-      return "";
-    }
-  }
-
-  function parseTopicUrl(url) {
-    if (!url || typeof url !== "string") return null;
-    const m = url.match(/\/wiki\/([^/?#]+)/);
-    if (!m) return null;
-    try {
-      const decoded = decodeURIComponent(m[1]);
-      return decoded.replace(/_/g, " ").replace(/\s+\([^)]*\)\s*$/, "").trim();
-    } catch {
-      return null;
-    }
-  }
-
-  function uniqueTopics(urls, limit = 3) {
-    if (!Array.isArray(urls) || urls.length === 0) return [];
-    const seen = new Set();
-    const out = [];
-    for (const u of urls) {
-      const name = parseTopicUrl(u);
-      if (!name) continue;
-      const key = name.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(name);
-      if (out.length >= limit) break;
-    }
-    return out;
-  }
-
-  function isShortsLink(anchor) {
-    return SHORTS_HREF_RE.test(anchor.getAttribute("href") || "");
   }
 
   // Skip thumbnails that are far outside the viewport. Long YouTube feeds can
@@ -1057,6 +846,7 @@
   }
 
   document.addEventListener("mouseover", (e) => {
+    if (!extensionEnabled()) return;
     const badge = e.target.closest("." + BADGE_CLASS);
     if (!badge) return;
     showTooltip(badge);
@@ -1077,7 +867,10 @@
       return anchor.querySelector(":scope > ." + BADGE_CLASS);
     }
     const existing = anchor.querySelector(":scope > ." + BADGE_CLASS);
-    if (existing) existing.remove();
+    if (existing) {
+      untrackBadgeVisibility(existing);
+      existing.remove();
+    }
 
     const badge = document.createElement("div");
     badge.className = BADGE_CLASS;
@@ -1086,6 +879,7 @@
     const cs = getComputedStyle(anchor);
     if (cs.position === "static") anchor.style.position = "relative";
     anchor.appendChild(badge);
+    trackBadgeVisibility(badge);
 
     anchor.setAttribute(BADGE_ATTR, videoId);
     return badge;
@@ -1167,7 +961,7 @@
     const toFetch = [];
 
     if (!scanLogged) {
-      console.log("[yqs] first scan:", links.length, "thumbnail link(s) found");
+      debugLog("[yqs] first scan:", links.length, "thumbnail link(s) found");
       scanLogged = true;
     }
 
@@ -1188,7 +982,14 @@
       const previousId = link.getAttribute(BADGE_ATTR);
       if (previousId === videoId) {
         const badge = link.querySelector(":scope > ." + BADGE_CLASS);
-        if (badge && badge.getAttribute(BADGE_STATE_ATTR) === "data") continue;
+        if (badge && badge.getAttribute(BADGE_STATE_ATTR) === "data") {
+          // Retry DeArrow thumbnail swap once YouTube lazy-loads the <img> src.
+          const altThumb = badge.__yqsData?.details?.dearrow?.alternativeThumbnail;
+          if (settings.useDeArrowThumbnails && altThumb) {
+            applyDearrowThumbnail(badge, videoId, altThumb);
+          }
+          continue;
+        }
         if (badge && badge.getAttribute(BADGE_STATE_ATTR) === "loading") continue;
       }
       const badge = ensureBadge(link, videoId);
@@ -1201,7 +1002,7 @@
 
     if (toFetch.length > 0) {
       const unique = [...new Set(toFetch)];
-      console.log("[yqs] requesting scores for", unique.length, "video(s)");
+      debugLog("[yqs] requesting scores for", unique.length, "video(s)");
       for (let i = 0; i < unique.length; i += MAX_BATCH_PER_REQUEST) {
         requestScores(unique.slice(i, i + MAX_BATCH_PER_REQUEST));
       }
@@ -1344,11 +1145,34 @@
   }
 
   // ===== Top-3 in-viewport highlight =====
-  // After every score arrival or scroll, walk all badges, pick the highest-
-  // scoring (and trustworthy) cards currently in viewport, and mark them so
-  // CSS draws an attention outline. Recomputed on scroll so the highlight
-  // tracks the user's actual visible window — answers "the best video I can
-  // see right now" rather than "the best video in the whole feed".
+  // Track badges inside the viewport via IntersectionObserver so scroll-driven
+  // recomputation avoids calling getBoundingClientRect() on every off-screen
+  // badge in long feeds.
+
+  const visibleBadges = new Set();
+  const badgeIntersectionObserver = typeof IntersectionObserver === "function"
+    ? new IntersectionObserver((entries) => {
+      let changed = false;
+      for (const entry of entries) {
+        const badge = entry.target;
+        if (entry.isIntersecting && document.body.contains(badge)) {
+          if (!visibleBadges.has(badge)) { visibleBadges.add(badge); changed = true; }
+        } else if (visibleBadges.delete(badge)) {
+          changed = true;
+        }
+      }
+      if (changed) scheduleTop3Recompute();
+    }, { threshold: 0 })
+    : null;
+
+  function trackBadgeVisibility(badge) {
+    if (badgeIntersectionObserver && badge) badgeIntersectionObserver.observe(badge);
+  }
+
+  function untrackBadgeVisibility(badge) {
+    visibleBadges.delete(badge);
+    if (badgeIntersectionObserver && badge) badgeIntersectionObserver.unobserve(badge);
+  }
 
   let top3Timer = null;
   function scheduleTop3Recompute() {
@@ -1371,9 +1195,15 @@
       clearAllTop3();
       return;
     }
+    const useObserved = badgeIntersectionObserver && visibleBadges.size > 0;
+    const pool = useObserved ? visibleBadges : document.querySelectorAll("." + BADGE_CLASS);
     const vh = window.innerHeight;
     const candidates = [];
-    document.querySelectorAll("." + BADGE_CLASS).forEach((badge) => {
+    pool.forEach((badge) => {
+      if (!document.body.contains(badge)) {
+        visibleBadges.delete(badge);
+        return;
+      }
       const data = badge.__yqsData;
       if (!data || data.score === null || data.score === undefined) return;
       if (data.error || data.unscorable) return;
@@ -1385,9 +1215,11 @@
       if (card && (card.classList.contains(HIDDEN_CLASS)
         || card.classList.contains(BLOCKED_CLASS)
         || card.classList.contains(WATCHED_CLASS))) return;
-      const rect = link.getBoundingClientRect();
-      if (rect.bottom < 0 || rect.top > vh) return;
-      if (rect.width < 100 || rect.height < 60) return;
+      if (!useObserved) {
+        const rect = link.getBoundingClientRect();
+        if (rect.bottom < 0 || rect.top > vh) return;
+        if (rect.width < 100 || rect.height < 60) return;
+      }
       candidates.push({ link, score: data.score });
     });
     candidates.sort((a, b) => b.score - a.score);
@@ -1998,7 +1830,7 @@
           lastAutoSkipSeg = seg;
           const label = SB_LABELS[seg.category] || seg.category;
           const dur = Math.round(seg.end - seg.start);
-          console.log(`[yqs] auto-skipped ${label} (${dur}sn)`);
+          debugLog(`[yqs] auto-skipped ${label} (${dur}sn)`);
         }
         return;
       }
@@ -2053,10 +1885,7 @@
   function toggleAutoSkip() {
     const next = !settings.autoSkipSponsorSegments;
     settings.autoSkipSponsorSegments = next;
-    chrome.storage.sync.get("yqs_settings", (res) => {
-      const cur = res?.yqs_settings || {};
-      chrome.storage.sync.set({ yqs_settings: { ...cur, autoSkipSponsorSegments: next } });
-    });
+    patchSetting({ autoSkipSponsorSegments: next });
     document.querySelectorAll(".yqs-autoskip-btn").forEach(updateAutoSkipButtonState);
     if (next) {
       // Re-attach handler in case the video element changed since last tick.
@@ -2097,7 +1926,7 @@
   // to direct video.playbackRate write if the bridge isn't responsive.
   function setPlaybackRateViaBridge(rate) {
     try {
-      window.postMessage({ source: "yqs-player", cmd: "setRate", rate }, "*");
+      window.postMessage({ source: "yqs-player", cmd: "setRate", rate }, window.location.origin);
     } catch (_e) { /* ignore */ }
     // Belt + suspenders: also set the video element directly. Cheap, and
     // ensures the actual playback changes even if the bridge dropped the
@@ -2188,11 +2017,11 @@
         setPlaybackRateViaBridge(boost);
         if (valleyLastSeg !== active) {
           valleyLastSeg = active;
-          console.log(`[yqs] valley boost: ${current}× → ${boost}× for ${active.endSec - active.startSec}sn (${active.startSec}→${active.endSec})`);
+          debugLog(`[yqs] valley boost: ${current}× → ${boost}× for ${active.endSec - active.startSec}sn (${active.startSec}→${active.endSec})`);
         }
       } else if (valleyLastSeg !== active) {
         valleyLastSeg = active;
-        console.log(`[yqs] valley entered but current ${current}× already ≥ boost ${boost}× — no change`);
+        debugLog(`[yqs] valley entered but current ${current}× already ≥ boost ${boost}× — no change`);
       }
     } else if (!active && valleyInside) {
       // Outside valley → snap to normal rate, never slower.
@@ -2205,10 +2034,7 @@
   function toggleValleyAutoSpeed() {
     const next = !settings.valleyAutoSpeedEnabled;
     settings.valleyAutoSpeedEnabled = next;
-    chrome.storage.sync.get("yqs_settings", (res) => {
-      const cur = res?.yqs_settings || {};
-      chrome.storage.sync.set({ yqs_settings: { ...cur, valleyAutoSpeedEnabled: next } });
-    });
+    patchSetting({ valleyAutoSpeedEnabled: next });
     document.querySelectorAll(".yqs-valleyspeed-btn").forEach(updateValleyButtonState);
     if (next) {
       attachValleyListener();
@@ -2226,10 +2052,7 @@
     const r = Number(rate);
     if (!Number.isFinite(r) || r < VALLEY_MIN_RATE || r > 4) return;
     settings[key] = r;
-    chrome.storage.sync.get("yqs_settings", (res) => {
-      const cur = res?.yqs_settings || {};
-      chrome.storage.sync.set({ yqs_settings: { ...cur, [key]: r } });
-    });
+    patchSetting({ [key]: r });
     document.querySelectorAll(".yqs-valleyspeed-btn").forEach(updateValleyButtonState);
   }
 
@@ -2364,13 +2187,9 @@
   function toggleSubtitleEnabled() {
     const next = !settings.subtitleEnabled;
     settings.subtitleEnabled = next;
-    try {
-      chrome.storage.sync.get("yqs_settings", (res) => {
-        const cur = res?.yqs_settings || {};
-        chrome.storage.sync.set({ yqs_settings: { ...cur, subtitleEnabled: next } });
-      });
-    } catch {}
+    patchSetting({ subtitleEnabled: next });
     applySubtitleStateFromSettings();
+    syncWatchPanelSubtitleControls();
     document.querySelectorAll(".yqs-subtitle-btn").forEach(updateSubtitleButtonState);
   }
 
@@ -2464,12 +2283,8 @@
     if (next === current) return;
     settings.subtitleFontSize = next;
     applySubtitleStyle();
-    try {
-      chrome.storage.sync.get("yqs_settings", (res) => {
-        const cur = res?.yqs_settings || {};
-        chrome.storage.sync.set({ yqs_settings: { ...cur, subtitleFontSize: next } });
-      });
-    } catch {}
+    syncWatchPanelSubtitleControls();
+    patchSetting({ subtitleFontSize: next });
   }
 
   function setSubtitlePosition(preset) {
@@ -2482,12 +2297,7 @@
     if (!pos) return;
     settings.subtitlePosition = pos;
     applySubtitlePosition();
-    try {
-      chrome.storage.sync.get("yqs_settings", (res) => {
-        const cur = res?.yqs_settings || {};
-        chrome.storage.sync.set({ yqs_settings: { ...cur, subtitlePosition: pos } });
-      });
-    } catch {}
+    patchSetting({ subtitlePosition: pos });
   }
 
   function findProgressBar() {
@@ -2598,7 +2408,7 @@
       : "";
 
     const avg = info.averageScore;
-    const tierFor = (s) => s == null ? "gray" : s >= 75 ? "green" : s >= 55 ? "yellow" : s >= 35 ? "orange" : "red";
+    const tierFor = (s) => tierForScore(s, settings.thresholds);
     const avgTier = tierFor(avg);
 
     const replayAvg = info.replayAverage;
@@ -2703,6 +2513,7 @@
   }
 
   document.addEventListener("mouseover", (e) => {
+    if (!extensionEnabled()) return;
     const link = e.target.closest("a[href^='/@'], a[href*='/channel/']");
     if (!link) return;
     if (link.closest("." + BADGE_CLASS + ", #yqs-tooltip, #yqs-channel-card, ." + WATCH_PANEL_CLASS)) return;
@@ -2749,53 +2560,9 @@
   }, true);
 
   // ===== Custom subtitle overlay =====
-  // We read YouTube's live caption text from .ytp-caption-segment via a
-  // MutationObserver, mirror it into our own positioned overlay element on
-  // top of #movie_player, and hide YT's native caption surface with a
-  // dynamically-injected CSS rule. Position is normalized {x, y} ∈ [0, 1]
-  // relative to the player rect so it survives resize / fullscreen toggles.
-
-  // Font stacks are deliberately webfont-free — every fallback is either an
-  // OS-installed font or a CSS generic. No network fetch, no FOUT, no risk
-  // of a CDN outage breaking subtitles. Order in each stack:
-  //   1. Best modern option (may be missing on older OSes)
-  //   2. Cross-platform mainstream
-  //   3. Legacy fallback
-  //   4. Generic family
-  // Reference: <https://modernfontstacks.com/> + OS-default research.
-  const SUBTITLE_FONT_STACKS = {
-    // Native UI font for whichever OS the user is on — minimum visual surprise.
-    system: "-apple-system, BlinkMacSystemFont, 'Segoe UI Variable', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
-
-    // Modern geometric sans — clean, neutral, excellent at all sizes.
-    sans: "'Inter', 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
-
-    // Humanist sans — warmer, more readable for long captions.
-    humanist: "Lato, 'Avenir Next', Avenir, 'Segoe UI', 'Trebuchet MS', Verdana, sans-serif",
-
-    // Neo-grotesque — Helvetica-family, the classic broadcast subtitle look.
-    neogrotesque: "'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif",
-
-    // Serif — Georgia is widely deployed and reads exceptionally well at TV
-    // distances; Cambria is the Windows-era equivalent.
-    serif: "Georgia, Cambria, 'Iowan Old Style', 'Times New Roman', Times, serif",
-
-    // Monospace — useful for code/tech content captions.
-    mono: "'JetBrains Mono', 'Cascadia Mono', 'SF Mono', Consolas, Menlo, 'Courier New', monospace",
-
-    // Condensed — tighter horizontal space, good for narrow viewports.
-    condensed: "'Arial Narrow', 'Roboto Condensed', 'Liberation Sans Narrow', Tahoma, sans-serif",
-
-    // Rounded — friendly, soft. SF Pro Rounded ships with macOS/iOS;
-    // ui-rounded is a generic the browser maps to whatever OS rounded is.
-    rounded: "'SF Pro Rounded', ui-rounded, Quicksand, Nunito, Comfortaa, 'Segoe UI', sans-serif",
-
-    // Accessibility — Verdana was designed for low-resolution displays and
-    // has unusually clear letterforms (distinct l/I/1, c/e). Atkinson
-    // Hyperlegible is its modern accessibility-focused descendant — if the
-    // user happens to have it installed, it wins. Otherwise Verdana.
-    accessible: "'Atkinson Hyperlegible', Verdana, 'DejaVu Sans', Tahoma, Geneva, sans-serif",
-  };
+  // Typography, edge CSS, and background rendering live in subtitle-style.js
+  // (shared with options.js). This section owns the DOM overlay, drag, and
+  // MutationObserver mirroring live captions from .ytp-caption-segment.
   const SUBTITLE_SUPPRESS_ID = "yqs-cc-suppress";
 
   let subtitleOverlay = null;
@@ -2973,12 +2740,6 @@
     subtitleOverlay.dataset.lastText = "__hint_" + nextHint + "__";
   }
 
-  function hexToRgba(hex, alpha) {
-    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
-    if (!m) return `rgba(0, 0, 0, ${alpha})`;
-    return `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${alpha})`;
-  }
-
   // Clamps a position value to the player area minus a tiny margin so the
   // overlay can't be dragged out of sight entirely.
   function clampPos(v) {
@@ -3013,74 +2774,6 @@
     const y = clampPos(pos.y ?? 0.88);
     subtitleOverlay.style.left = (x * 100) + "%";
     subtitleOverlay.style.top = (y * 100) + "%";
-  }
-
-  // Computes textShadow CSS for the chosen edge effect. Pure function —
-  // exposed as a top-level helper so it's directly smoke-testable + reused
-  // by the options live preview.
-  function computeSubtitleEdgeCSS(type, color, size) {
-    const c = /^#[0-9a-f]{6}$/i.test(color) ? color : "#000000";
-    const s = Math.max(0, Math.min(8, Number(size) || 2));
-    switch (type) {
-      case "none":
-        return "none";
-      case "thin-outline": {
-        // Crisp ~1px ring via 8 directional 0-blur shadows. Netflix look.
-        const o = Math.max(1, Math.round(s * 0.6));
-        return [
-          `${o}px 0 0 ${c}`, `-${o}px 0 0 ${c}`,
-          `0 ${o}px 0 ${c}`, `0 -${o}px 0 ${c}`,
-          `${o}px ${o}px 0 ${c}`, `-${o}px -${o}px 0 ${c}`,
-          `${o}px -${o}px 0 ${c}`, `-${o}px ${o}px 0 ${c}`,
-        ].join(", ");
-      }
-      case "thick-outline": {
-        // Multi-ring offset stack for a clean heavy stroke (anime fansub).
-        const o = Math.max(1, Math.round(s));
-        const shadows = [];
-        for (let r = 1; r <= o; r++) {
-          shadows.push(
-            `${r}px 0 0 ${c}`, `-${r}px 0 0 ${c}`,
-            `0 ${r}px 0 ${c}`, `0 -${r}px 0 ${c}`,
-            `${r}px ${r}px 0 ${c}`, `-${r}px -${r}px 0 ${c}`,
-            `${r}px -${r}px 0 ${c}`, `-${r}px ${r}px 0 ${c}`,
-          );
-        }
-        return shadows.join(", ");
-      }
-      case "drop-shadow": {
-        // Soft offset shadow — cinematic readability standard.
-        const o = Math.max(1, Math.round(s));
-        return `${o}px ${o}px ${Math.round(o * 1.5)}px ${c}, 0 0 ${o * 2}px ${hexToRgba(c, 0.5)}`;
-      }
-      case "glow": {
-        // Multi-blur halo. Works great with bright text + transparent bg.
-        const o = Math.max(2, s * 2);
-        return `0 0 ${o}px ${c}, 0 0 ${o * 2}px ${c}, 0 0 ${o * 3}px ${hexToRgba(c, 0.6)}`;
-      }
-      case "dual-shadow": {
-        // Two-layer offset for depth — newspaper / poster style.
-        const o = Math.max(1, Math.round(s));
-        return `${o}px ${o}px 0 ${c}, ${o * 2}px ${o * 2}px ${o}px ${hexToRgba(c, 0.5)}`;
-      }
-      case "engraved": {
-        // 3D inset: white highlight on top, dark shadow on bottom.
-        const o = Math.max(1, Math.round(s * 0.5));
-        return `0 -${o}px 0 rgba(255,255,255,0.40), 0 ${o}px 0 ${c}`;
-      }
-      default:
-        return "none";
-    }
-  }
-
-  // Resolves edgeType respecting backward compat with the legacy
-  // subtitleShadow boolean: if user had explicitly disabled the old shadow
-  // toggle AND hasn't customized the new edgeType (still at default), treat
-  // as "none" so behavior matches their old preference.
-  function resolveSubtitleEdgeType(settings) {
-    let t = settings.subtitleEdgeType || "drop-shadow";
-    if (settings.subtitleShadow === false && t === "drop-shadow") t = "none";
-    return t;
   }
 
   function applySubtitleStyle() {
@@ -3121,86 +2814,6 @@
 
     applySubtitleBackground(o, style, bgColor, bgOp);
     applySubtitlePosition();
-  }
-
-  // Applies the chosen background style (solid box / pill / line / glass /
-  // gradient / outlined / floor-shadow). Each style writes a coherent set
-  // of background + padding + border-radius + filter + border + boxShadow
-  // properties — and resets the others it doesn't use so re-applying
-  // doesn't leave stale styling from a previous selection.
-  function applySubtitleBackground(o, style, bgColor, bgOp) {
-    // Reset properties any of the styles might set, so switching is clean.
-    o.style.background = "transparent";
-    o.style.padding = "0";
-    o.style.borderRadius = "0";
-    o.style.border = "0";
-    o.style.boxShadow = "none";
-    o.style.backdropFilter = "none";
-    o.style.webkitBackdropFilter = "none";
-
-    switch (style) {
-      case "line":
-        // No bg, no padding — pure text on video.
-        return;
-
-      case "pill":
-        o.style.background = hexToRgba(bgColor, bgOp);
-        o.style.padding = "4px 14px";
-        o.style.borderRadius = "999px";
-        return;
-
-      case "glass": {
-        // Translucent + backdrop-filter blur. Apple/iOS material look.
-        // The bgColor controls hue, opacity stays low (≤0.5) so blur is
-        // the dominant visual — looks unprofessional otherwise.
-        const cappedOp = Math.min(0.5, bgOp);
-        o.style.background = hexToRgba(bgColor, cappedOp);
-        o.style.padding = "8px 16px";
-        o.style.borderRadius = "12px";
-        o.style.backdropFilter = "blur(14px) saturate(180%)";
-        o.style.webkitBackdropFilter = "blur(14px) saturate(180%)";
-        o.style.border = `1px solid ${hexToRgba(bgColor, Math.min(0.35, bgOp + 0.1))}`;
-        return;
-      }
-
-      case "gradient": {
-        // Vertical fade — darker on top, fading toward transparent at bottom.
-        // Reads as "subtitle is grounded in the bottom of frame" cinematically.
-        o.style.background = `linear-gradient(180deg, ${hexToRgba(bgColor, bgOp)} 0%, ${hexToRgba(bgColor, bgOp * 0.6)} 100%)`;
-        o.style.padding = "8px 18px";
-        o.style.borderRadius = "8px";
-        return;
-      }
-
-      case "outlined": {
-        // Transparent fill + 2px colored border. Sharp, minimalist.
-        o.style.background = "transparent";
-        o.style.padding = "5px 12px";
-        o.style.borderRadius = "6px";
-        o.style.border = `2px solid ${hexToRgba(bgColor, Math.max(0.4, bgOp))}`;
-        return;
-      }
-
-      case "floor-shadow": {
-        // No box, just a soft gradient falloff behind the text from the
-        // floor up. Cinematic, content-first look (similar to Apple TV).
-        // We render this with a box-shadow that bleeds outward + blurred,
-        // not a real bg so short captions don't get an obvious rectangle.
-        const op = Math.max(0.5, bgOp);
-        o.style.background = "transparent";
-        o.style.padding = "4px 12px";
-        o.style.borderRadius = "8px";
-        o.style.boxShadow = `0 8px 24px 6px ${hexToRgba(bgColor, op * 0.8)}, 0 0 32px 8px ${hexToRgba(bgColor, op * 0.5)}`;
-        return;
-      }
-
-      case "box":
-      default:
-        o.style.background = hexToRgba(bgColor, bgOp);
-        o.style.padding = "6px 12px";
-        o.style.borderRadius = "6px";
-        return;
-    }
   }
 
   // Read the current YouTube caption cue from the DOM. YT renders each cue
@@ -3383,13 +2996,7 @@
       try { o.releasePointerCapture(subtitleDragState.pointerId); } catch {}
       subtitleDragState = null;
       o.style.cursor = "grab";
-      // Persist via the storage sync helper pattern used elsewhere.
-      try {
-        chrome.storage.sync.get("yqs_settings", (res) => {
-          const cur = res?.yqs_settings || {};
-          chrome.storage.sync.set({ yqs_settings: { ...cur, subtitlePosition: final } });
-        });
-      } catch {}
+      patchSetting({ subtitlePosition: final });
     }
     o.addEventListener("pointerup", endDrag);
     o.addEventListener("pointercancel", endDrag);
@@ -3452,10 +3059,12 @@
 
   let scanTimer = null;
   function scheduleScan() {
+    // Wait until initial settings load from storage so disabled pages or a
+    // disabled master switch never flash badges or send requests on boot.
     // Once the extension context dies, scanning is pointless — every
     // sendMessage will fail. The banner has already prompted the user to
     // reload, so we just go quiet to keep the console clean and CPU low.
-    if (extensionContextDead) return;
+    if (!settingsReady || extensionContextDead) return;
     if (scanTimer) return;
     scanTimer = setTimeout(() => {
       scanTimer = null;
@@ -3467,8 +3076,13 @@
     }, DEBOUNCE_MS);
   }
 
+  let mainObserverStarted = false;
   const observer = new MutationObserver(() => scheduleScan());
-  observer.observe(document.body, { childList: true, subtree: true });
+  function startMainObserver() {
+    if (mainObserverStarted) return;
+    mainObserverStarted = true;
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
 
   // Scrolling alone doesn't trigger MutationObserver (YouTube reuses the same
   // <a> elements and just translates them), so cards becoming newly-visible
@@ -3483,6 +3097,4 @@
       scheduleScan();
     }, 250);
   }, { passive: true });
-
-  scheduleScan();
 })();

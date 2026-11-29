@@ -3,6 +3,8 @@
 // are useless across videos. We use std-dev (spikiness) and peak count
 // (distinct hotspots), combined into a single rawSignal mapped to [0,100].
 
+import { piecewiseLinear } from "./utils.js";
+
 function mean(arr) {
   let s = 0;
   for (const x of arr) s += x;
@@ -75,20 +77,6 @@ function findValleyRanges(arr, threshold, minBuckets) {
     }
   }
   return ranges;
-}
-
-function piecewiseLinear(value, points) {
-  if (value <= points[0][0]) return points[0][1];
-  if (value >= points[points.length - 1][0]) return points[points.length - 1][1];
-  for (let i = 0; i < points.length - 1; i++) {
-    const [x0, y0] = points[i];
-    const [x1, y1] = points[i + 1];
-    if (value >= x0 && value <= x1) {
-      const t = (value - x0) / (x1 - x0);
-      return y0 + t * (y1 - y0);
-    }
-  }
-  return points[points.length - 1][1];
 }
 
 export function analyzeMarkers(markers) {

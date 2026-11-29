@@ -713,7 +713,8 @@
 .yqs-watch-panel.yqs-collapsed .yqs-wp-sections-row,
 .yqs-watch-panel.yqs-collapsed .yqs-wp-penalty,
 .yqs-watch-panel.yqs-collapsed .yqs-wp-meta-row,
-.yqs-watch-panel.yqs-collapsed .yqs-wp-chapters {
+.yqs-watch-panel.yqs-collapsed .yqs-wp-chapters,
+.yqs-watch-panel.yqs-collapsed .yqs-wp-subtitle {
   display: none;
 }
 
