@@ -67,16 +67,19 @@ export function analyzeDescription(description) {
   // A single stray "0:00" isn't a chapter list; demand at least 2.
   if (chapterCount < 2) chapterCount = 0;
 
+  // "İ" has no simple case folding to "i", so /i alone misses "İndirim kodu",
+  // "TAKİP EDİN" and other all-caps Turkish. Phrase checks run on a copy with
+  // İ -> i.
+  const phraseText = text.replace(/İ/g, "i");
+
   return {
     hasDescription: true,
     length: text.length,
     urlCount,
     hashtagCount,
     chapterCount,
-    // "İ" has no simple case folding to "i", so /i alone misses "İndirim kodu"
-    // and all-caps Turkish. Sponsor checks run on a copy with İ -> i.
-    sponsorMentions: countMatches(SPONSOR_PATTERNS, text.replace(/İ/g, "i")),
-    ctaMentions: countMatches(CTA_PATTERNS, text),
+    sponsorMentions: countMatches(SPONSOR_PATTERNS, phraseText),
+    ctaMentions: countMatches(CTA_PATTERNS, phraseText),
   };
 }
 
