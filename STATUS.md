@@ -98,7 +98,6 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 - description-quality: "İndirim kodu" (büyük İ) sponsor sayımına girmiyor.
 - Options: `subtitle-preview-stage` sıkışık padding ve bir iç içe kart (tasarım denetimi bulgusu, karar bekliyor).
 - README'de "Tasarım notları" başlığı iki kez geçiyor.
-- README'deki smoke test sayısı ("Son koşu: 337 passed") eski; #8'den sonra 342.
 - Options: değişiklik "Kaydet"e basılmadan yazılmıyor; denemede iki kayıt ölçümden sonra ya da hiç düşmedi. Kaydedilmemiş
   değişiklik göstergesi ya da toggle'larda otomatik kayıt düşünülebilir.
 - İzlenen filtresi: `/feed/history`'de "%90+ gizle" geçmişin çoğunu gizliyor; bu sayfanın muaf tutulması karar bekliyor.
