@@ -708,6 +708,29 @@ input[type="range"]::-moz-range-thumb {
   align-items: center;
   justify-content: flex-end;
   gap: 16px;
+  min-height: 64px;
+}
+
+/* Autosave state (K11): neutral text, colored icon (K5). */
+.save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+.save-status.is-saving,
+.save-status.is-saved { color: var(--text-2); }
+.save-status.is-saved .icon { color: var(--success); }
+.save-status.is-error,
+.save-status.is-error .icon { color: var(--danger); }
+.save-status .icon.is-spinning { animation: yqs-spin 0.8s linear infinite; }
+.save-retry { padding: 6px 14px; font-size: 13px; }
+
+@keyframes yqs-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .save-status .icon.is-spinning { animation: none; }
 }
 
 /* ===== Icons (SVG sprite in options.html) ===== */

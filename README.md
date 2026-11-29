@@ -100,7 +100,7 @@ Eklenti, video istatistiklerini çekmek için **kendi Google API anahtarınızı
 ### Adım 4 — Anahtarı eklentiye gir
 
 1. Chrome toolbar'ında eklenti ikonuna tıklayın → **Ayarları aç**
-2. **API Key** alanına yapıştırın → **Kaydet**
+2. **API Key** alanına yapıştırın; alandan çıkınca otomatik kaydedilir (alttaki çubukta "Kaydedildi")
 3. youtube.com'u açın veya yenileyin → badge'ler birkaç saniye içinde görünmeli
 
 ### Güvenlik notları
@@ -113,7 +113,7 @@ Eklenti, video istatistiklerini çekmek için **kendi Google API anahtarınızı
 
 | Belirti | Sebep | Çözüm |
 |---|---|---|
-| Badge'ler hiç görünmüyor | API key girilmemiş veya geçersiz | Options → key'i kontrol et → kaydet |
+| Badge'ler hiç görünmüyor | API key girilmemiş veya geçersiz | Options → key'i kontrol et (otomatik kaydedilir) |
 | Tüm badge'ler "—" | Quota dolmuş veya API kısıtlaması yanlış | Cloud Console → Credentials → key kısıtlamalarını "None" yap |
 | 403 hataları | API kısıtlaması yanlış | API restrictions'ı sadece "YouTube Data API v3" yap |
 | DevTools'ta `API key not valid` | Key kopyalanırken bozulmuş | Yeniden kopyala, başında/sonunda boşluk olmasın |
@@ -230,7 +230,7 @@ Watch sayfası açıldığında eklenti, sayfanın kendi yüklediği `window.ytI
 ## Test akışı
 
 1. **Kurulum**: `chrome://extensions` → Developer mode → Load unpacked → `extension/` klasörünü seç
-2. **API key**: Options → key gir → Kaydet → "✓ Geçerli API key" görünmeli
+2. **API key**: Options → key gir, alandan çık → "✓ Geçerli API key" görünmeli
 3. **Ana sayfa**: youtube.com → thumbnail'larda renkli skor badge'leri 1-2 sn'de görünmeli
 4. **Arama**: rastgele terim ara → sonuçlarda badge'ler
 5. **Watch page**: bir video aç → başlığın altında youtubeQS detay paneli (skor, güven, faktör çubukları); "Detayları aç/kapa" butonuyla daraltılır
@@ -241,8 +241,8 @@ Watch sayfası açıldığında eklenti, sayfanın kendi yüklediği `window.ytI
    - Shorts → badge görünmemeli
    - Canlı yayın → "🔴 LIVE" görünmeli
    - <24 saatlik video → "🆕" görünmeli
-10. **Ağırlık testi**: Options → bir slider'ı 100 yap → kaydet → sayfayı yenile → skorlar değişmeli
-11. **RYD toggle**: Options → "Return YouTube Dislike" aç → kaydet → tooltip'te "Like oranı" satırı çıkmalı
+10. **Ağırlık testi**: Options → bir slider'ı 100 yap → bırakınca kaydedilir → sayfayı yenile → skorlar değişmeli
+11. **RYD toggle**: Options → "Return YouTube Dislike" aç (anında kaydedilir) → tooltip'te "Like oranı" satırı çıkmalı
 
 ## Otomatik testler
 
