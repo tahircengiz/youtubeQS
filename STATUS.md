@@ -1,7 +1,7 @@
 # youtubeQS durum
 
-**Son güncelleme:** 2026-11-29 · **Sürüm:** v0.7.0 (`359b2da`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.7.0)
-· **Önceki:** v0.5.3 (`81782c4`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.5.3); v0.7.0 = v0.5.3 + #26, #27, #28, #29
+**Son güncelleme:** 2026-11-29 · **Sürüm:** v0.7.1 (`0bff702`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.7.1)
+· **Önceki:** v0.7.0 (`359b2da`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.7.0); v0.7.1 = v0.7.0 + #30, #31
 
 ## Hedef
 
@@ -88,9 +88,16 @@ küçük resimlerinin geri yüklenmesi; v0.5.3.
   kanal başlığı (`.ytPageHeaderViewModelHeadlineInfo`) kanal kalite kartı. Canlı Chrome doğrulaması (`/watch`,
   `/results`, `/@veritasium/videos`) 0 eklenti hatasıyla geçti.
 - ✔ v0.7.0: manifest + README [#29](https://github.com/tahircengiz/youtubeQS/pull/29) (`359b2da`), etiket `v0.7.0`,
-  GitHub release yayında (`youtubeQS-v0.7.0.zip` ekiyle birlikte, 2026-11-29, Latest).
+  GitHub release yayında (`youtubeQS-v0.7.0.zip` ekiyle birlikte, 2026-11-29).
+- ✔ Puanlama kalibrasyonu ve `clickbait.tier` düzeltmesi: [#30](https://github.com/tahircengiz/youtubeQS/pull/30)
+  (`6aff8f3`). `content-utils.js` içinde `clickbait.tier` okuma hatası giderildi; yeni videolarda (`<14g`, `ratio < 1`)
+  `channelPerf` ağırlık azaltımı, 1M+ izlenmede hacim ayarlı `engagement`, başlık cezası üst sınırı (`-16`),
+  dengelenmiş `DEFAULT_WEIGHTS`, düz heatmap tabanı (`45`), clickbait Türkçe yanlış pozitif temizliği (`asla`/`olay`,
+  `>=8` tag) ve chapter'lı açıklamalarda 4 URL toleransı eklendi.
+- ✔ v0.7.1: manifest [#31](https://github.com/tahircengiz/youtubeQS/pull/31) (`0bff702`), etiket `v0.7.1`, GitHub
+  release yayında (`youtubeQS-v0.7.1.zip` ekiyle birlikte, 2026-11-29, Latest).
 
-**Testler:** `node --test 'tools/unit/*.test.mjs'` 246/246 · `node tools/smoke/run-smoke.mjs` 380/380 (headless Chrome + CI) · CI yeşil.
+**Testler:** `node --test 'tools/unit/*.test.mjs'` 251/251 · `node tools/smoke/run-smoke.mjs` 380/380 (headless Chrome + CI) · CI yeşil.
 
 ## v0.5.2 öncesi Chrome turu (2026-11-29)
 
