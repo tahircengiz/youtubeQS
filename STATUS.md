@@ -37,8 +37,8 @@ bunları v0.5.1 olarak yayınlamak.
   yüklü eklentide kullanıcı denedi
 - ✔ Options açıkken başka yüzeyden değişen ayar formda görünüyor (K12): [#18](https://github.com/tahircengiz/youtubeQS/pull/18)
   (`99bf104`); yalnız mock'la denendi
-- ◐ Options Tema sekmesi içe aktarma, "Varsayılana dön" ve dışarıdan değişiklikte yenileniyor: dal
-  `claude/options-theme-reload`, PR henüz yok (Takip'teki palet maddesi)
+- ✔ Options Tema sekmesi içe aktarma, "Varsayılana dön" ve dışarıdan değişiklikte yenileniyor (K13):
+  [#19](https://github.com/tahircengiz/youtubeQS/pull/19) (`12c415b`); yalnız mock'la denendi
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
 **Testler:** `node --test 'tools/unit/*.test.mjs'` 206/206 · `tools/smoke/smoke-test.html` 342/342 (tarayıcıda) · CI yeşil.
@@ -107,8 +107,11 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
   formun göstermediği değerleri bulur; sayfanın kendi yazması, formda olmayan ayarlar (`subtitlePosition`,
   `watchPanelCollapsed`) ve item'a eklenen varsayılan anahtarlar sayılmaz. Form alan alan değil bütün olarak yeniden
   yüklenir; önce burada bekleyen değişiklik yazılır, yazma başarısızsa kullanıcının değerleri korunur ve form bir sonraki
-  kayıttan sonra yenilenir. İçe aktarma ve "Varsayılana dön" aynı yenilemeyi kullanır. Tema sekmesi bu yenilemenin
-  dışında (Takip'teki palet maddesi).
+  kayıttan sonra yenilenir. İçe aktarma ve "Varsayılana dön" aynı yenilemeyi kullanır. Tema sekmesi de yenilenir (K13).
+- K13: Tema sekmesi formun geri kalanıyla birlikte yenilenir ([#19](https://github.com/tahircengiz/youtubeQS/pull/19)).
+  Kartlar, accent listesi ve dinleyiciler `initThemeTab` ile bir kez kurulur; `loadThemeTab` yalnız değerleri
+  (palet, accent, "Seçili paleti YouTube'a uygula", custom renkler) doldurur ve `reloadForm` onu da çağırır. Dinleyiciyi
+  kaldırıp yeniden eklemek yerine bu seçildi: diff daha küçük, yenilemeler dinleyici çoğaltmıyor.
 
 ## Açık riskler
 
@@ -120,14 +123,15 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 - [Düşük] "Unsafe attempt to load URL" kayıtları geri gelebilir; önlem K10.
 - [Düşük] #15'in önizleme değişikliği yalnız `chrome.*` mock'uyla ve ekran görüntüsüyle doğrulandı; yüklü eklentide
   açılmadı.
-- [Düşük] #18 (K12) yalnız `chrome.*` mock'uyla denendi. Önlem: eklenti yeniden yüklenince options açıkken popup'tan
-  "Eklenti açık"ı kapatıp options sekmesinde anahtarın kapandığını görmek.
+- [Düşük] #18 (K12) ve #19 (K13) yalnız `chrome.*` mock'uyla denendi. Önlem: eklenti yeniden yüklenince options açıkken
+  popup'tan "Eklenti açık"ı kapatıp options sekmesinde anahtarın kapandığını görmek; iki options sekmesinden birinde
+  palet seçip diğerinde kartın değiştiğini görmek.
 
 ## Takip (henüz dokunulmadı)
 
-- Options: JSON içe aktarma ve "Varsayılana dön" Tema sekmesindeki palet seçimini yeniden yüklemiyor. Düzeltme yeri
-  #18'in `reloadForm` fonksiyonu (Tema sekmesini de yenilemek); başka options sekmesinde değişen palet de böylece görünür.
 - İzlenen filtresi: `/feed/history`'de "%90+ gizle" geçmişin çoğunu gizliyor; bu sayfanın muaf tutulması karar bekliyor.
+- Options (düşük öncelik): içe aktarılan JSON'daki `themeMode` (başlıktaki açık/koyu düğmesi) sayfa yeniden açılana kadar
+  uygulanmıyor.
 - Fikirler (öncelik sırasıyla): cache'i 10 MB sınırına karşı korumak (`unlimitedStorage`, türe göre ayrı anahtar);
   SponsorBlock ve DeArrow için hash-prefix sorgusu; popup yenileme; başlık ve anahtar kelime filtresi; klavye
   kısayolları; "skor yanlış" işaretleme; IntersectionObserver; Shorts desteği; lokalizasyon (en/tr).
