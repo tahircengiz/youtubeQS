@@ -3,7 +3,7 @@ const CLICKBAIT_PHRASES = [
   { re: /\b(shocking|insane|epic|mind[\s-]*blow(?:ing|n)?|unbelievable|incredible)\b/i, weight: 15, label: "abartı" },
   { re: /\b(doctors?\s+hate|they\s+don['’]?t\s+want\s+you|the\s+truth\s+about)\b/i, weight: 25, label: "komplo söylem" },
   { re: /\b(this\s+changed\s+everything|what\s+happened\s+next|gone\s+wrong)\b/i, weight: 18, label: "tease" },
-  { re: /\b(must\s+watch|asla|must\s+see)\b/i, weight: 10, label: "imperatif" },
+  { re: /\b(must\s+watch|must\s+see)\b/i, weight: 10, label: "imperatif" },
 
   // `\b` only sees ASCII word characters, so it finds no boundary next to ş/ı
   // and a keyword that starts or ends with one never matched. Where that
@@ -14,7 +14,7 @@ const CLICKBAIT_PHRASES = [
   { re: /\bbiliyor\s*muydunuz\b/i, weight: 12, label: "tease" },
   { re: /\b(gerçek|s[ıi]r|gizem|gizemli)\s+(ortaya|aç[ıi]kland[ıi]|burada)/i, weight: 22, label: "sır/gerçek tease" },
   { re: /\b(asla|sak[ıi]n|kesinlikle)\s+(yapma|alma|izleme)/i, weight: 15, label: "negatif imperatif" },
-  { re: /\b(müthiş|inan[ıi]lmaz|olay|efsane)(?![\p{L}\p{N}_])/iu, weight: 10, label: "abartı" },
+  { re: /\b(müthiş|inan[ıi]lmaz|efsane)(?![\p{L}\p{N}_])/iu, weight: 10, label: "abartı" },
   { re: /\b(kimse\s+anlatmam[ıi]ş|kimsenin\s+söylemediği|saklad[ıi]klar[ıi])(?![\p{L}\p{N}_])/iu, weight: 22, label: "komplo söylem" },
   { re: /\bbunu\s+(izle|gör|izlemek\s+zorundas[ıi]n)/i, weight: 15, label: "imperatif" },
 ];
@@ -128,14 +128,15 @@ export function analyzeClickbait(video) {
     flags.push({ code: "TAG_MANY", note: `${tags.length} tag` });
   }
 
-  // Tag relevance — need at least a few tags for the ratio to be meaningful.
-  if (tags.length >= 5) {
+  // Tag relevance — require enough tags so channels using a handful of broad
+  // category tags aren't flagged as off-topic SEO spam.
+  if (tags.length >= 8) {
     const rel = tagTitleRelevance(title, tags);
     if (rel < 0.15) {
-      score += 18;
+      score += 10;
       flags.push({ code: "TAG_OFFTOPIC", note: `Tag'ler başlıkla %${Math.round(rel * 100)} alakalı (SEO spam riski)` });
     } else if (rel < 0.30) {
-      score += 8;
+      score += 5;
       flags.push({ code: "TAG_LOW_RELEVANCE", note: `Tag'ler başlıkla zayıf alakalı (%${Math.round(rel * 100)})` });
     }
   }

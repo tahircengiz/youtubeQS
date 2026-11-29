@@ -127,6 +127,17 @@ describe("computeDescriptionQualityScore", () => {
     assert.equal(scoreOf({ urlCount: 15 }), 41);
   });
 
+  test("well-chaptered descriptions (>=4 chapters) get a 4-URL reference allowance", () => {
+    // 4 chapters -> chapterScore 80, length 400 -> lengthScore 85 => base round(85*0.45 + 80*0.55) = 82
+    assert.equal(scoreOf({ chapterCount: 4, urlCount: 0 }), 82);
+    // 7 URLs - 4 allowance = 3 effective URLs -> 0 penalty
+    assert.equal(scoreOf({ chapterCount: 4, urlCount: 7 }), 82);
+    // 12 URLs - 4 allowance = 8 effective URLs -> -10 penalty
+    assert.equal(scoreOf({ chapterCount: 4, urlCount: 12 }), 72);
+    // Only 3 chapters -> no allowance, 8 URLs still penalized -10
+    assert.equal(scoreOf({ chapterCount: 3, urlCount: 8 }), scoreOf({ chapterCount: 3, urlCount: 0 }) - 10);
+  });
+
   test("8 or more hashtags costs 8", () => {
     assert.equal(scoreOf({ hashtagCount: 7 }), 66);
     assert.equal(scoreOf({ hashtagCount: 8 }), 58);

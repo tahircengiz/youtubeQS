@@ -39,7 +39,13 @@ function categoryAdjustedWeights(weights, categoryId) {
 function computeEngagementScore(video) {
   if (video.viewCount < 100 || video.likeCount === null || video.likeCount === undefined) return null;
   const rate = video.likeCount / video.viewCount;
-  const score = piecewiseLinear(rate, [
+  // Viral/classic videos (>1M views) reach broad non-subscriber audiences whose
+  // like/view ratio naturally compresses; gently compensate above 1M views while
+  // keeping the raw `rate` untouched for UI display.
+  const volumeBoost = video.viewCount > 1_000_000
+    ? 1 + Math.min(0.45, 0.18 * Math.log10(video.viewCount / 1_000_000))
+    : 1;
+  const score = piecewiseLinear(rate * volumeBoost, [
     [0, 0],
     [0.005, 20],
     [0.02, 50],
@@ -182,9 +188,15 @@ function computeConfidence(video, channel, heatmapStats) {
   return { confidence, tier, viewScore: Math.round(viewScore), ageScore: Math.round(ageScore), ageDays };
 }
 
+// Cap combined title penalties (heuristic clickbait + DeArrow alternative title)
+// so a clickbaity title isn't double-punished by up to -23 points on top of other
+// signals while still allowing strong single or combined title warnings.
+const MAX_TITLE_PENALTY = 16;
+
 function computePenalties(video, clickbait, sponsorSummary, dearrowBranding) {
   const reasons = [];
   let penalty = 0;
+  let titlePenalty = 0;
 
   // Skip BOT_VIEW_SIGNAL when likes are hidden (null): missing like counts
   // would make interactions look artificially close to zero on legitimate videos.
@@ -198,10 +210,10 @@ function computePenalties(video, clickbait, sponsorSummary, dearrowBranding) {
 
   if (clickbait) {
     if (clickbait.tier === "high") {
-      penalty += 15;
+      titlePenalty += 15;
       reasons.push({ code: "CLICKBAIT_HIGH", note: `Yüksek clickbait riski (${clickbait.score}/100)` });
     } else if (clickbait.tier === "medium") {
-      penalty += 7;
+      titlePenalty += 7;
       reasons.push({ code: "CLICKBAIT_MEDIUM", note: `Orta clickbait riski (${clickbait.score}/100)` });
     }
   }
@@ -218,21 +230,23 @@ function computePenalties(video, clickbait, sponsorSummary, dearrowBranding) {
   }
 
   // DeArrow community-voted alternative title = strong external signal that
-  // the original title is misleading or clickbait. Stacks with the heuristic
-  // clickbait penalty above on purpose.
+  // the original title is misleading or clickbait. Combines with the heuristic
+  // clickbait penalty up to MAX_TITLE_PENALTY.
   if (dearrowBranding && dearrowBranding.alternativeTitle) {
     const t = dearrowBranding.alternativeTitle;
     if (t.locked) {
-      penalty += 8;
+      titlePenalty += 8;
       reasons.push({ code: "DEARROW_LOCKED_TITLE", note: `DeArrow community kilitli alternatif başlık önerdi (${t.votes} oy)` });
     } else if (t.votes >= 5) {
-      penalty += 5;
+      titlePenalty += 5;
       reasons.push({ code: "DEARROW_VOTED_TITLE", note: `DeArrow community alternatif başlık önerdi (${t.votes} oy)` });
     } else if (t.votes >= 1) {
-      penalty += 2;
+      titlePenalty += 2;
       reasons.push({ code: "DEARROW_LOW_VOTE_TITLE", note: `DeArrow community başlığa hafif eleştiri (${t.votes} oy)` });
     }
   }
+
+  penalty += Math.min(MAX_TITLE_PENALTY, titlePenalty);
 
   return { penalty, reasons };
 }
@@ -249,6 +263,22 @@ export function computeScore({ video, channel, dislikeCount, weights, clickbait,
     replayValue: computeReplayValueScore(heatmapStats),
     descriptionQuality: computeDescriptionScore(video.descriptionStats),
   };
+
+  const confidenceInfo = computeConfidence(video, channel, heatmapStats);
+
+  // Fresh videos (<14 days) haven't had time to accumulate views matching the
+  // channel's lifetime average; taper channelPerf weight when ratio < 1 so new
+  // uploads aren't unfairly dragged down (early viral ratio >= 1 keeps full weight).
+  if (
+    confidenceInfo.ageDays !== null &&
+    confidenceInfo.ageDays < 14 &&
+    factors.channelPerf &&
+    factors.channelPerf.ratio < 1 &&
+    typeof effectiveWeights.channelPerf === "number"
+  ) {
+    const taper = 0.15 + 0.85 * (confidenceInfo.ageDays / 14);
+    effectiveWeights.channelPerf *= taper;
+  }
 
   const usedFactors = {};
   let totalWeight = 0;
@@ -276,8 +306,6 @@ export function computeScore({ video, channel, dislikeCount, weights, clickbait,
   const baseScore = weightedSum / totalWeight;
   const penalties = computePenalties(video, clickbait, sponsorSummary, dearrowBranding);
   const finalScore = Math.round(clamp(baseScore - penalties.penalty, 0, 100));
-
-  const confidenceInfo = computeConfidence(video, channel, heatmapStats);
 
   const durationSec = parseDurationSeconds(video.duration);
 

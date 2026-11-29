@@ -82,7 +82,7 @@ describe("computeScore: weight normalization", () => {
     assert.deepEqual(r.details.missing, [
       "sentiment", "channelPerf", "channelTrust", "replayValue", "descriptionQuality",
     ]);
-    // (70 * 0.25 + 50 * 0.08) / (0.25 + 0.08) = 65.15
+    // (70 * 0.27 + 50 * 0.10) / (0.27 + 0.10) = 64.59 -> 65
     assert.equal(r.score, 65);
   });
 
@@ -117,18 +117,18 @@ describe("computeScore: weight normalization", () => {
 describe("computeScore: category weight shift", () => {
   test("music (10) moves 60% of discussion to engagement and sentiment", () => {
     const w = score({ video: { categoryId: "10" } }).details.effectiveWeights;
-    approx(w.discussion, 0.08 * 0.4);
-    approx(w.engagement, 0.25 + 0.048 * 0.7);
-    approx(w.sentiment, 0.21 + 0.048 * 0.3);
+    approx(w.discussion, 0.10 * 0.4);
+    approx(w.engagement, 0.27 + 0.06 * 0.7);
+    approx(w.sentiment, 0.20 + 0.06 * 0.3);
     approx(Object.values(w).reduce((a, b) => a + b, 0), 1);
   });
 
   for (const categoryId of ["25", "27"]) {
     test(`news/education (${categoryId}) moves 15% of engagement to discussion`, () => {
       const w = score({ video: { categoryId } }).details.effectiveWeights;
-      approx(w.engagement, 0.25 * 0.85);
-      approx(w.discussion, 0.08 + 0.25 * 0.15);
-      approx(w.sentiment, 0.21);
+      approx(w.engagement, 0.27 * 0.85);
+      approx(w.discussion, 0.10 + 0.27 * 0.15);
+      approx(w.sentiment, 0.20);
       approx(Object.values(w).reduce((a, b) => a + b, 0), 1);
     });
   }
@@ -142,8 +142,8 @@ describe("computeScore: category weight shift", () => {
     // engagement 70 > discussion 50, so more engagement weight raises the score.
     assert.equal(score({ video: { categoryId: "10" } }).score, 68);
     assert.equal(score().score, 65);
-    assert.equal(score({ video: { categoryId: "25" } }).score, 63);
-    assert.equal(score({ video: { categoryId: "27" } }).score, 63);
+    assert.equal(score({ video: { categoryId: "25" } }).score, 62);
+    assert.equal(score({ video: { categoryId: "27" } }).score, 62);
   });
 });
 
@@ -209,19 +209,81 @@ describe("computeScore: penalties", () => {
     assert.equal(penalized({ dearrowBranding: { alternativeTitle: null } }).score, 90);
   });
 
-  test("penalties stack", () => {
+  test("penalties stack with title penalties capped at 16", () => {
     const r = penalized({
       video: { viewCount: 200_000, likeCount: 100, commentCount: 50 },
       clickbait: { tier: "high", score: 70 },
       sponsorSummary: { sponsorAdPct: 0.4 },
       dearrowBranding: { alternativeTitle: { text: "x", locked: true, votes: 3 } },
     });
-    // 10 + 15 + 8 + 8
-    assert.equal(r.details.penalties.penalty, 41);
+    // BOT (10) + HEAVY_SPONSOR (8) + min(16, CLICKBAIT_HIGH 15 + DEARROW_LOCKED 8) = 34
+    assert.equal(r.details.penalties.penalty, 34);
     assert.deepEqual(reasonCodes(r), [
       "BOT_VIEW_SIGNAL", "CLICKBAIT_HIGH", "HEAVY_SPONSOR", "DEARROW_LOCKED_TITLE",
     ]);
-    assert.equal(r.score, 49);
+    assert.equal(r.score, 56);
+  });
+
+  test("medium clickbait + DeArrow stacks up to the 16-point title cap", () => {
+    const r = penalized({
+      clickbait: { tier: "medium", score: 30 },
+      dearrowBranding: { alternativeTitle: { text: "x", locked: true, votes: 5 } },
+    });
+    // 7 + 8 = 15 <= 16
+    assert.equal(r.details.penalties.penalty, 15);
+    assert.equal(r.score, 75);
+  });
+});
+
+describe("computeScore: calibration curves", () => {
+  test("fresh videos (<14d) dampen channelPerf weight only when below channel average", () => {
+    const channel = { videoCount: 100, totalViewCount: 10_000_000, hiddenSubscriberCount: true }; // avg 100k
+    const oneDayAgo = new Date(Date.now() - 1 * 86400_000).toISOString();
+    const monthAgo = new Date(Date.now() - 30 * 86400_000).toISOString();
+    const weights = { engagement: 0.5, channelPerf: 0.5 };
+
+    // 10k views vs 100k channel avg -> ratio 0.1 (low channelPerf = 10), engagement = 70
+    const freshUnder = score({
+      video: { viewCount: 10_000, likeCount: 400, commentCount: null, publishedAt: oneDayAgo },
+      channel,
+      weights,
+    });
+    const oldUnder = score({
+      video: { viewCount: 10_000, likeCount: 400, commentCount: null, publishedAt: monthAgo },
+      channel,
+      weights,
+    });
+    assert.ok(freshUnder.details.effectiveWeights.channelPerf < oldUnder.details.effectiveWeights.channelPerf);
+    assert.ok(freshUnder.score > oldUnder.score, `fresh ${freshUnder.score} should beat old ${oldUnder.score}`);
+
+    // Early viral video (200k views vs 100k avg -> ratio 2.0 >= 1): keeps full weight
+    const freshViral = score({
+      video: { viewCount: 200_000, likeCount: 8_000, commentCount: null, publishedAt: oneDayAgo },
+      channel,
+      weights,
+    });
+    assert.equal(freshViral.details.effectiveWeights.channelPerf, 0.5);
+  });
+
+  test("engagement gets a gentle volume boost above 1M views while preserving raw rate", () => {
+    const atOneM = score({
+      weights: { engagement: 1 },
+      video: { viewCount: 1_000_000, likeCount: 20_000, commentCount: null }, // 2.0%
+    });
+    const atTenM = score({
+      weights: { engagement: 1 },
+      video: { viewCount: 10_000_000, likeCount: 200_000, commentCount: null }, // 2.0%
+    });
+    const atOneB = score({
+      weights: { engagement: 1 },
+      video: { viewCount: 1_000_000_000, likeCount: 20_000_000, commentCount: null }, // 2.0%
+    });
+    assert.equal(atOneM.score, 50);
+    assert.equal(atTenM.details.factors.engagement.rate, 0.02);
+    assert.ok(atTenM.score > atOneM.score, `10M (${atTenM.score}) > 1M (${atOneM.score})`);
+    assert.ok(atOneB.score > atTenM.score, `1B (${atOneB.score}) > 10M (${atTenM.score})`);
+    // Boost is capped at +45%, so 2.0% * 1.45 = 2.9% -> score 59
+    assert.equal(atOneB.score, 59);
   });
 });
 

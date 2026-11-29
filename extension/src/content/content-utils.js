@@ -219,8 +219,8 @@
       return data.score >= greenMin;
     }
     if (filterKey === "noclickbait") {
-      const lvl = data.details?.clickbait?.level;
-      if (lvl === "high" || lvl === "medium") return false;
+      const tier = data.details?.clickbait?.tier || data.details?.clickbait?.level;
+      if (tier === "high" || tier === "medium") return false;
       if (data.details?.dearrow?.alternativeTitle) return false;
       return true;
     }
@@ -267,8 +267,9 @@
         if ((sb.byCategory.sponsor?.count || 0) > 0) sponsorCount++;
       }
       const cb = item.clickbait || item.details?.clickbait;
+      const cbTier = cb?.tier || cb?.level;
       const da = item.dearrow || item.details?.dearrow;
-      if (cb?.level === "high" || cb?.level === "medium" || da?.alternativeTitle) {
+      if (cbTier === "high" || cbTier === "medium" || da?.alternativeTitle) {
         clickbaitCount++;
       }
     }
