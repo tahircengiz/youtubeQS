@@ -210,6 +210,91 @@
     return m > 0 ? `${h} sa ${m} dk` : `${h} sa`;
   }
 
+  // Evaluates in-page quick-filter chips (all / green / noclickbait / nosponsor / favorites).
+  function matchesQuickFilter(data, filterKey, settings) {
+    if (!filterKey || filterKey === "all") return true;
+    if (!data || data.error || data.unscorable || typeof data.score !== "number") return false;
+    if (filterKey === "green") {
+      const greenMin = settings?.thresholds?.green ?? 80;
+      return data.score >= greenMin;
+    }
+    if (filterKey === "noclickbait") {
+      const lvl = data.details?.clickbait?.level;
+      if (lvl === "high" || lvl === "medium") return false;
+      if (data.details?.dearrow?.alternativeTitle) return false;
+      return true;
+    }
+    if (filterKey === "nosponsor") {
+      const sponsorCount = data.details?.sponsorSummary?.byCategory?.sponsor?.count || 0;
+      return sponsorCount === 0;
+    }
+    if (filterKey === "favorites") {
+      const favs = settings?.favoriteChannels;
+      return !!(data.channelId && Array.isArray(favs) && favs.includes(data.channelId));
+    }
+    return true;
+  }
+
+  // Aggregates scored playlist video data into a summary card model (zero extra API cost).
+  function summarizePlaylistScores(entries) {
+    const list = Array.isArray(entries) ? entries : [];
+    const scored = [];
+    let totalDurationSec = 0;
+    let savedSec = 0;
+    let clickbaitCount = 0;
+    let sponsorCount = 0;
+
+    for (const item of list) {
+      if (!item || item.error || item.unscorable) continue;
+      const score = item.score;
+      if (typeof score === "number" && Number.isFinite(score)) {
+        scored.push({
+          videoId: item.videoId || item.id || "",
+          title: item.title || item.videoId || "",
+          score,
+        });
+      }
+      const dur = Number(item.durationSec ?? item.details?.durationSec ?? item.details?.sponsorSummary?.durationSeconds ?? 0);
+      if (Number.isFinite(dur) && dur > 0) totalDurationSec += dur;
+      const sb = item.sponsorSummary || item.details?.sponsorSummary;
+      if (sb && sb.byCategory) {
+        let itemSkip = 0;
+        for (const cat of SKIPPABLE_SB_CATEGORIES) {
+          itemSkip += sb.byCategory[cat]?.seconds || 0;
+        }
+        if (dur > 0) itemSkip = Math.min(dur, itemSkip);
+        savedSec += itemSkip;
+        if ((sb.byCategory.sponsor?.count || 0) > 0) sponsorCount++;
+      }
+      const cb = item.clickbait || item.details?.clickbait;
+      const da = item.dearrow || item.details?.dearrow;
+      if (cb?.level === "high" || cb?.level === "medium" || da?.alternativeTitle) {
+        clickbaitCount++;
+      }
+    }
+
+    const avgScore = scored.length > 0
+      ? Math.round(scored.reduce((s, v) => s + v.score, 0) / scored.length)
+      : null;
+    const roundedTotal = Math.round(totalDurationSec);
+    const roundedSaved = Math.round(savedSec);
+    const topVideos = scored
+      .slice()
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3);
+
+    return {
+      count: scored.length,
+      avgScore,
+      totalDurationSec: roundedTotal,
+      savedSec: roundedSaved,
+      realDurationSec: Math.max(0, roundedTotal - roundedSaved),
+      clickbaitCount,
+      sponsorCount,
+      topVideos,
+    };
+  }
+
   root.yqsUtils = {
     SKIPPABLE_SB_CATEGORIES,
     escapeHtml,
@@ -228,5 +313,7 @@
     normalizeFilterText,
     matchesContentFilter,
     formatSavedDuration,
+    matchesQuickFilter,
+    summarizePlaylistScores,
   };
 })(globalThis);

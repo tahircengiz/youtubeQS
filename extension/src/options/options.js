@@ -23,7 +23,7 @@ const weightKeys = ["engagement", "sentiment", "discussion", "channelPerf", "cha
 const thresholdKeys = ["green", "yellow", "orange"];
 
 const showKeys = ["showOnHome", "showOnSearch", "showOnWatch", "showOnSidebar", "showOnChannel"];
-const toggleKeys = ["enabled", "useReturnYouTubeDislike", "useSponsorBlock", "useMostReplayed", "useDeArrow", "useDeArrowThumbnails", "hideFilterEnabled", "hideLowConfidence", "hideWatched", "dimWatched", "enableSponsorTimeline", "autoSkipSponsorSegments", "valleyAutoSpeedEnabled", "showRealWatchTime", "highlightTopInFeed", "showHeatmapChapters", "subtitleEnabled", "seekButtonsEnabled", "keyboardShortcutsEnabled", ...showKeys];
+const toggleKeys = ["enabled", "useReturnYouTubeDislike", "useSponsorBlock", "useMostReplayed", "useDeArrow", "useDeArrowTitles", "useDeArrowThumbnails", "hideFilterEnabled", "hideLowConfidence", "hideWatched", "dimWatched", "enableSponsorTimeline", "autoSkipSponsorSegments", "valleyAutoSpeedEnabled", "showRealWatchTime", "highlightTopInFeed", "showHeatmapChapters", "subtitleEnabled", "seekButtonsEnabled", "keyboardShortcutsEnabled", ...showKeys];
 
 function foldKey(str) {
   return String(str || "").replace(/[İIı]/g, "i").toLowerCase();

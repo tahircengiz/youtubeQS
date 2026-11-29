@@ -25,6 +25,7 @@ const BOOL_KEYS = [
   "useSponsorBlock",
   "useMostReplayed",
   "useDeArrow",
+  "useDeArrowTitles",
   "useDeArrowThumbnails",
   "showOnHome",
   "showOnSearch",
