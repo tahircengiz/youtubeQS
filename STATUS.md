@@ -1,11 +1,13 @@
 # youtubeQS durum
 
 **Son güncelleme:** 2026-11-29 · **Sürüm:** v0.5.0 (`0804ad0`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.5.0)
+· **main:** `b91a85d` (v0.5.0'dan sonra #7 ve #8; henüz sürüm yok)
 
 ## Hedef
 
 v0.4.0 sonrasında öncelikli üç iş (sayfa bazlı gösterim toggle'ları, kanal listelerinin depolaması, CI ve unit testler),
-ardından v0.5.0 sürümü ve options sayfasının cilası.
+ardından v0.5.0 sürümü ve options sayfasının cilası. v0.5.0 sonrası: gerçek YouTube'da bulunan hataları düzeltmek ve
+bunları v0.5.1 olarak yayınlamak.
 
 ## Adımlar
 
@@ -19,8 +21,12 @@ ardından v0.5.0 sürümü ve options sayfasının cilası.
 - ✔ Options sayfası kontrast düzeltmeleri (WCAG AA) ve smoke README'ye TEST 27c satırı: [#7](https://github.com/tahircengiz/youtubeQS/pull/7) (`c0b982c`)
 - ✔ `chrome://extensions` Errors incelemesi (2026-11-29): service worker hatası yok. İki kayıt var, ikisi de `content-script.js` başlangıcındaki sayfa betiği enjeksiyonundan (`heatmap-extractor.js` satır 54, `player-bridge.js`): "Unsafe attempt to load URL chrome-extension://…". Manifest doğru, normal 7 sayfa yüklemesinde tekrar etmedi; en olası neden eklenti yeniden yüklenirken açılan YouTube sayfası (doğrulanmadı). Öneri: "Clear all", eklentiyi yeniden yüklemeden tekrar ederse `onerror` ile tek yeniden deneme eklemek
 - ✔ #3 davranışları gerçek YouTube'da sayfa türü bazında denendi (2026-11-29, Mac Chrome); sonuç aşağıdaki
-  "Gerçek YouTube denemesi" bölümünde. İki hata bulundu ve `claude/test-show-on-pages-91d7bc` dalında düzeltildi, [#8](https://github.com/tahircengiz/youtubeQS/pull/8):
+  "Gerçek YouTube denemesi" bölümünde. İki hata bulundu ve [#8](https://github.com/tahircengiz/youtubeQS/pull/8) (`b91a85d`) ile düzeltildi:
   izlenen-video filtresi YouTube'un yeni ilerleme çubuğunu okumuyordu; SPA geçişinde kapalı sayfanın kartlarına badge ve skor isteği gidiyordu
+- ✔ Bölümlü video kontrolü (#8 merge'ünden sonra): geçmiş sayfasındaki 249 çubuğun hepsi tek `…WatchedProgressBarSegment`;
+  3 bölümlü videoda çubuk ve kaldığı yer uyumlu (28/60/56 % ile 28,6/61/55,6 %). Aramadaki üç parçalı çubuk "önemli an"
+  işareti, izleme ilerlemesi değil; seçiciler onu yok sayıyor. Kod değişikliği gerekmedi
+- ◻ v0.5.1: önce manifest sürüm PR'ı, squash merge, sonra o commit'e annotated tag ve Türkçe notlu release
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
 **Testler:** `node --test 'tools/unit/*.test.mjs'` 150/150 · `tools/smoke/smoke-test.html` 342/342 (tarayıcıda) · CI yeşil.
@@ -71,6 +77,10 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
   bu seçildi: yol eşlemesi (K1) aynı kalıyor.
 - K8: İzlenen yüzde YouTube'un yeni `…WatchedProgressBarSegment` öğesinin inline genişliğinden okunur; eski seçiciler
   başka düzenler için duruyor.
+- K9: STATUS.md güncellemeleri doğrudan main'e commit edilir; kod değişiklikleri PR ve squash merge ile girer (K6).
+- K10: Errors'taki "Unsafe attempt to load URL" kayıtları için kod değişmedi; Errors temizlenip izleniyor. Eklenti
+  yeniden yüklenmeden tekrar ederse `content-script.js` içindeki iki sayfa betiği enjeksiyonuna `onerror` ile gecikmeli
+  tek yeniden deneme eklenir (eklenti bağlamının canlı olduğu kontrol edilerek).
 
 ## Açık riskler
 
@@ -79,6 +89,8 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 - [Düşük] Sürüm bir bütün olarak Chrome'da elle denenmedi; Kanallar kartı ve #3 toggle'ları denendi.
 - [Düşük] Filtre düzeltmesiyle "%90+ izlenmişleri gizle" açık olanlarda tamamen izlenmiş videolar ilk kez gerçekten
   gizlenecek; geçmiş sayfası (`/feed/history`) da buna dahil.
+- [Düşük] "Unsafe attempt to load URL" kayıtları geri gelebilir; önlem K10.
+- [Düşük] #7 ve #8 henüz sürümde değil; yalnız ana checkout'tan yüklenen eklentide etkin. Önlem: v0.5.1.
 
 ## Takip (henüz dokunulmadı)
 
