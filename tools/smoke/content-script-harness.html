@@ -222,6 +222,19 @@ async function run() {
     badgeCount() === 0 && watchedHidden() === 1 && dimmed() === 1,
     `${badgeCount()} badges, ${watchedHidden()} hidden, ${dimmed()} dimmed`);
 
+  // ---- Watch history is exempt from the watched-video filter ----
+  // Every video listed there has been watched.
+  goTo("/feed/history");
+  putCards(3, [46, 0, 100]);
+  await sleep(SCAN_WAIT);
+  check("watched: history page neither hides nor dims watched cards",
+    watchedHidden() === 0 && dimmed() === 0, `${watchedHidden()} hidden, ${dimmed()} dimmed`);
+  goTo("/");
+  putCards(3, [46, 0, 100]);
+  await sleep(SCAN_WAIT);
+  check("watched: other pages filter again after the history page",
+    watchedHidden() === 1 && dimmed() === 1, `${watchedHidden()} hidden, ${dimmed()} dimmed`);
+
   // ---- SPA navigation: YouTube changes the URL ~0.7 s before it swaps the page ----
   // From a page whose toggle is off to one whose toggle is on, the old page's
   // cards are still on screen under the new URL until yt-navigate-finish.
