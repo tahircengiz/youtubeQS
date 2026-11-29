@@ -31,7 +31,8 @@ bunları v0.5.1 olarak yayınlamak.
   bulguları kapandı: [#15](https://github.com/tahircengiz/youtubeQS/pull/15) (`76d94d1`)
 - ✔ Otomatik (ASR) altyazı overlay'de en fazla 2 satırlık sayfa olarak gösteriliyor, satırlar birikmiyor:
   [#17](https://github.com/tahircengiz/youtubeQS/pull/17) (`8f0679c`). Canlı YouTube DOM'unda 0–90 sn: overlay en çok
-  356 px'ten 65 px'e indi
+  356 px'ten 65 px'e indi. Yüklü eklentide (yeniden yüklemeden sonra) ASR videoda DOM 13 satıra çıkarken overlay 35–70 px
+  (1–2 satır) kaldı; elle yazılmış altyazıda 16 cue'nun 16'sı eski okuma yoluyla aynı
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
 **Testler:** `node --test 'tools/unit/*.test.mjs'` 206/206 · `tools/smoke/smoke-test.html` 342/342 (tarayıcıda) · CI yeşil.
@@ -115,8 +116,6 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
   açılmadı.
 - [Düşük] #18 (K12) yalnız `chrome.*` mock'uyla denendi. Önlem: eklenti yeniden yüklenince options açıkken popup'tan
   "Eklenti açık"ı kapatıp options sekmesinde anahtarın kapandığını görmek.
-- [Düşük] #17 yüklü eklentide denenmedi; "sonra" ölçümü yeni kodun sayfaya kopyasıyla yapıldı. Önlem: eklenti yeniden
-  yüklenince aynı ASR videosunda (`YV0ciLmD1l0`) overlay yüksekliğini ölçmek.
 
 ## Takip (henüz dokunulmadı)
 
