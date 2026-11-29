@@ -39,9 +39,11 @@ bunları v0.5.1 olarak yayınlamak.
   (`99bf104`); yalnız mock'la denendi
 - ✔ Options Tema sekmesi içe aktarma, "Varsayılana dön" ve dışarıdan değişiklikte yenileniyor (K13):
   [#19](https://github.com/tahircengiz/youtubeQS/pull/19) (`12c415b`); yalnız mock'la denendi
+- ✔ İzleme geçmişi sayfası (`/feed/history`) izlenen-video filtresinden muaf (K14):
+  [#20](https://github.com/tahircengiz/youtubeQS/pull/20) (`c97602e`); yalnız content-script harness'ında denendi
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
-**Testler:** `node --test 'tools/unit/*.test.mjs'` 206/206 · `tools/smoke/smoke-test.html` 342/342 (tarayıcıda) · CI yeşil.
+**Testler:** `node --test 'tools/unit/*.test.mjs'` 206/206 · `tools/smoke/smoke-test.html` 344/344 (tarayıcıda) · CI yeşil.
 
 ## Gerçek YouTube denemesi (2026-11-29)
 
@@ -112,6 +114,11 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
   Kartlar, accent listesi ve dinleyiciler `initThemeTab` ile bir kez kurulur; `loadThemeTab` yalnız değerleri
   (palet, accent, "Seçili paleti YouTube'a uygula", custom renkler) doldurur ve `reloadForm` onu da çağırır. Dinleyiciyi
   kaldırıp yeniden eklemek yerine bu seçildi: diff daha küçük, yenilemeler dinleyici çoğaltmıyor.
+- K14: İzlenen-video filtresi ("%90+ izlenmişleri gizle" ve "Kısmen izlenmişleri soluk göster") izleme geçmişi
+  sayfasında (`/feed/history`) uygulanmaz ([#20](https://github.com/tahircengiz/youtubeQS/pull/20)).
+  `applyWatchedClass` sınıfları temizledikten sonra bu yolda döner; diğer sayfalarda davranış aynı, options ipucu bunu
+  söylüyor. Ayrı toggle ya da değişiklik yapmamak yerine kullanıcı bunu seçti: geçmişteki her video izlenmiş, filtre
+  orada yalnız sayfayı boşaltıyordu.
 
 ## Açık riskler
 
@@ -119,7 +126,7 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 - [Düşük] Clickbait düzeltmesinin beklenen etkisi: Türkçe clickbait başlıkları artık 7 ya da 15 puan kaybedebilir.
 - [Düşük] Sürüm bir bütün olarak Chrome'da elle denenmedi; Kanallar kartı ve #3 toggle'ları denendi.
 - [Düşük] Filtre düzeltmesiyle "%90+ izlenmişleri gizle" açık olanlarda tamamen izlenmiş videolar ilk kez gerçekten
-  gizlenecek; geçmiş sayfası (`/feed/history`) da buna dahil.
+  gizlenecek; geçmiş sayfası (`/feed/history`) muaf (K14).
 - [Düşük] "Unsafe attempt to load URL" kayıtları geri gelebilir; önlem K10.
 - [Düşük] #15'in önizleme değişikliği yalnız `chrome.*` mock'uyla ve ekran görüntüsüyle doğrulandı; yüklü eklentide
   açılmadı.
@@ -129,7 +136,8 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 
 ## Takip (henüz dokunulmadı)
 
-- İzlenen filtresi: `/feed/history`'de "%90+ gizle" geçmişin çoğunu gizliyor; bu sayfanın muaf tutulması karar bekliyor.
+- İzlenen filtresi (ayrı oturumda ele alınıyor): "%90+ gizle" kapatılınca gizlenmiş kartlar sayfa yenilenene kadar
+  gizli kalıyor; tarama (`isThumbnailLink`) `display: none` kartları görmüyor. #20 sırasında harness'ta denendi.
 - Options (düşük öncelik): içe aktarılan JSON'daki `themeMode` (başlıktaki açık/koyu düğmesi) sayfa yeniden açılana kadar
   uygulanmıyor.
 - Fikirler (öncelik sırasıyla): cache'i 10 MB sınırına karşı korumak (`unlimitedStorage`, türe göre ayrı anahtar);
