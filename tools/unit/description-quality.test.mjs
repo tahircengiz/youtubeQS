@@ -48,6 +48,20 @@ describe("analyzeDescription", () => {
     assert.equal(r.sponsorMentions, 2);
   });
 
+  // /i does not fold "İ" to "i", with or without /u, so capitalized and
+  // all-caps Turkish sponsor phrases were missed.
+  test("Turkish sponsor phrases with İ, capitalized or all caps", () => {
+    for (const text of [
+      "indirim kodu: YAZ20",
+      "İndirim kodu: YAZ20",
+      "İNDİRİM KODU: YAZ20",
+      "ORTAKLIK LİNKİ aşağıda",
+      "DESTEKÇİ olun",
+    ]) {
+      assert.equal(analyzeDescription(text).sponsorMentions, 1, text);
+    }
+  });
+
   test("each pattern counts once, however often it appears", () => {
     const r = analyzeDescription("subscribe subscribe subscribe");
     assert.equal(r.ctaMentions, 1);
