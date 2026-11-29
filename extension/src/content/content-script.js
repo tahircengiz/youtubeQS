@@ -62,36 +62,9 @@
   };
   const FACTOR_ORDER = ["engagement", "sentiment", "discussion", "channelPerf", "channelTrust", "replayValue", "descriptionQuality"];
 
-  // Inject the page-world heatmap extractor so we can read window.ytInitialData
-  // (content scripts run in an isolated world). One-shot per document.
-  (function injectHeatmapExtractor() {
-    if (document.querySelector('script[data-yqs="heatmap-extractor"]')) return;
-    try {
-      const s = document.createElement("script");
-      s.dataset.yqs = "heatmap-extractor";
-      s.src = chrome.runtime.getURL("src/content/heatmap-extractor.js");
-      s.onload = () => s.remove();
-      (document.head || document.documentElement).appendChild(s);
-    } catch (err) {
-      console.warn("[yqs] heatmap extractor inject failed:", err);
-    }
-  })();
-
-  // Inject the page-world player bridge so we can call YouTube's setPlaybackRate
-  // (which lives as an expando on #movie_player, invisible from isolated world)
-  // and have YouTube's own UI reflect the change. Same one-shot pattern.
-  (function injectPlayerBridge() {
-    if (document.querySelector('script[data-yqs="player-bridge"]')) return;
-    try {
-      const s = document.createElement("script");
-      s.dataset.yqs = "player-bridge";
-      s.src = chrome.runtime.getURL("src/content/player-bridge.js");
-      s.onload = () => s.remove();
-      (document.head || document.documentElement).appendChild(s);
-    } catch (err) {
-      console.warn("[yqs] player bridge inject failed:", err);
-    }
-  })();
+  // heatmap-extractor.js and player-bridge.js are declared as world:"MAIN"
+  // content scripts in manifest.json (avoids cross-origin <script> injection
+  // and web_accessible_resources warnings).
 
   // Debounced re-score after a late heatmap arrives. The initial score request
   // for a freshly-opened watch page often races the heatmap-extractor: extractor
@@ -441,10 +414,20 @@
     if (area !== "sync") return;
     if (Object.keys(changes).some(isChannelListKey)) loadChannelLists();
     if (!changes.yqs_settings) return;
+    const prevKey = changes.yqs_settings.oldValue?.apiKey || "";
+    const nextKey = changes.yqs_settings.newValue?.apiKey || "";
     applyStoredSettings(changes.yqs_settings.newValue);
     applyBadgeStyle();
     applyYtPalette();
     applySubtitleStateFromSettings();
+    if (prevKey !== nextKey) {
+      document.querySelectorAll("." + BADGE_CLASS + "[" + BADGE_STATE_ATTR + "='error']").forEach((badge) => {
+        badge.dataset.yqsRetryAfter = "0";
+        badge.dataset.yqsRetries = "0";
+      });
+      const wp = document.querySelector("." + WATCH_PANEL_CLASS + "[" + BADGE_STATE_ATTR + "='error']");
+      if (wp) lastWatchId = null;
+    }
     reapplyAllFiltersOnAll();
   });
 
@@ -890,15 +873,30 @@
     badge.__yqsData = data;
 
     if (!data || data.error) {
-      badge.setAttribute(BADGE_STATE_ATTR, "error");
+      if (badge.getAttribute(BADGE_STATE_ATTR) !== "error") {
+        badge.setAttribute(BADGE_STATE_ATTR, "error");
+      }
       badge.removeAttribute("data-score-tier");
       badge.removeAttribute("data-yqs-confidence");
       const err = data && data.error;
-      if (err === "NO_API_KEY") badge.textContent = "?";
-      else if (err === "QUOTA_EXCEEDED") badge.textContent = "!";
-      else badge.textContent = "—";
+      const nextText = err === "NO_API_KEY" ? "?"
+        : err === "QUOTA_EXCEEDED" ? "!"
+        : "—";
+      if (badge.textContent !== nextText) badge.textContent = nextText;
+      if (err === "NO_API_KEY" || err === "QUOTA_EXCEEDED" || err === "NOT_FOUND") {
+        badge.dataset.yqsRetryAfter = "Infinity";
+      } else {
+        const retries = Number(badge.dataset.yqsRetries || 0);
+        const backoffMs = retries === 0 ? 60_000 : retries === 1 ? 180_000 : Infinity;
+        badge.dataset.yqsRetries = String(retries + 1);
+        badge.dataset.yqsRetryAfter = Number.isFinite(backoffMs)
+          ? String(Date.now() + backoffMs)
+          : "Infinity";
+      }
       return;
     }
+    delete badge.dataset.yqsRetryAfter;
+    delete badge.dataset.yqsRetries;
     if (data.unscorable) {
       badge.setAttribute(BADGE_STATE_ATTR, "data");
       badge.removeAttribute("data-score-tier");
@@ -982,7 +980,8 @@
       const previousId = link.getAttribute(BADGE_ATTR);
       if (previousId === videoId) {
         const badge = link.querySelector(":scope > ." + BADGE_CLASS);
-        if (badge && badge.getAttribute(BADGE_STATE_ATTR) === "data") {
+        const state = badge && badge.getAttribute(BADGE_STATE_ATTR);
+        if (state === "data") {
           // Retry DeArrow thumbnail swap once YouTube lazy-loads the <img> src.
           const altThumb = badge.__yqsData?.details?.dearrow?.alternativeThumbnail;
           if (settings.useDeArrowThumbnails && altThumb) {
@@ -990,7 +989,12 @@
           }
           continue;
         }
-        if (badge && badge.getAttribute(BADGE_STATE_ATTR) === "loading") continue;
+        if (state === "loading") continue;
+        if (state === "error") {
+          const retryAfter = Number(badge.dataset.yqsRetryAfter ?? "Infinity");
+          if (Date.now() < retryAfter) continue;
+          badge.setAttribute(BADGE_STATE_ATTR, "loading");
+        }
       }
       const badge = ensureBadge(link, videoId);
       if (!badge) continue;

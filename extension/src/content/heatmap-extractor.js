@@ -1,6 +1,6 @@
-// Runs in the page's main world (injected via <script> from the content script,
-// declared in web_accessible_resources). Forwards Most Replayed heatmap data
-// to the content script via window.postMessage. No network requests.
+// Runs in the page's main world (declared with world:"MAIN" in manifest.json).
+// Forwards Most Replayed heatmap data to the content script via window.postMessage.
+// No network requests.
 //
 // Source order (highest fidelity first):
 //   1. ytInitialData.frameworkUpdates.entityBatchUpdate.mutations — original

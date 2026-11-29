@@ -1,5 +1,5 @@
-// Runs in the page's main world (injected via <script> from the content
-// script, declared in web_accessible_resources). The reason we need it:
+// Runs in the page's main world (declared with world:"MAIN" in manifest.json).
+// The reason we need it:
 //
 // YouTube's <video> player exposes a higher-level API on the container
 // element (`#movie_player`): setPlaybackRate / getPlaybackRate /

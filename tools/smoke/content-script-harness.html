@@ -26,6 +26,7 @@ const H = {
   messages: [],                                   // every runtime.sendMessage
   listeners: [],                                  // storage.onChanged listeners
   dearrowThumbs: false,                           // scores carry a DeArrow thumbnail
+  forceError: null,                               // when set, SCORE_REQUEST returns { error: forceError }
 };
 const WATCH_ID = "watchvid0001";
 const CHANNEL = "UCharness000000000000001";
@@ -34,6 +35,10 @@ function respond(msg) {
   if (msg.type === "SCORE_REQUEST") {
     const scores = {};
     for (const id of msg.videoIds) {
+      if (H.forceError) {
+        scores[id] = { error: H.forceError };
+        continue;
+      }
       scores[id] = id === WATCH_ID
         ? { unscorable: "INSUFFICIENT_DATA", channelId: CHANNEL }
         : { score: 80, tier: "green", confidenceTier: "high", channelId: CHANNEL };
@@ -439,6 +444,30 @@ async function run() {
 
   changeSettings({ showOnHome: true, useDeArrowThumbnails: false });
   H.dearrowThumbs = false;
+
+  // ---- Error badge does not trigger an infinite SCORE_REQUEST retry loop ----
+  goTo("/");
+  H.forceError = "API_ERROR";
+  const errReqsStart = scoreRequests();
+  putCards(2);
+  await sleep(SCAN_WAIT);
+  const afterFirst = scoreRequests() - errReqsStart;
+  // Trigger another DOM mutation and wait another scan cycle.
+  document.getElementById("watch").appendChild(document.createElement("div"));
+  await sleep(SCAN_WAIT);
+  const afterSecond = scoreRequests() - errReqsStart;
+  check("errors: API_ERROR does not loop SCORE_REQUEST on subsequent scans",
+    afterFirst === 1 && afterSecond === 1, `first=${afterFirst} second=${afterSecond}`);
+
+  // Changing apiKey clears the error backoff and retries immediately.
+  H.forceError = null;
+  changeSettings({ apiKey: "new-valid-key" });
+  await sleep(SCAN_WAIT);
+  const statesAfterKey = [...document.querySelectorAll("#cards .yqs-badge")]
+    .map((b) => b.getAttribute("data-yqs-state"));
+  check("errors: updating apiKey retries error badges and renders scores",
+    statesAfterKey.length === 2 && statesAfterKey.every((s) => s === "data"),
+    JSON.stringify(statesAfterKey));
 }
 
 run()

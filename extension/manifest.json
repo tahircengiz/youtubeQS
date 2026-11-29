@@ -30,6 +30,15 @@
       ],
       "css": ["src/content/badge.css"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": [
+        "src/content/heatmap-extractor.js",
+        "src/content/player-bridge.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle"
     }
   ],
   "action": {
@@ -46,14 +55,5 @@
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
-  },
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "src/content/heatmap-extractor.js",
-        "src/content/player-bridge.js"
-      ],
-      "matches": ["https://www.youtube.com/*"]
-    }
-  ]
+  }
 }
