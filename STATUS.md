@@ -29,7 +29,7 @@ bunları v0.5.1 olarak yayınlamak.
 - ✔ v0.5.1: manifest [#9](https://github.com/tahircengiz/youtubeQS/pull/9) (`95fa345`), etiket `v0.5.1`, GitHub release yayında (2026-11-29, Latest)
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
-**Testler:** `node --test 'tools/unit/*.test.mjs'` 150/150 · `tools/smoke/smoke-test.html` 342/342 (tarayıcıda) · CI yeşil.
+**Testler:** `node --test 'tools/unit/*.test.mjs'` 189/189 · `tools/smoke/smoke-test.html` 342/342 (tarayıcıda) · CI yeşil.
 
 ## Gerçek YouTube denemesi (2026-11-29)
 
@@ -81,6 +81,13 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 - K10: Errors'taki "Unsafe attempt to load URL" kayıtları için kod değişmedi; Errors temizlenip izleniyor. Eklenti
   yeniden yüklenmeden tekrar ederse `content-script.js` içindeki iki sayfa betiği enjeksiyonuna `onerror` ile gecikmeli
   tek yeniden deneme eklenir (eklenti bağlamının canlı olduğu kontrol edilerek).
+- K11: Options sayfasında her ayar kendi `change` olayında otomatik kaydedilir; Kaydet düğmesi yok
+  ([#16](https://github.com/tahircengiz/youtubeQS/pull/16)). Yalnız değişen anahtarlar, storage'dan yeni okunan kaydın
+  üstüne yazılır; popup ya da player araç çubuğundan yapılan değişiklik ezilmez. 400 ms içindeki değişiklikler tek yazma,
+  yazmalar arası en az 600 ms (en fazla 100/dk; sync sınırı 120/dk, 1.800/saat). Sekme gizlenince bekleyen yazma hemen
+  gider; kaydedilmemiş ya da başarısız yazma varken sayfa kapatılırsa tarayıcı sorar. Tema düğmesi `themeMode`'u kendisi
+  yazar. Seçenekler (kaydedilmemiş göstergesi, yalnız toggle'larda otomatik kayıt) yerine bu seçildi: denemedeki hata
+  toggle'ı değiştirip YouTube sekmesine geçmekti ve popup zaten otomatik kaydediyordu.
 
 ## Açık riskler
 
@@ -90,11 +97,14 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 - [Düşük] Filtre düzeltmesiyle "%90+ izlenmişleri gizle" açık olanlarda tamamen izlenmiş videolar ilk kez gerçekten
   gizlenecek; geçmiş sayfası (`/feed/history`) da buna dahil.
 - [Düşük] "Unsafe attempt to load URL" kayıtları geri gelebilir; önlem K10.
+- [Düşük] Otomatik kayıt (K11) yalnız `chrome.*` mock'uyla denendi; yüklü eklentide gerçek `chrome.storage.sync` ile
+  denenmedi.
 
 ## Takip (henüz dokunulmadı)
 
-- Options: değişiklik "Kaydet"e basılmadan yazılmıyor; denemede iki kayıt ölçümden sonra ya da hiç düşmedi. Kaydedilmemiş
-  değişiklik göstergesi ya da toggle'larda otomatik kayıt düşünülebilir.
+- Options: sayfa açıkken popup ya da player araç çubuğundan değişen ayar formda güncellenmiyor; K11'den sonra ezilmiyor
+  ama form eski değeri gösteriyor.
+- Options: JSON içe aktarma ve "Varsayılana dön" Tema sekmesindeki palet seçimini yeniden yüklemiyor.
 - İzlenen filtresi: `/feed/history`'de "%90+ gizle" geçmişin çoğunu gizliyor; bu sayfanın muaf tutulması karar bekliyor.
 - Fikirler (öncelik sırasıyla): cache'i 10 MB sınırına karşı korumak (`unlimitedStorage`, türe göre ayrı anahtar);
   SponsorBlock ve DeArrow için hash-prefix sorgusu; popup yenileme; başlık ve anahtar kelime filtresi; klavye
