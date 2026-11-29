@@ -393,6 +393,12 @@
         }
       }
     });
+    // Cards the watched filter already marked are re-checked even where
+    // isThumbnailLink fails them: a hidden card is display: none, so its
+    // link has no size, and a dimmed one may be far from the viewport.
+    document.querySelectorAll("." + WATCHED_CLASS + ", ." + PARTIAL_CLASS).forEach((card) => {
+      applyWatchedClass(card, getWatchedProgress(card));
+    });
     const links = document.querySelectorAll("a[href*='/watch?v=']");
     for (const link of links) {
       if (!isThumbnailLink(link)) continue;

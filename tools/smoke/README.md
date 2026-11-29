@@ -63,7 +63,8 @@ On macOS / Linux, any static server on the repo root works, e.g.
   from the service worker. It also checks the watched-video filter against
   YouTube's current thumbnail progress bar markup (also where badges are off)
   and that it is not applied on the watch history page (`/feed/history`),
-  and that no card is scanned between `yt-navigate-start` and
+  that hidden cards come back when the setting is turned off or switched to
+  dimming, and that no card is scanned between `yt-navigate-start` and
   `yt-navigate-finish`, while the old page is still on screen under the new
   URL.
 
