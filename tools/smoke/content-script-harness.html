@@ -26,9 +26,11 @@ const H = {
   messages: [],                                   // every runtime.sendMessage
   listeners: [],                                  // storage.onChanged listeners
   dearrowThumbs: false,                           // scores carry a DeArrow thumbnail
+  dearrowTitles: false,                           // scores carry a DeArrow alternative title
   forceError: null,                               // when set, SCORE_REQUEST returns { error: forceError }
   cardTitles: {},                                 // optional per-videoId title overrides
   cardTopics: {},                                 // optional per-videoId topic URL overrides
+  cardScores: {},                                 // optional per-videoId score overrides
 };
 const WATCH_ID = "watchvid0001";
 const CHANNEL = "UCharness000000000000001";
@@ -41,18 +43,31 @@ function respond(msg) {
         scores[id] = { error: H.forceError };
         continue;
       }
+      const sc = H.cardScores[id] ?? 80;
       scores[id] = id === WATCH_ID
         ? { unscorable: "INSUFFICIENT_DATA", channelId: CHANNEL }
         : {
-          score: 80,
-          tier: "green",
+          score: sc,
+          tier: sc >= 80 ? "green" : sc >= 50 ? "yellow" : "orange",
           confidenceTier: "high",
           channelId: CHANNEL,
           title: H.cardTitles[id] || `Harness Video ${id}`,
           videoTopics: H.cardTopics[id] || [],
+          details: { durationSec: 600 },
         };
       if (H.dearrowThumbs && id !== WATCH_ID) {
-        scores[id].details = { dearrow: { hasData: true, alternativeThumbnail: { timestamp: 12.5, votes: 3 } } };
+        scores[id].details.dearrow = {
+          ...(scores[id].details.dearrow || {}),
+          hasData: true,
+          alternativeThumbnail: { timestamp: 12.5, votes: 3 },
+        };
+      }
+      if (H.dearrowTitles && id !== WATCH_ID) {
+        scores[id].details.dearrow = {
+          ...(scores[id].details.dearrow || {}),
+          hasData: true,
+          alternativeTitle: { text: `Clean Title ${id}`, votes: 5, locked: false },
+        };
       }
     }
     return { ok: true, scores };
@@ -129,6 +144,10 @@ function putCards(n, watched = []) {
         + "</div></yt-thumbnail-overlay-progress-bar-view-model>");
     }
     item.appendChild(a);
+    const titleEl = document.createElement("yt-formatted-string");
+    titleEl.id = "video-title";
+    titleEl.textContent = `Original Clickbait ${id}`;
+    item.appendChild(titleEl);
     box.appendChild(item);
   }
 }
@@ -520,6 +539,83 @@ async function run() {
   await sleep(50);
   const toastText = document.querySelector(".yqs-toast")?.textContent || "";
   check("shortcuts: Alt+Q toggles filter and shows toast", toastText.includes("AÇIK"), toastText);
+  changeSettings({ hideFilterEnabled: false });
+
+  // ---- Phase 3B: DeArrow optional title rewrite & restore ----
+  goTo("/");
+  H.dearrowTitles = true;
+  putCards(2);
+  changeSettings({ showOnHome: true, useDeArrowTitles: true });
+  await sleep(SCAN_WAIT);
+  const daTitles = [...document.querySelectorAll("#cards #video-title")];
+  check("dearrow titles: on rewrites card titles and stores original tooltip",
+    daTitles.length === 2
+      && daTitles.every((t) => t.getAttribute("data-yqs-dearrow-title") === "true"
+        && t.textContent.startsWith("Clean Title ")
+        && (t.getAttribute("title") || "").includes("Original Clickbait")),
+    daTitles.map((t) => t.textContent).join(" | "));
+
+  changeSettings({ useDeArrowTitles: false });
+  await sleep(SCAN_WAIT);
+  check("dearrow titles: off restores exact original titles",
+    daTitles.every((t) => !t.hasAttribute("data-yqs-dearrow-title")
+      && t.textContent.startsWith("Original Clickbait")),
+    daTitles.map((t) => t.textContent).join(" | "));
+  H.dearrowTitles = false;
+
+  // ---- Phase 3B: Search page quick sort & filter bar ----
+  goTo("/results?search_query=test");
+  changeSettings({ showOnSearch: true });
+  putCards(3);
+  const fbLinks = [...document.querySelectorAll("#cards a")];
+  const fbIds = fbLinks.map((a) => new URL(a.href).searchParams.get("v"));
+  H.cardScores[fbIds[0]] = 45;
+  H.cardScores[fbIds[1]] = 92;
+  H.cardScores[fbIds[2]] = 70;
+  await sleep(SCAN_WAIT);
+  const bar = document.querySelector(".yqs-feed-bar");
+  check("feed bar: renders on /results search page", !!bar);
+  bar?.querySelector('[data-yqs-fb="sort"]')?.click();
+  await sleep(100);
+  const sortedIds = [...document.querySelectorAll("#cards a")].map((a) => new URL(a.href).searchParams.get("v"));
+  check("feed bar: sort by score orders cards descending",
+    JSON.stringify(sortedIds) === JSON.stringify([fbIds[1], fbIds[2], fbIds[0]]),
+    JSON.stringify(sortedIds));
+  bar?.querySelector('[data-yqs-fb="sort"]')?.click();
+  await sleep(100);
+  const restoredIds = [...document.querySelectorAll("#cards a")].map((a) => new URL(a.href).searchParams.get("v"));
+  check("feed bar: toggling sort off restores original order",
+    JSON.stringify(restoredIds) === JSON.stringify(fbIds),
+    JSON.stringify(restoredIds));
+
+  bar?.querySelector('[data-yqs-fb-filter="green"]')?.click();
+  await sleep(100);
+  const hiddenCount = document.querySelectorAll("#cards .yqs-card-quick-filtered").length;
+  check("feed bar: green filter hides non-green cards", hiddenCount === 2, `hidden=${hiddenCount}`);
+  bar?.querySelector('[data-yqs-fb-filter="all"]')?.click();
+  await sleep(100);
+  check("feed bar: all filter restores cards",
+    document.querySelectorAll("#cards .yqs-card-quick-filtered").length === 0);
+
+  // ---- Phase 3B: Playlist quality summary ----
+  goTo("/playlist?list=PLphase3b");
+  putCards(3);
+  const plIds = [...document.querySelectorAll("#cards a")].map((a) => new URL(a.href).searchParams.get("v"));
+  H.cardScores[plIds[0]] = 60;
+  H.cardScores[plIds[1]] = 90;
+  H.cardScores[plIds[2]] = 75;
+  await sleep(SCAN_WAIT);
+  const plSum = document.querySelector(".yqs-playlist-summary");
+  check("playlist summary: renders avg score and top 3 on /playlist",
+    !!plSum && plSum.querySelector(".yqs-pl-avg")?.textContent?.trim() === "75"
+      && plSum.querySelectorAll(".yqs-pl-top-item").length === 3,
+    plSum?.textContent?.slice(0, 120) || "missing");
+
+  goTo("/");
+  changeSettings({ showOnHome: true });
+  await sleep(SCAN_WAIT);
+  check("playlist summary & feed bar: removed when navigating to /",
+    !document.querySelector(".yqs-playlist-summary") && !document.querySelector(".yqs-feed-bar"));
 }
 
 run()

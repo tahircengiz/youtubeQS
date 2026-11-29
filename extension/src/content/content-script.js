@@ -14,7 +14,7 @@
     "ytd-watch-metadata h1.ytd-watch-metadata",
   ];
 
-  const CARD_TAG_RE = /^(YTD-RICH-ITEM-RENDERER|YTD-VIDEO-RENDERER|YTD-GRID-VIDEO-RENDERER|YTD-COMPACT-VIDEO-RENDERER|YT-LOCKUP-VIEW-MODEL)$/;
+  const CARD_TAG_RE = /^(YTD-RICH-ITEM-RENDERER|YTD-VIDEO-RENDERER|YTD-GRID-VIDEO-RENDERER|YTD-COMPACT-VIDEO-RENDERER|YTD-PLAYLIST-VIDEO-RENDERER|YT-LOCKUP-VIEW-MODEL)$/;
 
   const THUMBNAIL_CHILD_SELECTOR = [
     "yt-thumbnail-view-model",
@@ -40,6 +40,8 @@
     uniqueTopics,
     tierForScore,
     matchesContentFilter,
+    matchesQuickFilter,
+    summarizePlaylistScores,
   } = globalThis.yqsUtils;
   const {
     SUBTITLE_FONT_STACKS,
@@ -118,6 +120,7 @@
     showOnWatch: true,
     showOnSidebar: true,
     showOnChannel: true,
+    useDeArrowTitles: false,
     useDeArrowThumbnails: false,
     thresholds: { green: 80, yellow: 50, orange: 30 },
     hideFilterEnabled: false,
@@ -192,6 +195,7 @@
   const PARTIAL_CLASS = "yqs-card-partial-watched";
   const BLOCKED_CLASS = "yqs-card-channel-blocked";
   const KEYWORD_BLOCKED_CLASS = "yqs-card-keyword-blocked";
+  const QUICK_FILTERED_CLASS = "yqs-card-quick-filtered";
   const TOP3_ATTR = "data-yqs-top3";
   const TOP3_MIN_SCORE = 70;
   const TOP3_COUNT = 3;
@@ -214,13 +218,16 @@
 
   function removeExtensionUi() {
     removeAllBadges();
-    const cardClasses = [HIDDEN_CLASS, BLOCKED_CLASS, KEYWORD_BLOCKED_CLASS, WATCHED_CLASS, PARTIAL_CLASS];
+    const cardClasses = [HIDDEN_CLASS, BLOCKED_CLASS, KEYWORD_BLOCKED_CLASS, QUICK_FILTERED_CLASS, WATCHED_CLASS, PARTIAL_CLASS];
     document.querySelectorAll(cardClasses.map((c) => "." + c).join(", ")).forEach((card) => {
       card.classList.remove(...cardClasses);
     });
     yqsHiddenCards.clear();
     clearAllTop3();
     hideToast();
+    removeFeedBar();
+    removePlaylistSummary();
+    removeChannelHeaderPill();
     document.querySelectorAll("." + WATCH_PANEL_CLASS
       + ", .yqs-autoskip-btn, .yqs-valleyspeed-btn, .yqs-subtitle-btn, .yqs-seek-btn")
       .forEach((el) => el.remove());
@@ -271,6 +278,7 @@
     visibleBadges.clear();
     pendingBadges.clear();
     restoreAllDearrowThumbnails();  // they come with the score behind the badge
+    restoreAllDearrowTitles();
   }
 
   function reapplyAllFiltersOnAll() {
@@ -283,6 +291,7 @@
     reapplyHideFilter();
     applyWatchPanelCollapse();
     if (!settings.useDeArrowThumbnails) restoreAllDearrowThumbnails();
+    if (!settings.useDeArrowTitles) restoreAllDearrowTitles();
     document.querySelectorAll("." + BADGE_CLASS).forEach((badge) => {
       const data = badge.__yqsData;
       const card = findCardContainer(badge);
@@ -290,9 +299,14 @@
         applyBlockedClass(card, data.channelId);
         applyKeywordFilter(card, data);
       }
+      const vid = badge.parentElement?.getAttribute(BADGE_ATTR);
       const altThumb = data?.details?.dearrow?.alternativeThumbnail;
-      if (settings.useDeArrowThumbnails && altThumb) {
-        applyDearrowThumbnail(badge, badge.parentElement.getAttribute(BADGE_ATTR), altThumb);
+      if (settings.useDeArrowThumbnails && altThumb && vid) {
+        applyDearrowThumbnail(badge, vid, altThumb);
+      }
+      const altTitle = data?.details?.dearrow?.alternativeTitle;
+      if (settings.useDeArrowTitles && altTitle && vid) {
+        applyDearrowTitle(badge, vid, altTitle);
       }
       if (data) {
         const isFav = data.channelId && (settings.favoriteChannels || []).includes(data.channelId);
@@ -318,6 +332,16 @@
       applyWatchedClass(card, pct);
     }
     scheduleTop3Recompute();
+    if (settings.useDeArrowTitles) {
+      const watchId = currentWatchVideoId();
+      const wp = watchId && document.querySelector("." + WATCH_PANEL_CLASS + "[data-video-id='" + watchId + "']");
+      const watchAlt = wp?.__yqsData?.details?.dearrow?.alternativeTitle;
+      if (watchAlt) applyWatchDearrowTitle(watchId, watchAlt);
+    }
+    ensureFeedBar();
+    applyFeedBarState();
+    updatePlaylistSummary();
+    ensureChannelHeaderPill();
     document.querySelectorAll(".yqs-autoskip-btn").forEach(updateAutoSkipButtonState);
     document.querySelectorAll(".yqs-valleyspeed-btn").forEach(updateValleyButtonState);
     document.querySelectorAll(".yqs-subtitle-btn").forEach(updateSubtitleButtonState);
@@ -1133,21 +1157,94 @@
     img.srcset = ""; // YouTube's responsive srcset would otherwise undo us
   }
 
+  // ===== DeArrow optional title rewrite (feed + watch page) =====
+  // Tracks original title text + videoId on the title element so YouTube card
+  // reuse or toggling the setting off restores the exact original title.
+  const CARD_TITLE_SELECTOR = "yt-formatted-string#video-title, a#video-title-link yt-formatted-string, a#video-title, span#video-title, h3 a";
+
+  function findCardTitleEl(card) {
+    if (!card) return null;
+    return card.querySelector(CARD_TITLE_SELECTOR);
+  }
+
+  function restoreDearrowTitle(el) {
+    if (!el || !el.dataset || el.dataset.yqsDearrowTitleId === undefined) return;
+    if (el.dataset.yqsOrigTitle !== undefined) {
+      el.textContent = el.dataset.yqsOrigTitle;
+    }
+    if (el.dataset.yqsOrigTooltip) el.setAttribute("title", el.dataset.yqsOrigTooltip);
+    else el.removeAttribute("title");
+    el.removeAttribute("data-yqs-dearrow-title");
+    delete el.dataset.yqsDearrowTitleId;
+    delete el.dataset.yqsOrigTitle;
+    delete el.dataset.yqsOrigTooltip;
+  }
+
+  function restoreAllDearrowTitles() {
+    document.querySelectorAll("[data-yqs-dearrow-title='true']").forEach(restoreDearrowTitle);
+  }
+
+  function rewriteTitleElement(el, videoId, altText) {
+    if (!el || !altText) return;
+    if (el.dataset.yqsDearrowTitleId === videoId) return;
+    if (el.dataset.yqsDearrowTitleId && el.dataset.yqsDearrowTitleId !== videoId) {
+      restoreDearrowTitle(el);
+    }
+    const orig = (el.textContent || "").trim();
+    if (!orig || orig === altText) return;
+    el.dataset.yqsDearrowTitleId = videoId;
+    el.dataset.yqsOrigTitle = el.textContent;
+    el.dataset.yqsOrigTooltip = el.getAttribute("title") || "";
+    el.textContent = altText;
+    el.setAttribute("title", `Orijinal başlık: ${orig}`);
+    el.setAttribute("data-yqs-dearrow-title", "true");
+  }
+
+  function applyDearrowTitle(badge, videoId, altTitle) {
+    if (!settings.useDeArrowTitles || !altTitle || !altTitle.text) return;
+    const link = badge.closest("a[href*='/watch?v=']");
+    if (!link || extractVideoId(link.getAttribute("href")) !== videoId) return;
+    const card = findCardContainer(badge);
+    const titleEl = findCardTitleEl(card);
+    if (!titleEl) return;
+    rewriteTitleElement(titleEl, videoId, altTitle.text);
+  }
+
+  function applyWatchDearrowTitle(videoId, altTitle) {
+    if (!settings.useDeArrowTitles || !altTitle || !altTitle.text) return;
+    if (videoId !== currentWatchVideoId()) return;
+    let h1 = null;
+    for (const sel of WATCH_TITLE_SELECTORS) {
+      h1 = document.querySelector(sel);
+      if (h1) break;
+    }
+    if (!h1) return;
+    const target = h1.querySelector("yt-formatted-string") || h1;
+    rewriteTitleElement(target, videoId, altTitle.text);
+  }
+
   function applyScores(scores) {
     if (!extensionEnabled()) return;  // answer to a request sent before the switch went off
     for (const [videoId, data] of Object.entries(scores)) {
       const badges = pendingBadges.get(videoId) || [];
       const altThumb = data?.details?.dearrow?.alternativeThumbnail;
+      const altTitle = data?.details?.dearrow?.alternativeTitle;
       for (const badge of badges) {
         if (!document.body.contains(badge)) continue;
         renderBadge(badge, data);
         if (settings.useDeArrowThumbnails && altThumb) {
           applyDearrowThumbnail(badge, videoId, altThumb);
         }
+        if (settings.useDeArrowTitles && altTitle) {
+          applyDearrowTitle(badge, videoId, altTitle);
+        }
       }
       pendingBadges.delete(videoId);
       if (videoId === currentWatchVideoId()) {
         renderWatchPanel(videoId, data);
+        if (settings.useDeArrowTitles && altTitle) {
+          applyWatchDearrowTitle(videoId, altTitle);
+        }
         const sb = data?.details?.sponsorSummary;
         if (sb && sb.segments && sb.segments.length > 0) {
           renderSponsorTimeline(videoId, sb.segments, data?.details?.durationSec || sb.durationSeconds || 0);
@@ -1170,6 +1267,10 @@
       }
     }
     scheduleTop3Recompute();
+    ensureFeedBar();
+    applyFeedBarState();
+    updatePlaylistSummary();
+    ensureChannelHeaderPill();
   }
 
   // ===== Top-3 in-viewport highlight =====
@@ -1243,6 +1344,7 @@
       if (card && (card.classList.contains(HIDDEN_CLASS)
         || card.classList.contains(BLOCKED_CLASS)
         || card.classList.contains(KEYWORD_BLOCKED_CLASS)
+        || card.classList.contains(QUICK_FILTERED_CLASS)
         || card.classList.contains(WATCHED_CLASS))) return;
       if (!useObserved) {
         const rect = link.getBoundingClientRect();
@@ -1651,9 +1753,13 @@
     `;
   }
 
+  let lastWatchChannelId = null;
+
   function renderWatchPanel(videoId, data) {
     const panel = document.querySelector("." + WATCH_PANEL_CLASS + "[data-video-id='" + videoId + "']");
     if (!panel) return;
+    panel.__yqsData = data;
+    lastWatchChannelId = data?.channelId || null;
     const toggleHTML = `
       <button class="yqs-wp-toggle" type="button" aria-label="Detayları aç/kapa" title="Detayları aç/kapa">
         <span class="yqs-wp-toggle-label"></span>
@@ -1705,7 +1811,7 @@
   let lastWatchId = null;
   function checkWatchPage() {
     const videoId = currentWatchVideoId();
-    if (!videoId || !extensionEnabled()) { lastWatchId = null; clearSponsorTimeline(); return; }
+    if (!videoId || !extensionEnabled()) { lastWatchId = null; lastWatchChannelId = null; clearSponsorTimeline(); return; }
     // Inject the auto-skip toggle every scan — right-controls may rebuild on
     // SPA nav / fullscreen / theater mode changes. ensureAutoSkipButton is a
     // no-op when the button already exists in the current right-controls.
@@ -2643,12 +2749,348 @@
 
   function findChannelAnchorForLink(channelLink) {
     const card = findCardContainer(channelLink);
-    if (!card) return null;
-    const thumbLink = card.querySelector("a[href*='/watch?v=']");
-    if (!thumbLink) return null;
-    const badge = thumbLink.querySelector("." + BADGE_CLASS);
-    const data = badge?.__yqsData;
-    return data?.channelId || null;
+    if (card) {
+      const thumbLink = card.querySelector("a[href*='/watch?v=']");
+      const badge = thumbLink?.querySelector("." + BADGE_CLASS);
+      const data = badge?.__yqsData;
+      if (data?.channelId) return data.channelId;
+    }
+    // Watch page owner channel link (below the video player)
+    if (location.pathname === "/watch" && lastWatchChannelId) {
+      if (channelLink.closest("ytd-video-owner-renderer, ytd-watch-metadata, #owner, #upload-info")) {
+        return lastWatchChannelId;
+      }
+    }
+    return null;
+  }
+
+  // ===== Phase 3B: Search / Channel Quick Sort & Filter Bar =====
+  const FEED_BAR_CLASS = "yqs-feed-bar";
+  const feedBarState = { urlKey: "", sortByScore: false, filter: "all" };
+
+  function isChannelPath(pathname) {
+    return /^\/(@|channel\/|c\/|user\/)/.test(pathname || "");
+  }
+
+  function isFeedBarEligible() {
+    if (!extensionEnabled() || !badgesEnabledHere()) return false;
+    const p = location.pathname;
+    return p === "/results" || isChannelPath(p);
+  }
+
+  function removeFeedBar() {
+    document.querySelectorAll("." + FEED_BAR_CLASS).forEach((el) => el.remove());
+    document.querySelectorAll("." + QUICK_FILTERED_CLASS).forEach((c) => c.classList.remove(QUICK_FILTERED_CLASS));
+    feedBarState.sortByScore = false;
+    feedBarState.filter = "all";
+  }
+
+  function findFeedBarMount() {
+    if (location.pathname === "/results") {
+      return document.querySelector("ytd-two-column-search-results-renderer #primary ytd-section-list-renderer")
+        || document.querySelector("ytd-two-column-search-results-renderer #primary")
+        || document.querySelector("#cards")?.parentElement;
+    }
+    if (isChannelPath(location.pathname)) {
+      return document.querySelector('ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer')
+        || document.querySelector("ytd-two-column-browse-results-renderer #primary")
+        || document.querySelector("#cards")?.parentElement;
+    }
+    return null;
+  }
+
+  function ensureFeedBar() {
+    const urlKey = location.pathname + location.search;
+    if (!isFeedBarEligible()) {
+      removeFeedBar();
+      return null;
+    }
+    if (feedBarState.urlKey !== urlKey) {
+      feedBarState.urlKey = urlKey;
+      feedBarState.sortByScore = false;
+      feedBarState.filter = "all";
+      document.querySelectorAll("." + QUICK_FILTERED_CLASS).forEach((c) => c.classList.remove(QUICK_FILTERED_CLASS));
+    }
+    let bar = document.querySelector("." + FEED_BAR_CLASS);
+    if (bar && document.body.contains(bar)) {
+      syncFeedBarUi(bar);
+      return bar;
+    }
+    const mount = findFeedBarMount();
+    if (!mount) return null;
+    const greenTh = settings.thresholds?.green ?? 80;
+    bar = document.createElement("div");
+    bar.className = FEED_BAR_CLASS;
+    bar.setAttribute("role", "toolbar");
+    bar.setAttribute("aria-label", "youtubeQS hızlı sıralama ve filtre");
+    bar.innerHTML = `
+      <span class="yqs-fb-brand">youtubeQS</span>
+      <button type="button" class="yqs-fb-btn" data-yqs-fb="sort" title="Skorlanan kartları yüksekten düşüğe sırala">⬇ Skora göre sırala</button>
+      <span class="yqs-fb-sep"></span>
+      <button type="button" class="yqs-fb-chip active" data-yqs-fb-filter="all">Tümü</button>
+      <button type="button" class="yqs-fb-chip" data-yqs-fb-filter="green">🟢 ${greenTh}+ Yeşil</button>
+      <button type="button" class="yqs-fb-chip" data-yqs-fb-filter="noclickbait">✨ Clickbait'siz</button>
+      <button type="button" class="yqs-fb-chip" data-yqs-fb-filter="nosponsor">🚫 Sponsorsuz</button>
+      <button type="button" class="yqs-fb-chip" data-yqs-fb-filter="favorites">★ Favoriler</button>
+      <span class="yqs-fb-count"></span>
+    `;
+    bar.addEventListener("click", (e) => {
+      const sortBtn = e.target.closest('[data-yqs-fb="sort"]');
+      if (sortBtn) {
+        feedBarState.sortByScore = !feedBarState.sortByScore;
+        syncFeedBarUi(bar);
+        applyFeedBarState();
+        return;
+      }
+      const chip = e.target.closest("[data-yqs-fb-filter]");
+      if (chip) {
+        feedBarState.filter = chip.getAttribute("data-yqs-fb-filter") || "all";
+        syncFeedBarUi(bar);
+        applyFeedBarState();
+      }
+    });
+    mount.insertBefore(bar, mount.firstChild);
+    syncFeedBarUi(bar);
+    return bar;
+  }
+
+  function syncFeedBarUi(bar) {
+    if (!bar) return;
+    const sortBtn = bar.querySelector('[data-yqs-fb="sort"]');
+    if (sortBtn) sortBtn.classList.toggle("active", !!feedBarState.sortByScore);
+    const greenChip = bar.querySelector('[data-yqs-fb-filter="green"]');
+    if (greenChip) greenChip.textContent = `🟢 ${settings.thresholds?.green ?? 80}+ Yeşil`;
+    bar.querySelectorAll("[data-yqs-fb-filter]").forEach((c) => {
+      c.classList.toggle("active", c.getAttribute("data-yqs-fb-filter") === feedBarState.filter);
+    });
+  }
+
+  function applyFeedBarState() {
+    const bar = document.querySelector("." + FEED_BAR_CLASS);
+    if (!bar || !isFeedBarEligible()) return;
+
+    const badges = [...document.querySelectorAll("." + BADGE_CLASS)];
+    const cardsByParent = new Map();
+    let totalScored = 0;
+    let visibleScored = 0;
+
+    for (const badge of badges) {
+      const card = findCardContainer(badge);
+      if (!card) continue;
+      const data = badge.__yqsData;
+      const hasScore = data && !data.error && !data.unscorable && typeof data.score === "number";
+      if (hasScore) totalScored++;
+
+      if (feedBarState.filter === "all") {
+        card.classList.remove(QUICK_FILTERED_CLASS);
+        if (hasScore) visibleScored++;
+      } else if (data) {
+        const ok = matchesQuickFilter(data, feedBarState.filter, settings);
+        card.classList.toggle(QUICK_FILTERED_CLASS, !ok);
+        if (hasScore && ok) visibleScored++;
+      }
+
+      const parent = card.parentElement;
+      if (parent && CARD_TAG_RE.test(card.tagName)) {
+        if (!cardsByParent.has(parent)) cardsByParent.set(parent, []);
+        const list = cardsByParent.get(parent);
+        if (!list.some((x) => x.card === card)) {
+          list.push({ card, score: hasScore ? data.score : -1 });
+        }
+      }
+    }
+
+    // Reorder cards inside each list container (preserving original order for restore)
+    for (const [parent, entries] of cardsByParent.entries()) {
+      if (entries.length < 2) continue;
+      const cardChildren = [...parent.children].filter((el) => CARD_TAG_RE.test(el.tagName));
+      cardChildren.forEach((el, idx) => {
+        if (el.dataset.yqsOrigOrder === undefined) el.dataset.yqsOrigOrder = String(idx);
+      });
+      const scoreMap = new Map(entries.map((e) => [e.card, e.score]));
+      const desired = cardChildren.slice().sort((a, b) => {
+        if (feedBarState.sortByScore) {
+          const sa = scoreMap.has(a) ? scoreMap.get(a) : -1;
+          const sb = scoreMap.has(b) ? scoreMap.get(b) : -1;
+          if (sb !== sa) return sb - sa;
+        }
+        return Number(a.dataset.yqsOrigOrder || 0) - Number(b.dataset.yqsOrigOrder || 0);
+      });
+      const changed = desired.some((el, i) => el !== cardChildren[i]);
+      if (changed) {
+        for (const el of desired) parent.appendChild(el);
+      }
+    }
+
+    const countEl = bar.querySelector(".yqs-fb-count");
+    if (countEl) {
+      countEl.textContent = totalScored > 0
+        ? (feedBarState.filter === "all" ? `${totalScored} skorlandı` : `${visibleScored} / ${totalScored} video`)
+        : "";
+    }
+    scheduleTop3Recompute();
+  }
+
+  // ===== Phase 3B: Playlist Quality Summary (/playlist) =====
+  const PLAYLIST_SUMMARY_CLASS = "yqs-playlist-summary";
+
+  function removePlaylistSummary() {
+    document.querySelectorAll("." + PLAYLIST_SUMMARY_CLASS).forEach((el) => el.remove());
+  }
+
+  function findPlaylistMount() {
+    return document.querySelector("ytd-playlist-video-list-renderer")
+      || document.querySelector('ytd-browse[page-subtype="playlist"] #contents')
+      || document.querySelector("#cards")?.parentElement;
+  }
+
+  function updatePlaylistSummary() {
+    if (!extensionEnabled() || location.pathname !== "/playlist") {
+      removePlaylistSummary();
+      return;
+    }
+    const entries = [];
+    const seen = new Set();
+    document.querySelectorAll("." + BADGE_CLASS).forEach((badge) => {
+      const data = badge.__yqsData;
+      const link = badge.closest("a[href*='/watch?v=']");
+      const videoId = link ? extractVideoId(link.getAttribute("href")) : null;
+      if (!videoId || seen.has(videoId) || !data) return;
+      seen.add(videoId);
+      entries.push({ ...data, videoId });
+    });
+    const summary = summarizePlaylistScores(entries);
+    if (summary.count === 0) return;
+
+    let box = document.querySelector("." + PLAYLIST_SUMMARY_CLASS);
+    if (!box || !document.body.contains(box)) {
+      const mount = findPlaylistMount();
+      if (!mount) return;
+      box = document.createElement("div");
+      box.className = PLAYLIST_SUMMARY_CLASS;
+      mount.insertBefore(box, mount.firstChild);
+    }
+
+    const avgTier = tierForScore(summary.avgScore, settings.thresholds);
+    const totalDurLabel = summary.totalDurationSec > 0 ? formatDuration(summary.totalDurationSec) : null;
+    const realDurLabel = summary.savedSec >= 10 && summary.totalDurationSec > 0
+      ? `${formatDuration(summary.realDurationSec)} (−${formatDuration(summary.savedSec)} atlanabilir)`
+      : null;
+
+    const warnings = [];
+    if (summary.clickbaitCount > 0) warnings.push(`⚠️ ${summary.clickbaitCount} clickbait`);
+    if (summary.sponsorCount > 0) warnings.push(`📢 ${summary.sponsorCount} sponsorlu`);
+
+    const topHTML = summary.topVideos.map((v) => `
+      <a class="yqs-pl-top-item" href="https://www.youtube.com/watch?v=${encodeURIComponent(v.videoId)}">
+        <span class="yqs-pl-top-score" data-score-tier="${tierForScore(v.score, settings.thresholds)}">${v.score}</span>
+        <span class="yqs-pl-top-title">${escapeHtml(v.title || v.videoId)}</span>
+      </a>
+    `).join("");
+
+    box.innerHTML = `
+      <div class="yqs-pl-head">
+        <div class="yqs-pl-avg" data-score-tier="${avgTier}">${summary.avgScore}</div>
+        <div class="yqs-pl-meta">
+          <div class="yqs-pl-title">Playlist Kalite Özeti · <strong>${summary.count}</strong> video skorlandı</div>
+          <div class="yqs-pl-sub">
+            ${totalDurLabel ? `<span>⏱ Toplam: <strong>${totalDurLabel}</strong></span>` : ""}
+            ${realDurLabel ? `<span>· Gerçek: <strong>${realDurLabel}</strong></span>` : ""}
+            ${warnings.length > 0 ? `<span class="yqs-pl-warn">· ${warnings.join(" · ")}</span>` : ""}
+          </div>
+        </div>
+      </div>
+      ${topHTML ? `<div class="yqs-pl-top"><span class="yqs-pl-top-label">🏆 En iyi 3:</span>${topHTML}</div>` : ""}
+    `;
+  }
+
+  // ===== Phase 3B: Channel Page Header Quality Pill =====
+  const CHANNEL_PILL_CLASS = "yqs-channel-header-pill";
+  let lastChannelPillId = null;
+
+  function removeChannelHeaderPill() {
+    document.querySelectorAll("." + CHANNEL_PILL_CLASS).forEach((el) => el.remove());
+    lastChannelPillId = null;
+  }
+
+  function detectCurrentChannelId() {
+    const pathMatch = location.pathname.match(/^\/channel\/(UC[A-Za-z0-9_-]+)/);
+    if (pathMatch) return pathMatch[1];
+    const canon = document.querySelector('link[rel="canonical"]')?.getAttribute("href") || "";
+    const canonMatch = canon.match(/\/channel\/(UC[A-Za-z0-9_-]+)/);
+    if (canonMatch) return canonMatch[1];
+    const metaId = document.querySelector('meta[itemprop="identifier"]')?.getAttribute("content") || "";
+    if (/^UC[A-Za-z0-9_-]+$/.test(metaId)) return metaId;
+    for (const badge of document.querySelectorAll("." + BADGE_CLASS)) {
+      const cid = badge.__yqsData?.channelId;
+      if (cid) return cid;
+    }
+    return null;
+  }
+
+  function findChannelHeaderMount() {
+    return document.querySelector(".ytPageHeaderViewModelHeadlineInfo")
+      || document.querySelector("yt-page-header-view-model .yt-page-header-view-model__page-header-headline-info")
+      || document.querySelector("yt-page-header-view-model h1")?.parentElement?.parentElement
+      || document.querySelector("ytd-c4-tabbed-header-renderer #channel-name")
+      || document.querySelector("#inner-header-container #channel-header-container")
+      || document.querySelector("#channel-header")
+      || document.querySelector("#page-header");
+  }
+
+  function ensureChannelHeaderPill() {
+    if (!extensionEnabled() || !isChannelPath(location.pathname)) {
+      removeChannelHeaderPill();
+      return;
+    }
+    const channelId = detectCurrentChannelId();
+    if (!channelId) return;
+    const mount = findChannelHeaderMount();
+    if (!mount) return;
+
+    let pill = document.querySelector("." + CHANNEL_PILL_CLASS);
+    if (pill && pill.dataset.channelId === channelId && document.body.contains(pill)) {
+      if (lastChannelPillId === channelId) return;
+    }
+    if (pill) pill.remove();
+
+    pill = document.createElement("button");
+    pill.type = "button";
+    pill.className = CHANNEL_PILL_CLASS;
+    pill.dataset.channelId = channelId;
+    pill.textContent = "youtubeQS · yükleniyor…";
+    pill.addEventListener("mouseenter", () => showChannelCard(pill, channelId, pill.dataset.channelTitle || "Kanal"));
+    pill.addEventListener("mouseleave", () => hideChannelCard());
+    pill.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      showChannelCard(pill, channelId, pill.dataset.channelTitle || "Kanal");
+    });
+    mount.appendChild(pill);
+    lastChannelPillId = channelId;
+
+    if (!isExtensionContextValid()) return;
+    try {
+      chrome.runtime.sendMessage({ type: "GET_CHANNEL_INFO", channelId, fetchChannelData: false }, (resp) => {
+        const err = chrome.runtime.lastError;
+        if (err) {
+          if (isContextInvalidatedError(err)) markExtensionContextDead(err.message);
+          return;
+        }
+        if (!resp || !resp.ok || !resp.info || !document.body.contains(pill)) return;
+        const info = resp.info;
+        pill.dataset.channelTitle = info.channelTitle || info.channel?.title || "";
+        const avg = info.averageScore;
+        const tier = tierForScore(avg, settings.thresholds);
+        pill.setAttribute("data-score-tier", tier);
+        const statusFlag = info.isBlocked ? " · 🚫 Engelli" : info.isFavorited ? " · ★ Favori" : "";
+        pill.textContent = avg != null
+          ? `Ort. ${avg} · ${info.cachedVideoCount} video${statusFlag}`
+          : `Kanal kartı${statusFlag}`;
+      });
+    } catch (e) {
+      if (isContextInvalidatedError(e)) markExtensionContextDead(e.message);
+    }
   }
 
   document.addEventListener("mouseover", (e) => {
@@ -3207,7 +3649,7 @@
     if (scanTimer) return;
     scanTimer = setTimeout(() => {
       scanTimer = null;
-      try { scanCards(); checkWatchPage(); }
+      try { scanCards(); checkWatchPage(); ensureFeedBar(); updatePlaylistSummary(); ensureChannelHeaderPill(); }
       catch (e) {
         if (isContextInvalidatedError(e)) { markExtensionContextDead(e.message); return; }
         console.warn("[yqs] scan failed:", e);
