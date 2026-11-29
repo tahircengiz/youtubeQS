@@ -23,8 +23,9 @@ export function mergeChanged(stored, form, keys) {
 // onState(state, detail): "saving", "saved" ({ keys }) or "error" ({ error }).
 // Changes inside `delay` ms are written once, and writes start at least
 // `minGap` ms apart: 600 ms keeps the page under 100 writes a minute
-// (chrome.storage.sync allows 120 a minute, 1,800 an hour).
-export function createAutosave({ snapshot, save, onState = () => {}, delay = 400, minGap = 600, ignore = [], timers = globalThis }) {
+// (chrome.storage.sync allows 120 a minute, 1,800 an hour). `defaults` fill
+// in keys a stored item lacks when staleKeys compares two of them.
+export function createAutosave({ snapshot, save, onState = () => {}, delay = 400, minGap = 600, ignore = [], defaults = {}, timers = globalThis }) {
   let baseline = null;
   let generation = 0;
   let timer = null;
@@ -89,6 +90,20 @@ export function createAutosave({ snapshot, save, onState = () => {}, delay = 400
       timer = timers.setTimeout(() => { timer = null; flush(); }, wait);
     },
     flush,
+    // Keys a storage change (oldValue to newValue of the settings item) set to
+    // a value the form does not show. This page's own writes give none, and
+    // neither do settings the form does not show (snapshot takes them from
+    // its base), so the page reloads the form only for outside writes.
+    // Default keys a write adds to the item are not changes.
+    staleKeys(oldValue, newValue) {
+      if (baseline === null) return [];
+      const before = { ...defaults, ...oldValue };
+      const after = { ...defaults, ...newValue };
+      const form = snapshot(baseline);
+      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      return changedKeys(before, after, ignore).filter((k) =>
+        !same(form[k], after[k]) && !same(snapshot({ ...baseline, [k]: after[k] })[k], after[k]));
+    },
     // True while a change is waiting, being written, or failed to write.
     hasUnsaved() {
       if (baseline === null) return false;

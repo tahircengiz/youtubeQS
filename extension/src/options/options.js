@@ -309,6 +309,7 @@ const autosave = createAutosave({
   save: writeFormChanges,
   onState: showSaveState,
   ignore: ["themeMode"],
+  defaults: DEFAULT_SETTINGS,
 });
 
 async function writeFormChanges(keys, form) {
@@ -325,6 +326,7 @@ async function writeFormChanges(keys, form) {
 }
 
 function showSaveState(state, detail) {
+  if (state === "saved" && formStale) queueFormReload();
   const el = $("saveStatus");
   el.className = "status save-status is-" + state;
   $("saveRetry").hidden = state !== "error";
@@ -348,8 +350,42 @@ function saveErrorText(error) {
   return msg || "bilinmeyen hata";
 }
 
+// Puts the stored settings into the form (every tab but Tema, as load()
+// does) and takes them as the saved state.
+async function reloadForm() {
+  await load();
+  ["subtitleTextColor", "subtitleBgColor", "subtitleEdgeColor"].forEach((id) => {
+    document.getElementById(id)?.dispatchEvent(new Event("change"));
+  });
+  updateSubtitlePreview();
+  autosave.reset(await getSettings());
+}
+
+// A setting written elsewhere while this page is open (popup, player
+// toolbar, another options tab) shows up in the form. A change waiting here
+// is written first; if that write fails, the form keeps the user's values
+// and reloads after the next save.
+let formReload = Promise.resolve();
+let formStale = false;
+function queueFormReload() {
+  formReload = formReload
+    .then(async () => {
+      await autosave.flush();
+      formStale = autosave.hasUnsaved();
+      if (!formStale) await reloadForm();
+    })
+    .catch((err) => console.warn("[yqs] form reload failed:", err));
+}
+
+function onStoredSettingsChanged(changes, area) {
+  const change = changes[STORAGE_KEYS.settings];
+  if (area !== "sync" || !change) return;
+  if (autosave.staleKeys(change.oldValue, change.newValue).length) queueFormReload();
+}
+
 function initAutosave() {
   document.querySelector("main").addEventListener("change", () => autosave.schedule());
+  chrome.storage.onChanged.addListener(onStoredSettingsChanged);
   $("saveRetry").addEventListener("click", () => autosave.flush());
   // Switching to a YouTube tab writes a waiting change at once.
   document.addEventListener("visibilitychange", () => {
@@ -398,8 +434,7 @@ async function onResetDefaults() {
   await saveSettings(next);
   // Reset has always emptied the channel lists too; they are stored apart now.
   await saveChannelLists({ blockedChannels: [], favoriteChannels: [] });
-  await load();
-  autosave.reset(await getSettings());
+  await reloadForm();
 }
 
 function onToggleApiKeyVisibility() {
@@ -495,8 +530,7 @@ async function onImportFileChosen(event) {
       blockedChannels: data.settings.blockedChannels,
       favoriteChannels: data.settings.favoriteChannels,
     });
-    await load();
-    autosave.reset(await getSettings());
+    await reloadForm();
     ioStatus(`✓ İçeri aktarıldı (${data._exportedAt ? "kaynak tarih: " + new Date(data._exportedAt).toLocaleString() : "tarihsiz"})`, "ok");
   } catch (err) {
     ioStatus("Hata: " + err.message, "err");
