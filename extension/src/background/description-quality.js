@@ -96,8 +96,13 @@ export function computeDescriptionQualityScore(stats) {
     [15, 100],
   ]);
 
-  // Link / hashtag / CTA / sponsor: each over a threshold subtracts
-  const linkPenalty = piecewiseLinear(stats.urlCount, [
+  // Link / hashtag / CTA over threshold subtract (sponsorMentions is reported
+  // for info only — SponsorBlock handles actual video sponsor penalties).
+  // Well-chaptered videos (>=4 chapters) get a 4-URL allowance for references/sources.
+  const effectiveUrlCount = stats.chapterCount >= 4
+    ? Math.max(0, stats.urlCount - 4)
+    : stats.urlCount;
+  const linkPenalty = piecewiseLinear(effectiveUrlCount, [
     [0, 0],
     [3, 0],
     [8, 10],

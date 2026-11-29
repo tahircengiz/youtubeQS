@@ -17,6 +17,13 @@ describe("analyzeClickbait: neutral input", () => {
     assert.deepEqual(r, { score: 0, tier: "low", flags: [] });
   });
 
+  test("plain neutral Turkish titles with 'olay' or standalone 'asla' score 0", () => {
+    assert.deepEqual(run("Tarihteki Büyük Olay: 1923"), { score: 0, tier: "low", flags: [] });
+    assert.deepEqual(run("Asla Vazgeçme - Belgesel"), { score: 0, tier: "low", flags: [] });
+    // Negative imperative "Asla izleme" still matches.
+    assert.deepEqual(codes(run("Asla izleme bu videoyu")), ["PHRASE_NEGATIF_IMPERATIF"]);
+  });
+
   test("missing video or title is safe", () => {
     assert.deepEqual(analyzeClickbait(null), { score: 0, tier: "low", flags: [] });
     assert.deepEqual(analyzeClickbait({}), { score: 0, tier: "low", flags: [] });
@@ -202,26 +209,26 @@ describe("analyzeClickbait: punctuation, emoji, list, brackets, length", () => {
 describe("analyzeClickbait: tags", () => {
   const title = "Morning yoga routine for beginners";
 
-  test("tag-title relevance below 15% adds 18", () => {
-    const r = run(title, ["trump", "election", "ufo", "bitcoin", "crypto"]);
+  test("tag-title relevance below 15% (with >=8 tags) adds 10", () => {
+    const r = run(title, ["trump", "election", "ufo", "bitcoin", "crypto", "aliens", "tesla", "stocks"]);
     assert.deepEqual(codes(r), ["TAG_OFFTOPIC"]);
-    assert.equal(r.score, 18);
+    assert.equal(r.score, 10);
   });
 
-  test("relevance 15-30% adds 8", () => {
-    // 1 of 5 tags shares a word with the title (20%)
-    const r = run(title, ["yoga", "election", "ufo", "bitcoin", "crypto"]);
+  test("relevance 15-30% (with >=8 tags) adds 5", () => {
+    // 2 of 8 tags share a word with the title (25%)
+    const r = run(title, ["yoga", "morning", "ufo", "bitcoin", "crypto", "aliens", "tesla", "stocks"]);
     assert.deepEqual(codes(r), ["TAG_LOW_RELEVANCE"]);
-    assert.equal(r.score, 8);
+    assert.equal(r.score, 5);
   });
 
   test("related tags add nothing", () => {
-    const r = run(title, ["yoga", "morning yoga", "beginners yoga", "stretching", "routine"]);
+    const r = run(title, ["yoga", "morning yoga", "beginners yoga", "stretching", "routine", "wellness", "fitness", "health"]);
     assert.deepEqual(codes(r), []);
   });
 
-  test("fewer than 5 tags skips the relevance check", () => {
-    assert.deepEqual(codes(run(title, ["trump", "ufo", "bitcoin", "crypto"])), []);
+  test("fewer than 8 tags skips the relevance check", () => {
+    assert.deepEqual(codes(run(title, ["trump", "ufo", "bitcoin", "crypto", "news", "general"])), []);
   });
 
   test("20 tags adds 5, 30 tags adds 10", () => {

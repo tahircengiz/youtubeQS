@@ -1,11 +1,11 @@
 export const DEFAULT_WEIGHTS = {
-  engagement: 0.25,
-  sentiment: 0.21,
-  discussion: 0.08,
-  channelPerf: 0.12,
-  channelTrust: 0.17,
-  replayValue: 0.09,
-  descriptionQuality: 0.08,
+  engagement: 0.27,
+  sentiment: 0.20,
+  discussion: 0.10,
+  channelPerf: 0.11,
+  channelTrust: 0.12,
+  replayValue: 0.10,
+  descriptionQuality: 0.10,
 };
 
 export const WEIGHT_LABELS = {

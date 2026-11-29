@@ -111,13 +111,15 @@ export function analyzeMarkers(markers) {
   const sd = stdDev(values);
   const peaks = countPeaks(values, 0.7);
   const rawSignal = sd * Math.log(1 + peaks);
+  // Flat steady watch-throughs (lectures, documentaries) shouldn't be scored 0;
+  // start the curve at a neutral 45 and reward clear replay hotspots up to 100.
   const score = Math.round(piecewiseLinear(rawSignal, [
-    [0, 0],
-    [0.05, 15],
-    [0.10, 35],
-    [0.20, 55],
-    [0.35, 75],
-    [0.55, 90],
+    [0, 45],
+    [0.05, 52],
+    [0.10, 60],
+    [0.20, 72],
+    [0.35, 84],
+    [0.55, 94],
     [0.80, 100],
   ]));
 

@@ -38,14 +38,14 @@ describe("analyzeMarkers: input guards", () => {
 });
 
 describe("analyzeMarkers: flat heatmap", () => {
-  test("no spread and no peaks gives score 0", () => {
+  test("no spread and no peaks gives neutral floor score 45", () => {
     const r = analyzeMarkers(buildMarkers({ baseValue: 0.3 }));
     assert.equal(r.hasHeatmap, true);
     assert.equal(r.bucketCount, 100);
     assert.equal(r.stdDev, 0);
     assert.equal(r.peakCount, 0);
     assert.equal(r.rawSignal, 0);
-    assert.equal(r.score, 0);
+    assert.equal(r.score, 45);
     assert.deepEqual(r.peakTimestamps, []);
   });
 });

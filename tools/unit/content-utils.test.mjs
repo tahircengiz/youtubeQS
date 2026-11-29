@@ -70,7 +70,7 @@ describe("Phase 3B pure helpers (quick filter & playlist summary)", () => {
       score: 88,
       channelId: "UCfav",
       details: {
-        clickbait: { level: "low" },
+        clickbait: { tier: "low" },
         sponsorSummary: { byCategory: { intro: { count: 1, seconds: 10 } } },
       },
     };
@@ -78,15 +78,22 @@ describe("Phase 3B pure helpers (quick filter & playlist summary)", () => {
       score: 72,
       channelId: "UCother",
       details: {
-        clickbait: { level: "high" },
+        clickbait: { tier: "high" },
         sponsorSummary: { byCategory: { sponsor: { count: 2, seconds: 60 } } },
+      },
+    };
+    const legacyLevel = {
+      score: 75,
+      channelId: "UCother",
+      details: {
+        clickbait: { level: "medium" },
       },
     };
     const dearrowed = {
       score: 90,
       channelId: "UCother",
       details: {
-        clickbait: { level: "low" },
+        clickbait: { tier: "low" },
         dearrow: { alternativeTitle: { text: "Clean Title" } },
       },
     };
@@ -96,6 +103,7 @@ describe("Phase 3B pure helpers (quick filter & playlist summary)", () => {
     assert.equal(matchesQuickFilter(clickbaity, "green", settings), false);
     assert.equal(matchesQuickFilter(clean, "noclickbait", settings), true);
     assert.equal(matchesQuickFilter(clickbaity, "noclickbait", settings), false);
+    assert.equal(matchesQuickFilter(legacyLevel, "noclickbait", settings), false);
     assert.equal(matchesQuickFilter(dearrowed, "noclickbait", settings), false);
     assert.equal(matchesQuickFilter(clean, "nosponsor", settings), true);
     assert.equal(matchesQuickFilter(clickbaity, "nosponsor", settings), false);
@@ -117,7 +125,7 @@ describe("Phase 3B pure helpers (quick filter & playlist summary)", () => {
         score: 60,
         details: {
           durationSec: 600,
-          clickbait: { level: "high" },
+          clickbait: { tier: "high" },
           sponsorSummary: { byCategory: { sponsor: { count: 1, seconds: 45 } } },
         },
       },
@@ -125,7 +133,7 @@ describe("Phase 3B pure helpers (quick filter & playlist summary)", () => {
         videoId: "v2",
         title: "Best",
         score: 94,
-        details: { durationSec: 1200, clickbait: { level: "low" } },
+        details: { durationSec: 1200, clickbait: { tier: "low" } },
       },
       {
         videoId: "v3",
