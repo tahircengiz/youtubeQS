@@ -3,6 +3,7 @@ import { saveChannelLists, getChannelLists, updateChannelList, isChannelListKey 
 import { DEFAULT_SETTINGS, MESSAGES, DAILY_QUOTA_LIMIT, STORAGE_KEYS } from "../shared/constants.js";
 import { PRESETS, PRESET_ORDER, ACCENT_NAMES, DEFAULT_CUSTOM_COLORS } from "../shared/themes.js";
 import { buildChannelRows } from "./channel-rows.js";
+import { createAutosave, mergeChanged } from "./autosave.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -298,28 +299,69 @@ function collectSettings(base) {
   return settings;
 }
 
-async function onSave() {
-  const status = $("saveStatus");
-  status.className = "status";
-  status.textContent = "Kaydediliyor…";
-  try {
-    const current = await getSettings();
-    const settings = collectSettings(current);
-    await saveSettings(settings);
-    status.className = "status ok";
-    status.textContent = "✓ Kaydedildi";
-    setTimeout(() => (status.textContent = ""), 2000);
+// ===== Autosave (STATUS K11) =====
+// Every control saves itself. The page listens for "change" (a toggle or a
+// select clicked, a slider let go, a color or a text field committed) and
+// writes the settings that changed; see autosave.js. The theme buttons write
+// themeMode themselves, so the form diff leaves it out.
+const autosave = createAutosave({
+  snapshot: collectSettings,
+  save: writeFormChanges,
+  onState: showSaveState,
+  ignore: ["themeMode"],
+});
 
-    if (settings.apiKey) {
-      validateApiKey(settings.apiKey);
+async function writeFormChanges(keys, form) {
+  const stored = await getSettings();
+  await saveSettings(mergeChanged(stored, form, keys));
+  if (keys.includes("apiKey")) {
+    if (form.apiKey) {
+      validateApiKey(form.apiKey);
     } else {
       $("apiKeyStatus").textContent = "";
       $("apiKeyStatus").className = "status";
     }
-  } catch (err) {
-    status.className = "status err";
-    status.textContent = "Hata: " + err.message;
   }
+}
+
+function showSaveState(state, detail) {
+  const el = $("saveStatus");
+  el.className = "status save-status is-" + state;
+  $("saveRetry").hidden = state !== "error";
+  if (state === "saving") {
+    const icon = svgIcon("loader");
+    icon.classList.add("is-spinning");
+    el.replaceChildren(icon, document.createTextNode("Kaydediliyor…"));
+  } else if (state === "saved") {
+    const time = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    el.replaceChildren(svgIcon("check"), document.createTextNode(`Kaydedildi · ${time}`));
+  } else {
+    el.replaceChildren(svgIcon("alert"), document.createTextNode("Kaydedilemedi: " + saveErrorText(detail?.error)));
+  }
+}
+
+// chrome.storage.sync quota errors in words; other errors as they come.
+function saveErrorText(error) {
+  const msg = error?.message || "";
+  if (msg.includes("MAX_WRITE_OPERATIONS")) return "Chrome'un yazma sınırı doldu. Biraz bekleyip tekrar dene.";
+  if (msg.includes("QUOTA_BYTES")) return "Chrome'un senkron depolama alanı doldu.";
+  return msg || "bilinmeyen hata";
+}
+
+function initAutosave() {
+  document.querySelector("main").addEventListener("change", () => autosave.schedule());
+  $("saveRetry").addEventListener("click", () => autosave.flush());
+  // Switching to a YouTube tab writes a waiting change at once.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") autosave.flush();
+  });
+  // A write cannot finish while the page unloads: ask before closing.
+  window.addEventListener("beforeunload", (e) => {
+    if (!autosave.hasUnsaved()) return;
+    autosave.flush();
+    e.preventDefault();
+    e.returnValue = "";
+  });
 }
 
 async function validateApiKey(apiKey) {
@@ -350,12 +392,14 @@ async function onClearCache() {
 
 async function onResetDefaults() {
   if (!confirm("Tüm ayarlar varsayılana dönsün mü? (API key korunur)")) return;
+  await autosave.flush();
   const current = await getSettings();
   const next = { ...DEFAULT_SETTINGS, apiKey: current.apiKey };
   await saveSettings(next);
   // Reset has always emptied the channel lists too; they are stored apart now.
   await saveChannelLists({ blockedChannels: [], favoriteChannels: [] });
   await load();
+  autosave.reset(await getSettings());
 }
 
 function onToggleApiKeyVisibility() {
@@ -430,6 +474,8 @@ async function onImportFileChosen(event) {
     if (!data.settings || typeof data.settings !== "object") {
       throw new Error("settings alanı eksik veya geçersiz");
     }
+    // Write a waiting form change first so it cannot land after the import.
+    await autosave.flush();
     // Merge with defaults so missing keys fill in from defaults.
     const current = await getSettings();
     const next = {
@@ -450,6 +496,7 @@ async function onImportFileChosen(event) {
       favoriteChannels: data.settings.favoriteChannels,
     });
     await load();
+    autosave.reset(await getSettings());
     ioStatus(`✓ İçeri aktarıldı (${data._exportedAt ? "kaynak tarih: " + new Date(data._exportedAt).toLocaleString() : "tarihsiz"})`, "ok");
   } catch (err) {
     ioStatus("Hata: " + err.message, "err");
@@ -468,6 +515,7 @@ async function refreshQuotaInfo() {
 }
 
 async function onResetSubtitlePosition() {
+  await autosave.flush();
   const current = await getSettings();
   const next = { ...current, subtitlePosition: { x: 0.5, y: 0.88 } };
   await saveSettings(next);
@@ -708,8 +756,8 @@ function initThemeToggle() {
 
 // ===== Subtitle one-click style presets =====
 // Each preset writes a full bundle of subtitle settings. Applying a preset
-// just updates the form inputs + dispatches change events — Save still has
-// to be clicked to persist (consistent with the rest of the page).
+// updates the form inputs and dispatches change events, which autosave
+// writes as one save.
 
 const SUBTITLE_PRESETS = {
   "netflix": {
@@ -1247,7 +1295,7 @@ function buildPresetGrid() {
         <div class="preset-label">${label}</div>
       `;
     }
-    card.addEventListener("click", () => selectPalette(key));
+    card.addEventListener("click", () => { selectPalette(key); autosave.schedule(); });
     grid.appendChild(card);
   }
   // Custom card at the end
@@ -1260,7 +1308,7 @@ function buildPresetGrid() {
     <div class="preset-swatches preset-rainbow"></div>
     <div class="preset-label">Custom</div>
   `;
-  custom.addEventListener("click", () => selectPalette("custom"));
+  custom.addEventListener("click", () => { selectPalette("custom"); autosave.schedule(); });
   grid.appendChild(custom);
 }
 
@@ -1388,7 +1436,7 @@ document.addEventListener("DOMContentLoaded", () => {
   ["subtitleTextColor", "subtitleBgColor", "subtitleEdgeColor"]
     .forEach(attachColorPicker);
   bindSubtitlePreview();
-  $("save").addEventListener("click", onSave);
+  initAutosave();
   $("clearCache").addEventListener("click", onClearCache);
   $("resetDefaults").addEventListener("click", onResetDefaults);
   $("toggleApiKeyVisibility").addEventListener("click", onToggleApiKeyVisibility);
@@ -1407,7 +1455,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
       applySubtitlePreset(key);
-      ioStatus(`✓ "${SUBTITLE_PRESETS[key].label}" şablonu uygulandı. Kalıcı için Kaydet'e bas.`, "ok");
+      ioStatus(`✓ "${SUBTITLE_PRESETS[key].label}" şablonu uygulandı.`, "ok");
       setTimeout(() => ioStatus(""), 3000);
     });
   }
@@ -1427,5 +1475,6 @@ document.addEventListener("DOMContentLoaded", () => {
       if (settings.themeMode !== local) applyTheme(settings.themeMode);
     }
     loadThemeTab(settings);
+    autosave.reset(settings);
   });
 });
