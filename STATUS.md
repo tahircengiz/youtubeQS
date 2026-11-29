@@ -1,7 +1,7 @@
 # youtubeQS durum
 
-**Son güncelleme:** 2026-11-29 · **Sürüm:** v0.5.0 (`0804ad0`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.5.0)
-· **main:** `b91a85d` (v0.5.0'dan sonra #7 ve #8; henüz sürüm yok)
+**Son güncelleme:** 2026-11-29 · **Sürüm:** v0.5.1 (`95fa345`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.5.1)
+· **Önceki:** v0.5.0 (`0804ad0`); v0.5.1 = v0.5.0 + #7 ve #8
 
 ## Hedef
 
@@ -26,7 +26,7 @@ bunları v0.5.1 olarak yayınlamak.
 - ✔ Bölümlü video kontrolü (#8 merge'ünden sonra): geçmiş sayfasındaki 249 çubuğun hepsi tek `…WatchedProgressBarSegment`;
   3 bölümlü videoda çubuk ve kaldığı yer uyumlu (28/60/56 % ile 28,6/61/55,6 %). Aramadaki üç parçalı çubuk "önemli an"
   işareti, izleme ilerlemesi değil; seçiciler onu yok sayıyor. Kod değişikliği gerekmedi
-- ◻ v0.5.1: önce manifest sürüm PR'ı, squash merge, sonra o commit'e annotated tag ve Türkçe notlu release
+- ✔ v0.5.1: manifest [#9](https://github.com/tahircengiz/youtubeQS/pull/9) (`95fa345`), etiket `v0.5.1`, GitHub release yayında (2026-11-29, Latest)
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
 **Testler:** `node --test 'tools/unit/*.test.mjs'` 150/150 · `tools/smoke/smoke-test.html` 342/342 (tarayıcıda) · CI yeşil.
@@ -90,7 +90,6 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 - [Düşük] Filtre düzeltmesiyle "%90+ izlenmişleri gizle" açık olanlarda tamamen izlenmiş videolar ilk kez gerçekten
   gizlenecek; geçmiş sayfası (`/feed/history`) da buna dahil.
 - [Düşük] "Unsafe attempt to load URL" kayıtları geri gelebilir; önlem K10.
-- [Düşük] #7 ve #8 henüz sürümde değil; yalnız ana checkout'tan yüklenen eklentide etkin. Önlem: v0.5.1.
 
 ## Takip (henüz dokunulmadı)
 
@@ -99,6 +98,7 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 - description-quality: "İndirim kodu" (büyük İ) sponsor sayımına girmiyor.
 - Options: `subtitle-preview-stage` sıkışık padding ve bir iç içe kart (tasarım denetimi bulgusu, karar bekliyor).
 - README'de "Tasarım notları" başlığı iki kez geçiyor.
+- README'deki smoke test sayısı ("Son koşu: 337 passed") eski; #8'den sonra 342.
 - Options: değişiklik "Kaydet"e basılmadan yazılmıyor; denemede iki kayıt ölçümden sonra ya da hiç düşmedi. Kaydedilmemiş
   değişiklik göstergesi ya da toggle'larda otomatik kayıt düşünülebilir.
 - İzlenen filtresi: `/feed/history`'de "%90+ gizle" geçmişin çoğunu gizliyor; bu sayfanın muaf tutulması karar bekliyor.
