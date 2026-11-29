@@ -27,6 +27,10 @@ bunları v0.5.1 olarak yayınlamak.
   3 bölümlü videoda çubuk ve kaldığı yer uyumlu (28/60/56 % ile 28,6/61/55,6 %). Aramadaki üç parçalı çubuk "önemli an"
   işareti, izleme ilerlemesi değil; seçiciler onu yok sayıyor. Kod değişikliği gerekmedi
 - ✔ v0.5.1: manifest [#9](https://github.com/tahircengiz/youtubeQS/pull/9) (`95fa345`), etiket `v0.5.1`, GitHub release yayında (2026-11-29, Latest)
+- ✔ Options altyazı önizlemesi tek çerçeveli yüzey oldu; tasarım denetimindeki iç içe kart ve sıkışık padding
+  bulguları kapandı: [#15](https://github.com/tahircengiz/youtubeQS/pull/15) (`76d94d1`)
+- ◐ Otomatik (ASR) altyazı overlay'de en fazla 2 satırlık sayfa olarak gösteriliyor, satırlar birikmiyor:
+  [#17](https://github.com/tahircengiz/youtubeQS/pull/17) açık, CI yeşil, merge onayı bekliyor
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
 **Testler:** `node --test 'tools/unit/*.test.mjs'` 189/189 · `tools/smoke/smoke-test.html` 342/342 (tarayıcıda) · CI yeşil.
@@ -99,6 +103,8 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 - [Düşük] "Unsafe attempt to load URL" kayıtları geri gelebilir; önlem K10.
 - [Düşük] Otomatik kayıt (K11) yalnız `chrome.*` mock'uyla denendi; yüklü eklentide gerçek `chrome.storage.sync` ile
   denenmedi.
+- [Düşük] #15'in önizleme değişikliği yalnız `chrome.*` mock'uyla ve ekran görüntüsüyle doğrulandı; yüklü eklentide
+  açılmadı.
 
 ## Takip (henüz dokunulmadı)
 
