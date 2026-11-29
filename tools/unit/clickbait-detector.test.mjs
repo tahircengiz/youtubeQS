@@ -45,6 +45,15 @@ describe("analyzeClickbait: English phrases", () => {
   test("hype word", () => {
     assert.equal(run("An insane drive through the Alps").score, 15);
   });
+
+  // `\b` after "blow" never matched before "ing" or "n".
+  for (const title of ["A mind-blowing trick", "Mind blowing physics", "mindblowing", "I was mind blown"]) {
+    test(`mind-blow family: "${title}"`, () => {
+      const r = run(title);
+      assert.deepEqual(codes(r), ["PHRASE_ABARTI"]);
+      assert.equal(r.score, 15);
+    });
+  }
 });
 
 describe("analyzeClickbait: Turkish phrases", () => {
@@ -102,6 +111,29 @@ describe("analyzeClickbait: Turkish letters at word edges", () => {
   });
 });
 
+// Turkish letters used to turn into "_" (PHRASE__OK_S_YLEMI).
+describe("analyzeClickbait: phrase flag codes", () => {
+  const cases = [
+    ["Şok eden görüntüler", "PHRASE_SOK_SOYLEMI"],
+    ["Gerçek ortaya çıktı", "PHRASE_SIR_GERCEK_TEASE"],
+    ["Kimse anlatmamış", "PHRASE_KOMPLO_SOYLEM"],
+    ["Sakın izleme gece yarısı", "PHRASE_NEGATIF_IMPERATIF"],
+    ["efsane bir maç özeti", "PHRASE_ABARTI"],
+    ["Bunu biliyor muydunuz", "PHRASE_TEASE"],
+    ["inanmayacaksınız ama doğru", "PHRASE_CURIOSITY_GAP"],
+    ["Bunu izle ve karar ver", "PHRASE_IMPERATIF"],
+  ];
+  for (const [title, code] of cases) {
+    test(`"${title}" -> ${code}`, () => {
+      assert.deepEqual(codes(run(title)), [code]);
+    });
+  }
+
+  test("an English and a Turkish phrase with the same label share one code", () => {
+    assert.deepEqual(codes(run("Doctors hate this")), codes(run("Kimse anlatmamış")));
+  });
+});
+
 describe("analyzeClickbait: caps ratio", () => {
   test(">= 70% capitals is heavy (+22)", () => {
     const r = run("THIS IS AN AMAZING VIDEO");
@@ -145,6 +177,12 @@ describe("analyzeClickbait: punctuation, emoji, list, brackets, length", () => {
     assert.deepEqual(codes(run("10 things to pack for a hike")), ["LIST_OPENER"]);
     assert.deepEqual(codes(run("Top 5 ways to save on rent")), ["LIST_OPENER"]);
     assert.deepEqual(codes(run("7 yol ile daha iyi uyku")), ["LIST_OPENER"]);
+  });
+
+  test("Turkish list opener in singular and plural", () => {
+    for (const title of ["10 şey bilmeniz gereken", "10 Şey", "5 neden bu telefonu seçtim", "3 nedenleri belli", "7 şeyler var"]) {
+      assert.deepEqual(codes(run(title)), ["LIST_OPENER"], title);
+    }
   });
 
   test("bracketed tease adds 12", () => {

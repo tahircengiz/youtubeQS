@@ -1,6 +1,6 @@
 const CLICKBAIT_PHRASES = [
   { re: /\b(you\s*won['’]?t\s*believe|wait\s*for\s*it|gone\s*wrong|gone\s*sexual)\b/i, weight: 22, label: "curiosity-gap" },
-  { re: /\b(shocking|insane|epic|mind[\s-]*blow|unbelievable|incredible)\b/i, weight: 15, label: "abartı" },
+  { re: /\b(shocking|insane|epic|mind[\s-]*blow(?:ing|n)?|unbelievable|incredible)\b/i, weight: 15, label: "abartı" },
   { re: /\b(doctors?\s+hate|they\s+don['’]?t\s+want\s+you|the\s+truth\s+about)\b/i, weight: 25, label: "komplo söylem" },
   { re: /\b(this\s+changed\s+everything|what\s+happened\s+next|gone\s+wrong)\b/i, weight: 18, label: "tease" },
   { re: /\b(must\s+watch|asla|must\s+see)\b/i, weight: 10, label: "imperatif" },
@@ -19,7 +19,7 @@ const CLICKBAIT_PHRASES = [
   { re: /\bbunu\s+(izle|gör|izlemek\s+zorundas[ıi]n)/i, weight: 15, label: "imperatif" },
 ];
 
-const LIST_PATTERN = /^\s*(top\s+)?\d{1,2}\s+(reasons?|things?|ways?|nedenleri?|şeyler?|yol)/i;
+const LIST_PATTERN = /^\s*(top\s+)?\d{1,2}\s+(reasons?|things?|ways?|neden|şey|yol)/i;
 const BRACKETED_TEASE = /\[(must\s+watch|önemli|şok|gizli|son\s+dakika)\]/i;
 const CLICKBAIT_PUNCT = /[!?]{3,}|[\!\?][\!\?]/;
 
@@ -63,6 +63,13 @@ function tagTitleRelevance(title, tags) {
   return related / tags.length;
 }
 
+// "şok söylemi" -> "PHRASE_SOK_SOYLEMI": NFD splits ş/ç/ğ/ö/ü into a base
+// letter and a mark, the mark is dropped, and ı upper-cases to I.
+function phraseCode(label) {
+  const ascii = label.normalize("NFD").replace(/\p{M}/gu, "");
+  return "PHRASE_" + ascii.toUpperCase().replace(/[^A-Z0-9]/g, "_");
+}
+
 export function analyzeClickbait(video) {
   const title = video?.title || "";
   const tags = Array.isArray(video?.tags) ? video.tags : [];
@@ -76,7 +83,7 @@ export function analyzeClickbait(video) {
   for (const p of CLICKBAIT_PHRASES) {
     if (p.re.test(phraseTitle)) {
       score += p.weight;
-      flags.push({ code: "PHRASE_" + p.label.toUpperCase().replace(/[^A-Z0-9]/g, "_"), note: `Başlıkta "${p.label}" ifadesi` });
+      flags.push({ code: phraseCode(p.label), note: `Başlıkta "${p.label}" ifadesi` });
     }
   }
 
