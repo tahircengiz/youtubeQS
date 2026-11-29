@@ -3138,8 +3138,25 @@
   // double-wrap (once because YT broke the cue into spans, once again
   // because our CSS hit max-width). So we flatten to a single string and
   // let CSS handle wrapping based on our overlay's max-width × video size.
+  //
+  // Auto-generated captions use a roll-up window that keeps growing while
+  // our suppress CSS hides it; there we read only the current page of lines
+  // (caption-rollup.js). subtitleRollupPageStart is the line node that page
+  // began with: YouTube keeps the line nodes while it appends words.
+  let subtitleRollupPageStart = null;
   function readCurrentCaptionText() {
-    const segs = document.querySelectorAll(".ytp-caption-segment");
+    const rollup = document.querySelector(".ytp-caption-window-rollup");
+    let segs;
+    if (rollup) {
+      const lines = Array.from(rollup.querySelectorAll(".caption-visual-line"));
+      const start = globalThis.yqsCaptionRollup.rollupPageStart(lines, subtitleRollupPageStart);
+      subtitleRollupPageStart = start >= 0 ? lines[start] : null;
+      segs = lines.slice(Math.max(0, start))
+        .flatMap((line) => Array.from(line.querySelectorAll(".ytp-caption-segment")));
+    } else {
+      subtitleRollupPageStart = null;
+      segs = document.querySelectorAll(".ytp-caption-segment");
+    }
     if (!segs || segs.length === 0) return "";
     const parts = [];
     for (const s of segs) {

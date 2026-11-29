@@ -142,6 +142,7 @@ youtubeQS/
 │       │   ├── quota-tracker.js    # Günlük quota
 │       │   └── score-calculator.js # Skor algoritması
 │       ├── content/
+│       │   ├── caption-rollup.js   # Otomatik altyazıda gösterilecek satırlar
 │       │   ├── content-script.js   # DOM scanner + badge + watch panel + auto-skip
 │       │   ├── heatmap-extractor.js
 │       │   ├── player-bridge.js    # Page world: YouTube player hız API'si
