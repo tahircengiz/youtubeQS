@@ -69,9 +69,18 @@ küçük resimlerinin geri yüklenmesi; v0.5.3.
   resmi yoktu
 - ✔ v0.5.3: manifest [#25](https://github.com/tahircengiz/youtubeQS/pull/25) (`81782c4`), etiket `v0.5.3`, GitHub release yayında
   (2026-11-29, Latest)
+- ✔ Faz 1 + Faz 2 sağlamlaştırma, mimari ve gizlilik paketi: [#26](https://github.com/tahircengiz/youtubeQS/pull/26) (`80fe0d1`).
+  Kapalı yorum/gizli beğeni `null` düzeltmesi, API timeout + `403 quotaExceeded` cache-only modu, SponsorBlock aralık
+  birleştirme, JSON import doğrulaması, tür bazlı LRU cache (`yqs_cache_<kind>` + `unlimitedStorage`), SponsorBlock &
+  DeArrow 4-hex SHA-256 hash-prefix sorguları, content script modülerleştirmesi (`content-utils.js`, `palette.js`,
+  `subtitle-style.js`), `IntersectionObserver` ile Top-3, Popup/Stats koyu teması, cross-platform Node smoke çalıştırıcısı
+  (`tools/smoke/run-smoke.mjs`) ve CI entegrasyonu. Canlı Chrome doğrulamasında (Chrome DevTools MCP) 2 gerçek hata
+  yakalanıp düzeltildi: hata rozetlerinde sonsuz `SCORE_REQUEST` döngüsü (üstel bekleme + `apiKey` değişiminde sıfırlama)
+  ve `Unsafe attempt to load URL` kayıtları (`heatmap-extractor.js` ve `player-bridge.js` MV3 `world: "MAIN"` content
+  script'e taşındı, K10 kapandı).
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
-**Testler:** `node --test 'tools/unit/*.test.mjs'` 206/206 · `tools/smoke/smoke-test.html` 364/364 (tarayıcıda) · CI yeşil.
+**Testler:** `node --test 'tools/unit/*.test.mjs'` 234/234 · `node tools/smoke/run-smoke.mjs` 366/366 (headless Chrome + CI) · CI yeşil.
 
 ## v0.5.2 öncesi Chrome turu (2026-11-29)
 
@@ -198,20 +207,11 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 - [Düşük] Sürüm bir bütün olarak Chrome'da elle denenmedi; Kanallar kartı, #3 toggle'ları ve #16–#21 denendi.
 - [Düşük] Filtre düzeltmesiyle "%90+ izlenmişleri gizle" açık olanlarda tamamen izlenmiş videolar ilk kez gerçekten
   gizlenecek; geçmiş sayfası (`/feed/history`) muaf (K14).
-- [Düşük] "Unsafe attempt to load URL" kayıtları geri gelebilir; önlem K10.
 - [Düşük] #15'in önizleme değişikliği yalnız `chrome.*` mock'uyla ve ekran görüntüsüyle doğrulandı; yüklü eklentide
   açılmadı.
 
 ## Takip (henüz dokunulmadı)
 
-- Olası, ölçülmedi: skor geldiğinde resmi henüz yüklenmemiş karta (ana sayfada 36 kartın 6'sı, viewport'un altında)
-  DeArrow resmi konmuyor ve sonra yeniden denenmiyor. Eski kodda da sonuç aynıydı: YouTube önceden konan `src`'yi resmi
-  yükleyince eziyor (6/6). Arama sayfasında kaydırınca 12/12 geldi.
-- `.claude/launch.json`'daki `smoke` sunucusu `powershell.exe` istiyor; Mac'te `python3 -m http.server` gerekiyor.
-  `preview_start` ile başlatılan Python `~/Documents`'a erişemiyor (`PermissionError`); #24'te sunucu kabukta açıldı,
-  smoke ayrı profilli headless Chrome'da (`--virtual-time-budget`) koşuldu, çünkü gizli uygulama paneli zamanlayıcıları kısıyor.
-- Options (düşük öncelik): içe aktarılan JSON'daki `themeMode` (başlıktaki açık/koyu düğmesi) sayfa yeniden açılana kadar
-  uygulanmıyor.
-- Fikirler (öncelik sırasıyla): cache'i 10 MB sınırına karşı korumak (`unlimitedStorage`, türe göre ayrı anahtar);
-  SponsorBlock ve DeArrow için hash-prefix sorgusu; popup yenileme; başlık ve anahtar kelime filtresi; klavye
-  kısayolları; "skor yanlış" işaretleme; IntersectionObserver; Shorts desteği; lokalizasyon (en/tr).
+- Faz 3 fikirleri: SponsorBlock kategori seçimi + "Geri Al" toast + zaman tasarrufu sayacı; hazır skorlama profilleri;
+  başlık/konu filtresi; klavye kısayolları; DeArrow opsiyonel başlık değiştirme; arama/kanal hızlı sıralama & filtre
+  çubuğu; playlist kalite özeti; watch/kanal sayfası kanal kartı; Shorts desteği; lokalizasyon (en/tr).
