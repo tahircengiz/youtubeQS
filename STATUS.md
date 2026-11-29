@@ -46,9 +46,12 @@ düzeltmeleri; v0.5.2 olarak yayınlandı.
   (K15): [#21](https://github.com/tahircengiz/youtubeQS/pull/21) (`042fe65`); gerçek YouTube'da ölçüldü (aşağıda)
 - ✔ v0.5.2: manifest [#22](https://github.com/tahircengiz/youtubeQS/pull/22) (`788cd6d`), etiket `v0.5.2`, GitHub release yayında
   (2026-11-29, Latest)
+- ✔ Master switch (`enabled`; popup "Eklenti etkin", options "Eklenti açık") content script'te de uygulanıyor (K16):
+  [#23](https://github.com/tahircengiz/youtubeQS/pull/23) (`1070983`). Önce yazılan harness kontrollerinden 6'sı düzeltmeden
+  önce başarısızdı; yüklü eklentide gerçek YouTube'da henüz denenmedi
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
-**Testler:** `node --test 'tools/unit/*.test.mjs'` 206/206 · `tools/smoke/smoke-test.html` 347/347 (tarayıcıda) · CI yeşil.
+**Testler:** `node --test 'tools/unit/*.test.mjs'` 206/206 · `tools/smoke/smoke-test.html` 356/356 (tarayıcıda) · CI yeşil.
 
 ## v0.5.2 öncesi Chrome turu (2026-11-29)
 
@@ -149,6 +152,15 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
   `isThumbnailLink` ve top-3 değişmedi; skor filtresindeki gibi ayrı bir küme tutmak yerine sınıf seçicisi seçildi:
   sınıf zaten durumu taşıyor, küme ile DOM'un ayrışma riski yok.
 
+- K16: Master switch kapalıyken eklenti YouTube'a dokunmaz ([#23](https://github.com/tahircengiz/youtubeQS/pull/23)):
+  tarama, skor isteği ve gelen skor cevabı durur; badge'ler, kart sınıfları (skor filtresi, engelli kanal, izlenmiş
+  gizle/soluk), top-3 işaretleri, izleme paneli, player düğmeleri, sponsor zaman çizelgesi (otomatik atlama ve vadi hızıyla;
+  hız normale döner), altyazı overlay'i ve YouTube paleti kaldırılır. Açılınca yeniden tarama planlanır, her şey yenilemesiz
+  geri gelir; bunun için `reapplyAllFiltersOnAll` artık her ayar değişiminde tarama planlıyor (badge'leri kapalı izleme
+  sayfası da). Palet de kapanır, çünkü etiket "master switch" diyor; muaf tutmak `resolvePaletteColors`'ta tek satır.
+  Heatmap raporları kapalıyken de iletilir: sayfadan okunur, yalnız cache'e yazılır, açılınca skor eksiksiz olur.
+  DeArrow küçük resimleri geri yüklenmez (Takip). Service worker'daki `{}` cevabı (`service-worker.js:346`) değişmedi.
+
 ## Açık riskler
 
 - [Orta] v0.5.0'dan v0.4.0'a dönülürse kanal listeleri görünmez. Önlem: dönmeden önce options'tan JSON dışa aktar.
@@ -163,8 +175,9 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 ## Takip (henüz dokunulmadı)
 
 - README'deki smoke sayısı 342, son koşu 347 (`README.md` "Son koşu" satırı).
-- `enabled` (popup "Eklenti etkin") kapalıyken service worker skor döndürmüyor (`service-worker.js:346`), ama content
-  script anahtarı okumuyor; kartlara boş badge konuyor ve player araçları çalışıyor olabilir (doğrulanmadı).
+- Master switch (K16) yüklü eklentide denenmedi: eklentiyi ve YouTube sekmesini yenile, popup'tan kapat ve aç.
+- Master switch kapanınca DeArrow küçük resimleri (`useDeArrowThumbnails`, varsayılanı kapalı) sayfa değişene ya da
+  yenilenene kadar DeArrow'unki kalıyor. Geri yükleme, YouTube'un yeniden kullandığı `img`'ye yanlış resim koyabilir.
 - `.claude/launch.json`'daki `smoke` sunucusu `powershell.exe` istiyor; Mac'te `python3 -m http.server` gerekiyor.
 - Options (düşük öncelik): içe aktarılan JSON'daki `themeMode` (başlıktaki açık/koyu düğmesi) sayfa yeniden açılana kadar
   uygulanmıyor.
