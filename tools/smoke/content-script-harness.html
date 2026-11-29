@@ -25,6 +25,7 @@ const H = {
   lists: { blockedChannels: [], favoriteChannels: [] },
   messages: [],                                   // every runtime.sendMessage
   listeners: [],                                  // storage.onChanged listeners
+  dearrowThumbs: false,                           // scores carry a DeArrow thumbnail
 };
 const WATCH_ID = "watchvid0001";
 const CHANNEL = "UCharness000000000000001";
@@ -36,6 +37,9 @@ function respond(msg) {
       scores[id] = id === WATCH_ID
         ? { unscorable: "INSUFFICIENT_DATA", channelId: CHANNEL }
         : { score: 80, tier: "green", confidenceTier: "high", channelId: CHANNEL };
+      if (H.dearrowThumbs && id !== WATCH_ID) {
+        scores[id].details = { dearrow: { hasData: true, alternativeThumbnail: { timestamp: 12.5, votes: 3 } } };
+      }
     }
     return { ok: true, scores };
   }
@@ -63,6 +67,27 @@ window.chrome = {
   },
 };
 
+// DeArrow thumbnails come from dearrow-thumb.ajay.app. The harness keeps the
+// URL an img is given instead of loading it, so the run stays offline and the
+// content script's onerror fallback never fires. Other URLs load as usual.
+const DEARROW_PREFIX = "https://dearrow-thumb.ajay.app/";
+const imgSrc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+Object.defineProperty(HTMLImageElement.prototype, "src", {
+  configurable: true,
+  enumerable: true,
+  get() { return this.__harnessSrc ?? imgSrc.get.call(this); },
+  set(value) {
+    const url = String(value);
+    if (url.startsWith(DEARROW_PREFIX)) { this.__harnessSrc = url; return; }
+    delete this.__harnessSrc;
+    imgSrc.set.call(this, url);
+  },
+});
+// YouTube's own thumbnail for a video: a 1×1 GIF the fragment tells apart.
+const ytThumb = (id) => "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#" + id;
+const isDearrowFor = (img, id) => img.src.startsWith(DEARROW_PREFIX)
+  && new URL(img.src).searchParams.get("videoID") === id;
+
 const results = [];
 const check = (name, ok, detail = "") => results.push({ name, ok: !!ok, detail });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -77,8 +102,11 @@ function putCards(n, watched = []) {
   for (let i = 0; i < n; i++) {
     const item = document.createElement("ytd-rich-item-renderer");
     const a = document.createElement("a");
-    a.href = "/watch?v=card" + String(++cardSeq).padStart(8, "0");
-    a.appendChild(document.createElement("img"));
+    const id = "card" + String(++cardSeq).padStart(8, "0");
+    a.href = "/watch?v=" + id;
+    const img = document.createElement("img");
+    img.src = ytThumb(id);
+    a.appendChild(img);
     if (watched[i] > 0) {
       a.insertAdjacentHTML("beforeend",
         '<yt-thumbnail-overlay-progress-bar-view-model class="ytThumbnailOverlayProgressBarHost ytThumbnailOverlayProgressBarHostMedium">'
@@ -339,6 +367,70 @@ async function run() {
 
   changeSettings({ enabled: true, subtitleEnabled: false, applyPaletteOnYouTube: false, showOnSidebar: true });
   changeLists({ blockedChannels: [], favoriteChannels: [] });
+
+  // ---- DeArrow thumbnails (useDeArrowThumbnails) ----
+  // Off (master switch, the setting or the page's badge toggle) puts YouTube's
+  // thumbnail back; on again swaps it without a reload. YouTube reuses a
+  // card's <a> and <img> for another video, so a restore must never put one
+  // video's thumbnail on another's card.
+  goTo("/");
+  document.getElementById("watch").innerHTML = "";
+  H.dearrowThumbs = true;
+  changeSettings({ showOnHome: true, dimWatched: false, hideWatched: false, useDeArrowThumbnails: true });
+  putCards(3);
+  await sleep(SCAN_WAIT);
+  const cardLinks = () => [...document.querySelectorAll("#cards a")];
+  const videoOf = (a) => new URL(a.href).searchParams.get("v");
+  const thumbs = () => cardLinks().map((a) => {
+    const img = a.querySelector("img");
+    const id = videoOf(a);
+    return isDearrowFor(img, id) ? "D" : img.src === ytThumb(id) ? "Y" : "?";
+  }).join("");
+  check("dearrow: on swaps every card's thumbnail", thumbs() === "DDD", thumbs());
+
+  // YouTube reuses card 1 for another video, then a DOM change rescans it.
+  const reuse = (a, id) => { a.href = "/watch?v=" + id; a.querySelector("img").src = ytThumb(id); };
+  reuse(cardLinks()[0], "reused000001");
+  document.getElementById("watch").appendChild(document.createElement("div"));
+  await sleep(SCAN_WAIT);
+  check("dearrow: a reused card gets its new video's DeArrow thumbnail", thumbs() === "DDD", thumbs());
+
+  // Card 2 is reused just before the switch goes off, so no scan saw it.
+  reuse(cardLinks()[1], "reused000002");
+  changeSettings({ enabled: false });
+  await sleep(SCAN_WAIT);
+  check("dearrow: master off puts YouTube's thumbnails back on the right cards", thumbs() === "YYY", thumbs());
+
+  changeSettings({ enabled: true });
+  await sleep(SCAN_WAIT);
+  check("dearrow: master on again swaps them back without a reload", thumbs() === "DDD", thumbs());
+
+  changeSettings({ useDeArrowThumbnails: false });
+  await sleep(SCAN_WAIT);
+  check("dearrow: setting off puts YouTube's thumbnails back, badges stay",
+    thumbs() === "YYY" && badgeCount() === 3, `${thumbs()}, ${badgeCount()} badges`);
+
+  const settingOnFrom = scoreRequests();
+  changeSettings({ useDeArrowThumbnails: true });
+  await sleep(SCAN_WAIT);
+  check("dearrow: setting on again swaps them from the scores already shown",
+    thumbs() === "DDD" && scoreRequests() === settingOnFrom,
+    `${thumbs()}, ${scoreRequests() - settingOnFrom} new requests`);
+
+  // DeArrow has no keyframe for card 3: its thumbnail fails to load.
+  cardLinks()[2].querySelector("img").dispatchEvent(new Event("error"));
+  changeSettings({ dimWatched: false });                                          // any settings change
+  await sleep(SCAN_WAIT);
+  check("dearrow: a thumbnail that fails to load falls back to YouTube's and is not retried",
+    thumbs() === "DDY", thumbs());
+
+  changeSettings({ showOnHome: false });
+  await sleep(SCAN_WAIT);
+  check("dearrow: home toggle off puts YouTube's thumbnails back with the badges",
+    thumbs() === "YYY" && badgeCount() === 0, `${thumbs()}, ${badgeCount()} badges`);
+
+  changeSettings({ showOnHome: true, useDeArrowThumbnails: false });
+  H.dearrowThumbs = false;
 }
 
 run()

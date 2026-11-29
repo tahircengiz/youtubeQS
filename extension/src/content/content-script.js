@@ -394,6 +394,7 @@
       badge.remove();
     });
     pendingBadges.clear();
+    restoreAllDearrowThumbnails();  // they come with the score behind the badge
   }
 
   function reapplyAllFiltersOnAll() {
@@ -405,10 +406,15 @@
     scheduleScan();
     reapplyHideFilter();
     applyWatchPanelCollapse();
+    if (!settings.useDeArrowThumbnails) restoreAllDearrowThumbnails();
     document.querySelectorAll("." + BADGE_CLASS).forEach((badge) => {
       const data = badge.__yqsData;
       const card = findCardContainer(badge);
       if (data && card) applyBlockedClass(card, data.channelId);
+      const altThumb = data?.details?.dearrow?.alternativeThumbnail;
+      if (settings.useDeArrowThumbnails && altThumb) {
+        applyDearrowThumbnail(badge, badge.parentElement.getAttribute(BADGE_ATTR), altThumb);
+      }
       if (data) {
         const isFav = data.channelId && (settings.favoriteChannels || []).includes(data.channelId);
         if (isFav) badge.setAttribute("data-yqs-fav", "true"); else badge.removeAttribute("data-yqs-fav");
@@ -1236,6 +1242,34 @@
 
   const DEARROW_THUMB_BASE = "https://dearrow-thumb.ajay.app/api/v1/getThumbnail";
 
+  function isDearrowThumbFor(img, videoId) {
+    if (!img.src.startsWith(DEARROW_THUMB_BASE + "?")) return false;
+    return new URL(img.src).searchParams.get("videoID") === videoId;
+  }
+
+  // YouTube reuses a card's <a> and <img> for another video. The img keeps the
+  // video it was swapped for next to YouTube's URL, and YouTube's thumbnail
+  // goes back only while the img still shows that video's DeArrow thumbnail
+  // and its link still points at that video. If YouTube has given the img
+  // another src in the meantime, that src stays.
+  function restoreDearrowThumbnail(img) {
+    const videoId = img.dataset.yqsDearrowId;
+    const link = img.closest("a[href*='/watch?v=']");
+    if (videoId && isDearrowThumbFor(img, videoId)
+        && link && extractVideoId(link.getAttribute("href")) === videoId) {
+      img.src = img.dataset.yqsOrigSrc || "";
+      img.srcset = img.dataset.yqsOrigSrcset || "";
+    }
+    img.onerror = null;
+    delete img.dataset.yqsDearrowId;
+    delete img.dataset.yqsOrigSrc;
+    delete img.dataset.yqsOrigSrcset;
+  }
+
+  function restoreAllDearrowThumbnails() {
+    document.querySelectorAll("img[data-yqs-dearrow-id]").forEach(restoreDearrowThumbnail);
+  }
+
   function applyDearrowThumbnail(badge, videoId, alt) {
     if (!alt) return;
     // Community voted for the YouTube default — leave the original thumb.
@@ -1244,28 +1278,30 @@
 
     const link = badge.closest("a[href*='/watch?v=']");
     if (!link) return;
-    if (link.dataset.yqsDearrowThumb === videoId) return; // already swapped
+    // The badge outlived a reuse of its link for another video.
+    if (extractVideoId(link.getAttribute("href")) !== videoId) return;
 
     const img = link.querySelector("img");
     if (!img) return;
+    if (isDearrowThumbFor(img, videoId)) return; // already swapped
+    if (img.dataset.yqsDearrowFailed === videoId) return;  // failed to load once
+    // Nothing of YouTube's to come back to (not loaded yet, or another
+    // video's DeArrow thumbnail on a reused img).
+    if (!img.src || img.src.startsWith(DEARROW_THUMB_BASE)) return;
 
-    // Save originals so the onerror handler (and future revert) can restore.
-    if (img.dataset.yqsOrigSrc === undefined) {
-      img.dataset.yqsOrigSrc = img.src || "";
-      img.dataset.yqsOrigSrcset = img.srcset || "";
-    }
+    // Save YouTube's thumbnail with the video it belongs to, so onerror and
+    // restoreDearrowThumbnail put back the right one.
+    img.dataset.yqsDearrowId = videoId;
+    img.dataset.yqsOrigSrc = img.src;
+    img.dataset.yqsOrigSrcset = img.srcset || "";
     const url = `${DEARROW_THUMB_BASE}?videoID=${encodeURIComponent(videoId)}&time=${encodeURIComponent(alt.timestamp)}`;
+    // DeArrow service / keyframe missing → quietly revert to the YouTube thumb.
     img.onerror = () => {
-      // DeArrow service / keyframe missing → quietly revert to the YouTube thumb.
-      if (img.dataset.yqsOrigSrc) {
-        img.src = img.dataset.yqsOrigSrc;
-        img.srcset = img.dataset.yqsOrigSrcset || "";
-      }
-      img.onerror = null;
+      restoreDearrowThumbnail(img);
+      img.dataset.yqsDearrowFailed = videoId;
     };
     img.src = url;
     img.srcset = ""; // YouTube's responsive srcset would otherwise undo us
-    link.dataset.yqsDearrowThumb = videoId;
   }
 
   function applyScores(scores) {
