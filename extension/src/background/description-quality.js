@@ -73,7 +73,9 @@ export function analyzeDescription(description) {
     urlCount,
     hashtagCount,
     chapterCount,
-    sponsorMentions: countMatches(SPONSOR_PATTERNS, text),
+    // "İ" has no simple case folding to "i", so /i alone misses "İndirim kodu"
+    // and all-caps Turkish. Sponsor checks run on a copy with İ -> i.
+    sponsorMentions: countMatches(SPONSOR_PATTERNS, text.replace(/İ/g, "i")),
     ctaMentions: countMatches(CTA_PATTERNS, text),
   };
 }
