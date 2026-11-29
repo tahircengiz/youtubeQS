@@ -211,7 +211,7 @@
     sepia:           { bg:"#f4ecd8", surface:"#ede4cb", raised:"#e3d8b8", text:"#5b4636", textSecondary:"#7c6b58", accent:"#9a6a3a", border:"rgba(91,70,54,0.14)" },
   };
   function resolvePaletteColors() {
-    if (!settings.applyPaletteOnYouTube) return null;
+    if (!settings.applyPaletteOnYouTube || !extensionEnabled()) return null;
     const key = settings.ytPalette || "system";
     if (key === "system") return null;
     let colors = null;
@@ -337,6 +337,29 @@
   // those for context.
   const AUTO_SKIP_CATEGORIES = ["sponsor", "selfpromo"];
 
+  // ===== Master switch (popup "Eklenti etkin", options "Eklenti açık") =====
+  // Off: the extension leaves YouTube as it is: no badges, score requests,
+  // card classes, watch panel, player tools, subtitle overlay or palette.
+  // On again: the next scan brings everything back without a reload.
+  function extensionEnabled() {
+    return settings.enabled !== false;
+  }
+
+  function removeExtensionUi() {
+    removeAllBadges();
+    const cardClasses = [HIDDEN_CLASS, BLOCKED_CLASS, WATCHED_CLASS, PARTIAL_CLASS];
+    document.querySelectorAll(cardClasses.map((c) => "." + c).join(", ")).forEach((card) => {
+      card.classList.remove(...cardClasses);
+    });
+    yqsHiddenCards.clear();
+    clearAllTop3();
+    document.querySelectorAll("." + WATCH_PANEL_CLASS
+      + ", .yqs-autoskip-btn, .yqs-valleyspeed-btn, .yqs-subtitle-btn, .yqs-seek-btn")
+      .forEach((el) => el.remove());
+    clearSponsorTimeline();
+    lastWatchId = null;
+  }
+
   // ===== "Nerede gösterilsin" toggles (options → showOn*) =====
   // The toggle that governs thumbnail badges on the current page. Feed pages
   // (/feed/subscriptions, /feed/history, …) follow "Ana sayfa"; on /watch the
@@ -374,9 +397,12 @@
   }
 
   function reapplyAllFiltersOnAll() {
-    // A showOn* toggle may have changed: drop the badges where they are now
-    // off, or rescan so the cards get them back where they are on again.
-    if (badgesEnabledHere()) scheduleScan(); else removeAllBadges();
+    if (!extensionEnabled()) { removeExtensionUi(); return; }
+    // A showOn* toggle or the master switch may have changed: drop the badges
+    // where they are now off, and rescan so whatever is on comes back (the
+    // watch panel and player tools too, even where badges are off).
+    if (!badgesEnabledHere()) removeAllBadges();
+    scheduleScan();
     reapplyHideFilter();
     applyWatchPanelCollapse();
     document.querySelectorAll("." + BADGE_CLASS).forEach((badge) => {
@@ -1130,7 +1156,7 @@
 
   let scanLogged = false;
   function scanCards() {
-    if (ytNavigating) return;
+    if (ytNavigating || !extensionEnabled()) return;
     const links = findThumbnailLinks();
     const toFetch = [];
 
@@ -1177,6 +1203,7 @@
   }
 
   function requestScores(videoIds) {
+    if (!extensionEnabled()) return;
     if (!isExtensionContextValid()) {
       showExtensionReloadedBanner();
       return;
@@ -1242,6 +1269,7 @@
   }
 
   function applyScores(scores) {
+    if (!extensionEnabled()) return;  // answer to a request sent before the switch went off
     for (const [videoId, data] of Object.entries(scores)) {
       const badges = pendingBadges.get(videoId) || [];
       const altThumb = data?.details?.dearrow?.alternativeThumbnail;
@@ -1780,7 +1808,7 @@
   let lastWatchId = null;
   function checkWatchPage() {
     const videoId = currentWatchVideoId();
-    if (!videoId) { lastWatchId = null; clearSponsorTimeline(); return; }
+    if (!videoId || !extensionEnabled()) { lastWatchId = null; clearSponsorTimeline(); return; }
     // Inject the auto-skip toggle every scan — right-controls may rebuild on
     // SPA nav / fullscreen / theater mode changes. ensureAutoSkipButton is a
     // no-op when the button already exists in the current right-controls.
@@ -2435,7 +2463,7 @@
   }
 
   function renderSponsorTimeline(videoId, segments, durationSec) {
-    if (!settings.enableSponsorTimeline) return;
+    if (!settings.enableSponsorTimeline || !extensionEnabled()) return;
     if (!segments || segments.length === 0) return;
     if (!durationSec || durationSec <= 0) {
       const v = findVideoElement();
@@ -3344,7 +3372,7 @@
   //            re-appears the same frame our overlay disappears → no blank
   //            flicker between them). Never touch YT CC — that's the user's.
   function applySubtitleStateFromSettings() {
-    if (settings.subtitleEnabled) {
+    if (settings.subtitleEnabled && extensionEnabled()) {
       // 1. Hide YT first (no-op if already injected)
       addSubtitleSuppressCSS();
       // 2. Create our overlay

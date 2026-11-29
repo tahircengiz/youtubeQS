@@ -66,7 +66,9 @@ On macOS / Linux, any static server on the repo root works, e.g.
   that hidden cards come back when the setting is turned off or switched to
   dimming, and that no card is scanned between `yt-navigate-start` and
   `yt-navigate-finish`, while the old page is still on screen under the new
-  URL.
+  URL. Last, the master switch (`enabled`): off removes badges, card classes,
+  the palette, the watch panel and the player tools and sends no score
+  request; on again brings them back without a DOM change.
 
 Decision-only logic (the parts that don't touch chrome APIs or the DOM) is
 *replicated* inline in the smoke test rather than imported — content-script.js
