@@ -21,7 +21,7 @@
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/*"],
-      "js": ["src/content/content-script.js"],
+      "js": ["src/content/caption-rollup.js", "src/content/content-script.js"],
       "css": ["src/content/badge.css"],
       "run_at": "document_idle"
     }
