@@ -43,6 +43,15 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 - **Kanal listeleri ayrı sync anahtarlarında** — engellenen ve favori kanallar artık `yqs_settings` kaydının içinde değil; numaralı parçalarda (`yqs_blocked_0`, `yqs_blocked_1`, … ve `yqs_favorites_*`) ve bir sayaç anahtarında (`yqs_blocked_n`, `yqs_favorites_n`) tutulur. Parçalar ve sayaç tek `set()` çağrısıyla yazılır. Böylece Chrome'un 8.192 baytlık item sınırı yüzünden yaklaşık 240 kanaldan sonra tüm ayar kayıtlarının başarısız olması sorunu kalktı. v0.4.0 düzeninde kalan listeler okurken birleştirilir; eklenti güncellemesinde, ilk ayar kaydında ya da ilk liste değişikliğinde yeni düzene taşınır.
 - **Options'ta kanal yönetimi** — Genel sekmesindeki "Kanallar" kartında engelli ve favori listeleri sayılarıyla görünür; ada ya da kanal ID'sine göre aranır, her satırdaki "Kaldır" ile listeden çıkarılır. Adı bilinmeyen kanal "Bilinmeyen kanal" ve kısaltılmış ID ile gösterilir.
 
+### v0.7.0 ile gelenler
+
+- **Puanlama ve API sağlamlaştırma** — gizli beğeni / kapalı yorumlarda haksız `0` puan ve bot cezası kaldırıldı (`null` korunur), tüm dış isteklere `AbortSignal.timeout` eklendi, `403 quotaExceeded` durumunda otomatik cache-only moda geçilir, SponsorBlock çakışan segmentler birleştirilir, JSON içe aktarmada tüm alanlar ve CSS renkleri doğrulanır, hata rozetlerinde üstel bekleme uygulanır.
+- **Tür bazlı LRU cache & gizlilik odaklı sorgular** — cache `yqs_cache_<kind>` anahtarlarına ayrıldı (`unlimitedStorage` + eski `yqs_cache`'ten kayıpsız geçiş + gerçek LRU eviction); SponsorBlock ve DeArrow sorguları tam video ID yerine 4 karakterlik SHA-256 hash-prefix ile gider.
+- **Modüler content script & performans** — ortak yardımcılar (`content-utils.js`, `palette.js`, `subtitle-style.js`) paylaşımlı hale getirildi; Top-3 vurgusu `IntersectionObserver` kullanır; `heatmap-extractor.js` ve `player-bridge.js` MV3 `world: "MAIN"` ile yüklenir (0 `Unsafe attempt to load URL` hatası); Popup ve İstatistik Panosu koyu temaya uyumlu.
+- **SponsorBlock kategori seçimi + "Geri Al" toast + zaman tasarrufu sayacı** — 8 kategori tek tek seçilebilir, her atlamada 4,5 sn'lik **Geri Al** bildirimi çıkar; SponsorBlock atlamaları ve Valley auto-speed'den kazanılan süre lokal olarak sayılıp Popup ve İstatistik Panosu'nda gösterilir.
+- **Hazır skorlama profilleri, başlık/konu kara listesi ve klavye kısayolları** — 4 tek tık ağırlık profili (*Dengeli*, *Eğitim & Derin*, *Indie / Keşif*, *Anti-Clickbait*), Türkçe `İ/I/ı/i` duyarlı anahtar kelime + YouTube konu filtresi ve `Alt+S / Alt+V / Alt+K / Alt+Q` kısayolları.
+- **Keşif ve akış araçları** — opsiyonel **DeArrow başlık değiştirme** (feed + watch `<h1>`, hover'da orijinal başlık), Arama & Kanal sayfalarında **hızlı sıralama & filtre çubuğu**, `/playlist` sayfalarında **Playlist kalite özeti** ve `/watch` ile kanal başlıklarında **kanal kalite kartı**.
+
 ## Geliştirme durumu
 
 | Aşama | İçerik | Durum |
@@ -58,8 +67,8 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 | 9 | Description quality faktörü (chapters, link spam, CTA) | ✅ |
 | 10 | Channel hover kartında Most Replayed ortalaması | ✅ |
 | 11 | v0.4.0: sekmeli ayarlar, temalar, player araçları, istatistik panosu | ✅ |
-| 12 | Sayfa bazlı gösterim ayarları, kanal listeleri ayrı sync anahtarlarında | ✅ |
-| 13 | CI (GitHub Actions) ve Node unit testleri | ✅ |
+| 12 | v0.5.x: sayfa bazlı gösterim, parçalı kanal listeleri, otomatik kayıt, master switch, DeArrow thumb geri yükleme | ✅ |
+| 13 | v0.7.0: sağlamlaştırma, tür bazlı LRU cache, hash-prefix gizlilik, SponsorBlock undo + zaman sayacı, profiller, filtreler, kısayollar, sıralama barı, playlist & kanal özeti | ✅ |
 
 ## Kurulum (development)
 
@@ -247,25 +256,25 @@ Watch sayfası açıldığında eklenti, sayfanın kendi yüklediği `window.ytI
 
 ## Otomatik testler
 
-Saf modüller (skor hesaplayıcı, clickbait dedektörü, description quality, heatmap analyzer, SponsorBlock ve DeArrow özetleri, kanal listesi parçalama ve geri okuma) için Node unit testleri `tools/unit/` altında. Yalnız `node:test` ve `node:assert` kullanılır; `package.json` ve npm bağımlılığı yok. Node 22 olan bir Mac'te repo kökünden:
+Saf modüller (skor hesaplayıcı, clickbait dedektörü, description quality, heatmap analyzer, SponsorBlock/DeArrow hash-prefix istemcileri, tür bazlı LRU cache, zaman tasarrufu sayacı, ayar sanitizasyonu, içerik filtreleri ve playlist özeti) için Node unit testleri `tools/unit/` altında. Yalnız `node:test` ve `node:assert` kullanılır; `package.json` ve npm bağımlılığı yok. Node 22 olan bir sistemde repo kökünden:
 
 ```bash
 node --test 'tools/unit/*.test.mjs'
+node tools/smoke/run-smoke.mjs
 ```
 
 Tırnaklar gerekli: Node 22 glob'u kendisi açar, `tools/unit/` gibi çıplak bir klasör yolunu kabul etmez.
 
-GitHub Actions (`.github/workflows/ci.yml`) her pull request'te ve `main`'e her push'ta önce tüm `.js` dosyalarına `node --check`, sonra bu testleri koşar.
-
-Tarayıcıda çalışan smoke test (`tools/smoke/smoke-test.html`) CI'da koşmaz. chrome.storage kullanan ayar ve kanal listesi kodunu ve gerçek content script'i (harness sayfasında) bu test kapsar. Son koşu: 364 passed, 0 failed. Çalıştırma: [tools/smoke/README.md](tools/smoke/README.md).
+GitHub Actions (`.github/workflows/ci.yml`) her pull request'te ve `main`'e her push'ta tüm `.js` / `.mjs` dosyalarına `node --check`, `extension/manifest.json` geçerlilik kontrolü, **246** Node unit testi ve headless Chrome üzerinde **380** tarayıcı smoke testini (`tools/smoke/run-smoke.mjs`) koşar. Elle tarayıcıda açmak için: `node tools/smoke/server.mjs` (ayrıntılar: [tools/smoke/README.md](tools/smoke/README.md)).
 
 ## Tasarım notları
 
 - **Manifest V3** + **Vanilla JS** — bundler yok, build adımı yok
-- Content script self-contained (statik import yok, MV3 kısıtı); konfigürasyonu service worker'dan mesajla alır
-- Service worker ve options/popup ES module kullanır
+- Content script bundler'sız klasik modüllerle ayrılır (`caption-rollup.js`, `content-utils.js`, `palette.js`, `subtitle-style.js`, `content-script.js`)
+- Service worker ve options/popup/stats ES module kullanır
 - API key kullanıcının kendi anahtarı; eklenti içine gömülmez (Google ToS)
-- Cache: `chrome.storage.local` üzerinde TTL'li, 10K max entry LRU eviction
+- Cache: `chrome.storage.local` üzerinde `unlimitedStorage` ile tür bazlı anahtarlar (`yqs_cache_<kind>`), TTL + gerçek LRU (`lastAccessed`) eviction (10K max entry)
 - Video stats: 6s TTL, channel: 24s TTL, dislike: 12s TTL, heatmap: 30 gün TTL (sadece türetilmiş istatistikler — `{hasHeatmap, stdDev, peakCount, score}`, ham bucket array'i değil), dearrow: 24s TTL
-- Most Replayed extractor `web_accessible_resources` üzerinden page-world'e enjekte edilir → izole world content script'in `window.ytInitialData`'ya erişim sorununu çözer, ek izin gerekmez
+- SponsorBlock ve DeArrow sorguları gizlilik için 4 karakterlik SHA-256 hash-prefix endpoint'lerini kullanır
+- Most Replayed extractor ve player bridge MV3 `world: "MAIN"` content script olarak çalışır → `web_accessible_resources` gerekmez, `postMessage` yalnızca `window.location.origin` ile sınırlıdır
 
