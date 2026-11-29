@@ -1,13 +1,14 @@
 # youtubeQS durum
 
-**Son güncelleme:** 2026-11-29 · **Sürüm:** v0.5.1 (`95fa345`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.5.1)
-· **Önceki:** v0.5.0 (`0804ad0`); v0.5.1 = v0.5.0 + #7 ve #8
+**Son güncelleme:** 2026-11-29 · **Sürüm:** v0.5.2 (`788cd6d`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.5.2)
+· **Önceki:** v0.5.1 (`95fa345`); v0.5.2 = v0.5.1 + #10–#21
 
 ## Hedef
 
 v0.4.0 sonrasında öncelikli üç iş (sayfa bazlı gösterim toggle'ları, kanal listelerinin depolaması, CI ve unit testler),
 ardından v0.5.0 sürümü ve options sayfasının cilası. v0.5.0 sonrası: gerçek YouTube'da bulunan hataları düzeltmek ve
-bunları v0.5.1 olarak yayınlamak.
+bunları v0.5.1 olarak yayınlamak. v0.5.1 sonrası: options cilası (otomatik kayıt, canlı form), altyazı ve izlenen-video
+düzeltmeleri; v0.5.2 olarak yayınlandı.
 
 ## Adımlar
 
@@ -36,16 +37,36 @@ bunları v0.5.1 olarak yayınlamak.
 - ✔ Options otomatik kayıt, Kaydet düğmesi kalktı (K11): [#16](https://github.com/tahircengiz/youtubeQS/pull/16) (`ac4a657`);
   yüklü eklentide kullanıcı denedi
 - ✔ Options açıkken başka yüzeyden değişen ayar formda görünüyor (K12): [#18](https://github.com/tahircengiz/youtubeQS/pull/18)
-  (`99bf104`); yalnız mock'la denendi
+  (`99bf104`); yüklü eklentide kullanıcı denedi (v0.5.2 öncesi Chrome turu)
 - ✔ Options Tema sekmesi içe aktarma, "Varsayılana dön" ve dışarıdan değişiklikte yenileniyor (K13):
-  [#19](https://github.com/tahircengiz/youtubeQS/pull/19) (`12c415b`); yalnız mock'la denendi
+  [#19](https://github.com/tahircengiz/youtubeQS/pull/19) (`12c415b`); iki options sekmesiyle yüklü eklentide kullanıcı denedi
 - ✔ İzleme geçmişi sayfası (`/feed/history`) izlenen-video filtresinden muaf (K14):
-  [#20](https://github.com/tahircengiz/youtubeQS/pull/20) (`c97602e`); yalnız content-script harness'ında denendi
+  [#20](https://github.com/tahircengiz/youtubeQS/pull/20) (`c97602e`); gerçek YouTube'da ölçüldü (aşağıda)
 - ✔ "%90+ izlenmişleri gizle" kapatılınca ya da soluk göstermeye geçilince gizlenen kartlar yenilemesiz geri geliyor
-  (K15): [#21](https://github.com/tahircengiz/youtubeQS/pull/21) (`042fe65`); yalnız content-script harness'ında denendi
+  (K15): [#21](https://github.com/tahircengiz/youtubeQS/pull/21) (`042fe65`); gerçek YouTube'da ölçüldü (aşağıda)
+- ✔ v0.5.2: manifest [#22](https://github.com/tahircengiz/youtubeQS/pull/22) (`788cd6d`), etiket `v0.5.2`, GitHub release yayında
+  (2026-11-29, Latest)
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
 **Testler:** `node --test 'tools/unit/*.test.mjs'` 206/206 · `tools/smoke/smoke-test.html` 347/347 (tarayıcıda) · CI yeşil.
+
+## v0.5.2 öncesi Chrome turu (2026-11-29)
+
+Yüklü eklenti (ana checkout `2db802a`), Mac Chrome. YouTube adımları Claude in Chrome ile ölçüldü, options ve popup
+adımlarını kullanıcı yaptı. Kanıt: kart sınıfları (`yqs-card-watched-hidden`, `yqs-card-partial-watched`), sayfaya kurulan
+`MutationObserver` kaydı ve `performance.timeOrigin`.
+
+- #18: options açıkken popup'tan "Eklenti etkin" kapatılıp açıldı; Genel sekmesindeki anahtar yenilemesiz uydu (kullanıcı).
+- #19: ikinci options sekmesinde palet seçildi; ilk sekmenin Tema kartı değişti (kullanıcı).
+- #20: `/feed/history`'de 130 çubuk (86'sı ≥%90, 44'ü %5–90), 32 badge; tam yüklemede ve abonelikler ⇄ geçmiş SPA
+  geçişinde geçmiş sayfasında 0 kart işaretli. İşaretli 2 kart gizli `ytd-browse[page-subtype=subscriptions]` içinde.
+- #21: abonelikler sayfasında %100 izlenmiş kart viewport'un yanında, 7 soluk kart 4.000–15.000 px uzakta. Gizle aç →
+  gizli; gizle kapat → soluk ve `display: block`; soluk kapat → 0 soluk (uzaktakiler dahil); soluk aç → yalnız yakındaki
+  kart soluk (uzaktakiler kaydırınca taranır); gizle aç → gizli. `timeOrigin` hiç değişmedi.
+- Turda iki yanıltıcı durum çıktı, ikisi de kod hatası değil: (1) eklenti tur ortasında yeniden yüklenince açık sekmedeki
+  content script yetim kaldı, ayar değişikliklerine tepki vermedi; sayfada `yqs-stale-reload` ("Sayfayı yenile") vardı,
+  86 badge "loading"de kaldı. Release notuna "yeniden yüklemeden sonra YouTube sekmelerini yenile" yazıldı. (2) Chrome
+  arka plandaki sekmeyi dondurunca options'tan gelen değişiklikler sekmeye dönüldüğünde toplu ve doğru sırayla uygulanıyor.
 
 ## Gerçek YouTube denemesi (2026-11-29)
 
@@ -132,18 +153,19 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 
 - [Orta] v0.5.0'dan v0.4.0'a dönülürse kanal listeleri görünmez. Önlem: dönmeden önce options'tan JSON dışa aktar.
 - [Düşük] Clickbait düzeltmesinin beklenen etkisi: Türkçe clickbait başlıkları artık 7 ya da 15 puan kaybedebilir.
-- [Düşük] Sürüm bir bütün olarak Chrome'da elle denenmedi; Kanallar kartı ve #3 toggle'ları denendi.
+- [Düşük] Sürüm bir bütün olarak Chrome'da elle denenmedi; Kanallar kartı, #3 toggle'ları ve #16–#21 denendi.
 - [Düşük] Filtre düzeltmesiyle "%90+ izlenmişleri gizle" açık olanlarda tamamen izlenmiş videolar ilk kez gerçekten
   gizlenecek; geçmiş sayfası (`/feed/history`) muaf (K14).
 - [Düşük] "Unsafe attempt to load URL" kayıtları geri gelebilir; önlem K10.
 - [Düşük] #15'in önizleme değişikliği yalnız `chrome.*` mock'uyla ve ekran görüntüsüyle doğrulandı; yüklü eklentide
   açılmadı.
-- [Düşük] #18 (K12) ve #19 (K13) yalnız `chrome.*` mock'uyla denendi. Önlem: eklenti yeniden yüklenince options açıkken
-  popup'tan "Eklenti açık"ı kapatıp options sekmesinde anahtarın kapandığını görmek; iki options sekmesinden birinde
-  palet seçip diğerinde kartın değiştiğini görmek.
 
 ## Takip (henüz dokunulmadı)
 
+- README'deki smoke sayısı 342, son koşu 347 (`README.md` "Son koşu" satırı).
+- `enabled` (popup "Eklenti etkin") kapalıyken service worker skor döndürmüyor (`service-worker.js:346`), ama content
+  script anahtarı okumuyor; kartlara boş badge konuyor ve player araçları çalışıyor olabilir (doğrulanmadı).
+- `.claude/launch.json`'daki `smoke` sunucusu `powershell.exe` istiyor; Mac'te `python3 -m http.server` gerekiyor.
 - Options (düşük öncelik): içe aktarılan JSON'daki `themeMode` (başlıktaki açık/koyu düğmesi) sayfa yeniden açılana kadar
   uygulanmıyor.
 - Fikirler (öncelik sırasıyla): cache'i 10 MB sınırına karşı korumak (`unlimitedStorage`, türe göre ayrı anahtar);
