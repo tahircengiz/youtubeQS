@@ -638,17 +638,12 @@ input[type="range"]::-moz-range-thumb {
 /* ===== Subtitle live preview stage ===== */
 
 .subtitle-preview-stage {
-  margin: 14px 0;
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  border: 1px solid var(--border-2);
-  box-shadow: var(--shadow-sm);
-}
-
-.subtitle-preview-frame {
   position: relative;
+  margin: 14px 0;
   aspect-ratio: 16 / 9;
   background: var(--bg-overlay-stage);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
