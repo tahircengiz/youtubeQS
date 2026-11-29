@@ -220,6 +220,8 @@
         <div class="card">
           <h2>Faktör ağırlıkları</h2>
           <p class="hint">Skor hesaplamada her metriğin ağırlığı. Otomatik normalize edilir.</p>
+          <div class="preset-pills" id="scorePresetBar" role="group" aria-label="Hazır skorlama profilleri"></div>
+          <p class="hint preset-desc" id="scorePresetDesc"></p>
           <details class="help">
             <summary>Her faktör ne ölçer?</summary>
             <div class="help-body">
@@ -328,6 +330,16 @@
           </label>
         </div>
 
+        <div class="card">
+          <h2>Başlık &amp; Konu kara listesi</h2>
+          <p class="hint">Belirlediğin kelimeleri başlığında (veya DeArrow başlığında) taşıyan ya da seçili YouTube konularındaki videolar feed'den otomatik gizlenir.</p>
+          <label class="field-label" for="blockedKeywords">Yasaklı başlık kelimeleri <span class="hint-inline">(virgül veya yeni satırla ayır)</span></label>
+          <textarea id="blockedKeywords" class="filter-textarea" rows="3" placeholder="spoiler, tepki videosu, çekiliş" spellcheck="false"></textarea>
+          <label class="field-label" for="blockedTopics" style="margin-top:12px;">Yasaklı konular (YouTube Topic)</label>
+          <div class="topic-chips" id="blockedTopicChips" role="group" aria-label="Önerilen konular"></div>
+          <input type="text" id="blockedTopics" class="filter-input" placeholder="Politics, Lifestyle, Gaming" autocomplete="off" spellcheck="false" />
+        </div>
+
       </section>
 
       <!-- =================== TAB: PLAYER =================== -->
@@ -365,17 +377,18 @@
         </div>
 
         <div class="card">
-          <h2>SponsorBlock timeline & otomatik atla</h2>
+          <h2>SponsorBlock timeline &amp; otomatik atla</h2>
           <details class="help">
             <summary>Player'da ne gösterir?</summary>
             <div class="help-body">
-              <p>Progress bar üzerine SponsorBlock segmentleri renkli overlay (🟠 sponsor, 🟡 self-promo, 🔵 intro/outro, 🟣 preview, 🟢 müzik dışı). Auto-skip açıkken player kontrollerine "atla butonu" eklenir; <code>sponsor</code> + <code>selfpromo</code> kategorileri otomatik geçilir.</p>
+              <p>Progress bar üzerine SponsorBlock segmentleri renkli overlay (🟠 sponsor, 🟡 self-promo, 🔵 intro/outro, 🟣 preview, 🟢 müzik dışı). Auto-skip açıkken seçili kategoriler otomatik geçilir ve oynatıcı köşesinde 4,5 sn boyunca <strong>Geri Al</strong> bildirimi görünür.</p>
             </div>
           </details>
           <label class="toggle"><input type="checkbox" id="enableSponsorTimeline" /><span>Progress bar'da sponsor/intro/outro segmentleri</span></label>
-          <label class="toggle"><input type="checkbox" id="autoSkipSponsorSegments" /><span>Sponsor + üyelik/self-promo bölümlerini otomatik atla</span></label>
-          <p class="hint" style="margin-top:6px;">
-            Player kontrollerine atla butonu da eklenir (turuncu = aktif). Sadece <code>sponsor</code> ve <code>selfpromo</code> atlanır; intro/outro/recap kalır.
+          <label class="toggle"><input type="checkbox" id="autoSkipSponsorSegments" /><span>Seçili SponsorBlock kategorilerini otomatik atla</span></label>
+          <div class="skip-cat-grid" id="autoSkipCategoriesGrid" role="group" aria-label="Otomatik atlanacak kategoriler"></div>
+          <p class="hint" style="margin-top:8px;">
+            Player kontrollerine atla butonu eklenir (turuncu = aktif). Bir segment atlandığında <strong>Geri Al</strong> dersen o video boyunca tekrar atlanmaz.
           </p>
         </div>
 
@@ -402,6 +415,21 @@
           <p class="hint" style="margin-top:6px;">
             İkisi de 1.0–4.0 arası. Default: <strong>Normal 1× → Yavaş 1.25×</strong>. Asla 1× altına otomatik düşmez.
           </p>
+        </div>
+
+        <div class="card">
+          <h2>Klavye kısayolları</h2>
+          <p class="hint">YouTube'da metin kutusu dışındayken hızlı aç/kapa kısayolları (macOS'ta <code>Option</code> + tuş).</p>
+          <label class="toggle">
+            <input type="checkbox" id="keyboardShortcutsEnabled" />
+            <span>Klavye kısayollarını etkinleştir</span>
+          </label>
+          <ul class="shortcut-list">
+            <li><kbd>Alt</kbd> + <kbd>S</kbd> <span>Custom altyazıyı aç / kapat</span></li>
+            <li><kbd>Alt</kbd> + <kbd>V</kbd> <span>Valley auto-speed aç / kapat</span></li>
+            <li><kbd>Alt</kbd> + <kbd>K</kbd> <span>SponsorBlock otomatik atlamayı aç / kapat</span></li>
+            <li><kbd>Alt</kbd> + <kbd>Q</kbd> <span>Düşük skor filtresini aç / kapat</span></li>
+          </ul>
         </div>
 
       </section>

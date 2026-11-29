@@ -39,6 +39,7 @@
     countryFlag,
     uniqueTopics,
     tierForScore,
+    matchesContentFilter,
   } = globalThis.yqsUtils;
   const {
     SUBTITLE_FONT_STACKS,
@@ -128,11 +129,15 @@
     hideWatchedThreshold: 90,
     blockedChannels: [],
     favoriteChannels: [],
+    blockedKeywords: [],
+    blockedTopics: [],
     enableSponsorTimeline: true,
     showRealWatchTime: true,
     highlightTopInFeed: true,
     showHeatmapChapters: true,
     autoSkipSponsorSegments: false,
+    autoSkipCategories: ["sponsor", "selfpromo"],
+    keyboardShortcutsEnabled: true,
     valleyAutoSpeedEnabled: false,
     valleyAutoSpeedRate: 1.25,
     valleyAutoSpeedNormalRate: 1.0,
@@ -186,14 +191,18 @@
   const WATCHED_CLASS = "yqs-card-watched-hidden";
   const PARTIAL_CLASS = "yqs-card-partial-watched";
   const BLOCKED_CLASS = "yqs-card-channel-blocked";
+  const KEYWORD_BLOCKED_CLASS = "yqs-card-keyword-blocked";
   const TOP3_ATTR = "data-yqs-top3";
   const TOP3_MIN_SCORE = 70;
   const TOP3_COUNT = 3;
-  // Categories that the player-bar auto-skip toggle will jump past when enabled.
-  // Intentionally narrow: paid sponsor reads + creator self-promo (membership,
-  // Patreon, merch). Intros/outros/recaps stay watchable — many viewers value
-  // those for context.
-  const AUTO_SKIP_CATEGORIES = ["sponsor", "selfpromo"];
+  // Default categories skipped when settings.autoSkipCategories is unset.
+  const DEFAULT_AUTO_SKIP_CATEGORIES = ["sponsor", "selfpromo"];
+
+  function activeAutoSkipCategories() {
+    return Array.isArray(settings.autoSkipCategories)
+      ? settings.autoSkipCategories
+      : DEFAULT_AUTO_SKIP_CATEGORIES;
+  }
 
   // ===== Master switch (popup "Eklenti etkin", options "Eklenti açık") =====
   // Off: the extension leaves YouTube as it is: no badges, score requests,
@@ -205,12 +214,13 @@
 
   function removeExtensionUi() {
     removeAllBadges();
-    const cardClasses = [HIDDEN_CLASS, BLOCKED_CLASS, WATCHED_CLASS, PARTIAL_CLASS];
+    const cardClasses = [HIDDEN_CLASS, BLOCKED_CLASS, KEYWORD_BLOCKED_CLASS, WATCHED_CLASS, PARTIAL_CLASS];
     document.querySelectorAll(cardClasses.map((c) => "." + c).join(", ")).forEach((card) => {
       card.classList.remove(...cardClasses);
     });
     yqsHiddenCards.clear();
     clearAllTop3();
+    hideToast();
     document.querySelectorAll("." + WATCH_PANEL_CLASS
       + ", .yqs-autoskip-btn, .yqs-valleyspeed-btn, .yqs-subtitle-btn, .yqs-seek-btn")
       .forEach((el) => el.remove());
@@ -276,7 +286,10 @@
     document.querySelectorAll("." + BADGE_CLASS).forEach((badge) => {
       const data = badge.__yqsData;
       const card = findCardContainer(badge);
-      if (data && card) applyBlockedClass(card, data.channelId);
+      if (data && card) {
+        applyBlockedClass(card, data.channelId);
+        applyKeywordFilter(card, data);
+      }
       const altThumb = data?.details?.dearrow?.alternativeThumbnail;
       if (settings.useDeArrowThumbnails && altThumb) {
         applyDearrowThumbnail(badge, badge.parentElement.getAttribute(BADGE_ATTR), altThumb);
@@ -607,6 +620,16 @@
     }
   }
 
+  function applyKeywordFilter(card, data) {
+    if (!card) return;
+    const res = matchesContentFilter(data, settings.blockedKeywords, settings.blockedTopics);
+    if (res.blocked) {
+      card.classList.add(KEYWORD_BLOCKED_CLASS);
+    } else {
+      card.classList.remove(KEYWORD_BLOCKED_CLASS);
+    }
+  }
+
   function shouldHide(data) {
     if (!settings.hideFilterEnabled) return false;
     if (data.score === null || data.score === undefined) return false;
@@ -918,6 +941,7 @@
 
     const card = findCardContainer(badge);
     applyBlockedClass(card, data.channelId);
+    applyKeywordFilter(card, data);
     applyHideFilter(badge, data);
   }
 
@@ -1218,6 +1242,7 @@
       const card = findCardContainer(link);
       if (card && (card.classList.contains(HIDDEN_CLASS)
         || card.classList.contains(BLOCKED_CLASS)
+        || card.classList.contains(KEYWORD_BLOCKED_CLASS)
         || card.classList.contains(WATCHED_CLASS))) return;
       if (!useObserved) {
         const rect = link.getBoundingClientRect();
@@ -1762,6 +1787,64 @@
 
   let sponsorTimelineState = null;
 
+  // ===== Toast notifications (SponsorBlock undo + keyboard shortcuts) =====
+  let toastEl = null;
+  let toastTimer = null;
+
+  function hideToast() {
+    if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+    if (toastEl) {
+      try { toastEl.remove(); } catch {}
+      toastEl = null;
+    }
+  }
+
+  function showToast(text, opts = {}) {
+    if (!extensionEnabled()) return;
+    hideToast();
+    const { actionLabel, onAction, durationMs = 2600, preferPlayer = true } = opts;
+    const player = preferPlayer ? findYtPlayer() : null;
+    const el = document.createElement("div");
+    el.className = "yqs-toast" + (player ? " yqs-toast-player" : " yqs-toast-fixed");
+    el.setAttribute("role", "status");
+    const msgSpan = document.createElement("span");
+    msgSpan.className = "yqs-toast-msg";
+    msgSpan.textContent = text;
+    el.appendChild(msgSpan);
+    if (actionLabel && typeof onAction === "function") {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "yqs-toast-btn";
+      btn.textContent = actionLabel;
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        hideToast();
+        try { onAction(); } catch (err) { console.warn("[yqs] toast action failed:", err); }
+      });
+      el.appendChild(btn);
+    }
+    (player || document.body).appendChild(el);
+    toastEl = el;
+    toastTimer = setTimeout(hideToast, durationMs);
+  }
+
+  function reportTimeSaved(source, seconds, count) {
+    if (!Number.isFinite(seconds) || seconds === 0) return;
+    if (extensionContextDead || !isExtensionContextValid()) return;
+    try {
+      chrome.runtime.sendMessage(
+        { type: "RECORD_TIME_SAVED", source, seconds, count },
+        () => {
+          const err = chrome.runtime.lastError;
+          if (err && isContextInvalidatedError(err)) markExtensionContextDead(err.message);
+        }
+      );
+    } catch (e) {
+      if (isContextInvalidatedError(e)) markExtensionContextDead(e.message);
+    }
+  }
+
   function clearSponsorTimeline() {
     document.querySelectorAll(".yqs-sb-segment").forEach((s) => s.remove());
     sponsorTimelineState = null;
@@ -1771,6 +1854,7 @@
     autoSkipSegments = null;
     autoSkipVideoId = null;
     lastAutoSkipSeg = null;
+    autoSkipUndoKeys.clear();
     detachAutoSkipListener();
     // Same lockstep for valley auto-speed.
     valleyRanges = null;
@@ -1783,13 +1867,18 @@
   // ===== Player-bar auto-skip =====
   // A toggle button is injected into .ytp-right-controls. When the toggle is
   // ON, a timeupdate listener attached to the <video> element jumps past any
-  // SponsorBlock segment whose category is in AUTO_SKIP_CATEGORIES. State is
-  // persisted in chrome.storage.sync so the preference survives reloads.
+  // SponsorBlock segment whose category is enabled in settings.autoSkipCategories.
+  // An undo toast lets the user jump back and ignore that segment for the session.
 
   let autoSkipSegments = null;
   let autoSkipVideoId = null;
   let autoSkipVideoEl = null;
   let lastAutoSkipSeg = null;  // dedupes the "skipped" console log
+  const autoSkipUndoKeys = new Set();
+
+  function segmentKey(seg) {
+    return `${seg.category}:${Number(seg.start).toFixed(1)}:${Number(seg.end).toFixed(1)}`;
+  }
 
   function setAutoSkipData(videoId, segments) {
     if (videoId !== currentWatchVideoId()) return;
@@ -1818,12 +1907,17 @@
     if (!autoSkipSegments || autoSkipSegments.length === 0) return;
     const v = autoSkipVideoEl;
     if (!v) return;
+    const allowed = activeAutoSkipCategories();
+    if (allowed.length === 0) return;
     const t = v.currentTime;
     for (const seg of autoSkipSegments) {
-      if (!AUTO_SKIP_CATEGORIES.includes(seg.category)) continue;
+      if (!allowed.includes(seg.category)) continue;
+      const key = segmentKey(seg);
+      if (autoSkipUndoKeys.has(key)) continue;
       // Use a small inset (0.3s) at the end so timeupdate after the seek
       // doesn't immediately re-match the same segment near its boundary.
       if (t >= seg.start && t < seg.end - 0.3) {
+        const skippedSec = Math.max(0, seg.end - t);
         try {
           v.currentTime = seg.end + 0.1;
         } catch (err) {
@@ -1833,8 +1927,23 @@
         if (lastAutoSkipSeg !== seg) {
           lastAutoSkipSeg = seg;
           const label = SB_LABELS[seg.category] || seg.category;
-          const dur = Math.round(seg.end - seg.start);
+          const dur = Math.max(1, Math.round(skippedSec));
           debugLog(`[yqs] auto-skipped ${label} (${dur}sn)`);
+          reportTimeSaved("sponsor", Math.round(skippedSec * 10) / 10, 1);
+          showToast(`⏭ ${label} atlandı (${dur} sn)`, {
+            actionLabel: "Geri Al",
+            durationMs: 4500,
+            preferPlayer: true,
+            onAction: () => {
+              autoSkipUndoKeys.add(key);
+              lastAutoSkipSeg = null;
+              const vid = findVideoElement();
+              if (vid) {
+                try { vid.currentTime = seg.start; } catch {}
+              }
+              reportTimeSaved("sponsor", -Math.round(skippedSec * 10) / 10, -1);
+            },
+          });
         }
         return;
       }
@@ -1880,10 +1989,11 @@
   function updateAutoSkipButtonState(btn) {
     if (!btn) return;
     const on = !!settings.autoSkipSponsorSegments;
+    const cats = activeAutoSkipCategories().map((c) => SB_LABELS[c] || c).join(", ");
     btn.setAttribute("data-yqs-on", on ? "true" : "false");
     btn.title = on
-      ? "SponsorBlock otomatik atla: AÇIK\nSponsor reklamı + üyelik/self-promo bölümleri otomatik geçilir.\nKapatmak için tıkla."
-      : "SponsorBlock otomatik atla: KAPALI\nSponsor + üyelik/self-promo bölümlerini otomatik geçmek için tıkla.";
+      ? `SponsorBlock otomatik atla: AÇIK\nAktif kategoriler: ${cats || "yok"}\nKapatmak için tıkla.`
+      : `SponsorBlock otomatik atla: KAPALI\nSeçili kategoriler (${cats || "yok"}) otomatik geçilir. Açmak için tıkla.`;
   }
 
   function toggleAutoSkip() {
@@ -1920,10 +2030,29 @@
   let valleyVideoEl = null;
   let valleyInside = false;    // tracks current state so we don't spam rate writes
   let valleyLastSeg = null;    // dedupe console log
+  let valleyBoostStartSec = null;
+  let valleyBoostAppliedRate = 1;
   // null when feature is freely available; otherwise a reason code (e.g.
   // "music") explaining why we deliberately suppressed valley auto-speed for
   // the current video. Drives the watch-panel note + button tooltip.
   let valleyDisabledReason = null;
+
+  function flushValleySavedTime(endVideoSec) {
+    if (valleyBoostStartSec === null || valleyBoostAppliedRate <= 1) {
+      valleyBoostStartSec = null;
+      return;
+    }
+    const elapsedVideo = Number(endVideoSec) - valleyBoostStartSec;
+    const rate = valleyBoostAppliedRate;
+    valleyBoostStartSec = null;
+    valleyBoostAppliedRate = 1;
+    // Ignore backward seeks or huge manual jumps (> 30 min).
+    if (!Number.isFinite(elapsedVideo) || elapsedVideo < 2 || elapsedVideo > 1800) return;
+    const saved = elapsedVideo * (1 - 1 / rate);
+    if (saved >= 1) {
+      reportTimeSaved("valley", Math.round(saved * 10) / 10, 1);
+    }
+  }
 
   // Sends a setPlaybackRate command through the page-world bridge so YouTube's
   // own UI (settings menu speed indicator) stays in sync with us. Falls back
@@ -1970,6 +2099,7 @@
 
   function detachValleyListener() {
     if (!valleyVideoEl) return;
+    flushValleySavedTime(valleyVideoEl.currentTime);
     try { valleyVideoEl.removeEventListener("timeupdate", onValleyTick); } catch {}
     // Snap back to normal rate if we'd boosted above it. Never auto-slow
     // below normal (which itself is floored at 1×), so a user who manually
@@ -2002,6 +2132,7 @@
       // Feature off → behave like we're "outside a valley" forever: snap to
       // normal rate if we'd ever pushed higher, then stop tracking.
       if (valleyInside) {
+        flushValleySavedTime(v.currentTime);
         const normal = effectiveNormalRate();
         if (v.playbackRate > normal) setPlaybackRateViaBridge(normal);
         valleyInside = false;
@@ -2018,6 +2149,8 @@
       const current = v.playbackRate || 1;
       valleyInside = true;
       if (boost > current) {
+        valleyBoostStartSec = t;
+        valleyBoostAppliedRate = boost;
         setPlaybackRateViaBridge(boost);
         if (valleyLastSeg !== active) {
           valleyLastSeg = active;
@@ -2029,6 +2162,7 @@
       }
     } else if (!active && valleyInside) {
       // Outside valley → snap to normal rate, never slower.
+      flushValleySavedTime(t);
       const normal = effectiveNormalRate();
       if (v.playbackRate > normal) setPlaybackRateViaBridge(normal);
       valleyInside = false;
@@ -2044,6 +2178,7 @@
       attachValleyListener();
     } else if (valleyVideoEl) {
       // Toggle off → snap back to normal rate (never below).
+      flushValleySavedTime(valleyVideoEl.currentTime);
       const normal = effectiveNormalRate();
       if (valleyVideoEl.playbackRate > normal) setPlaybackRateViaBridge(normal);
       valleyInside = false;
@@ -3087,6 +3222,48 @@
     mainObserverStarted = true;
     observer.observe(document.body, { childList: true, subtree: true });
   }
+
+  // ===== Keyboard shortcuts (Alt+S / Alt+V / Alt+K / Alt+Q) =====
+  // Uses KeyboardEvent.code (KeyS, KeyV, KeyK, KeyQ) so macOS Option-key
+  // diacritics don't break matching. Never triggers inside text inputs.
+  function isEditableTarget(el) {
+    if (!el) return false;
+    const tag = el.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+    return !!el.isContentEditable;
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (!extensionEnabled() || !settings.keyboardShortcutsEnabled) return;
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (isEditableTarget(e.target)) return;
+    const code = e.code;
+    if (code === "KeyS") {
+      e.preventDefault();
+      const next = !settings.subtitleEnabled;
+      settings.subtitleEnabled = next;
+      patchSetting({ subtitleEnabled: next });
+      applySubtitleStateFromSettings();
+      document.querySelectorAll(".yqs-subtitle-btn").forEach(updateSubtitleButtonState);
+      syncWatchPanelSubtitleControls();
+      showToast(`📝 Altyazı: ${next ? "AÇIK" : "KAPALI"}`, { durationMs: 2000 });
+    } else if (code === "KeyV") {
+      e.preventDefault();
+      toggleValleyAutoSpeed();
+      showToast(`⏩ Valley hız: ${settings.valleyAutoSpeedEnabled ? "AÇIK" : "KAPALI"}`, { durationMs: 2000 });
+    } else if (code === "KeyK") {
+      e.preventDefault();
+      toggleAutoSkip();
+      showToast(`⏭ Sponsor atla: ${settings.autoSkipSponsorSegments ? "AÇIK" : "KAPALI"}`, { durationMs: 2000 });
+    } else if (code === "KeyQ") {
+      e.preventDefault();
+      const next = !settings.hideFilterEnabled;
+      settings.hideFilterEnabled = next;
+      patchSetting({ hideFilterEnabled: next });
+      reapplyAllFiltersOnAll();
+      showToast(`🔍 Düşük skor filtresi: ${next ? "AÇIK" : "KAPALI"}`, { durationMs: 2000, preferPlayer: false });
+    }
+  });
 
   // Scrolling alone doesn't trigger MutationObserver (YouTube reuses the same
   // <a> elements and just translates them), so cards becoming newly-visible

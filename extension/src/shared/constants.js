@@ -18,6 +18,86 @@ export const WEIGHT_LABELS = {
   descriptionQuality: "Description (chapters, link spam, CTA)",
 };
 
+export const SCORE_PRESETS = {
+  balanced: {
+    label: "Dengeli",
+    desc: "Varsayılan 7 faktör dengesi",
+    weights: { ...DEFAULT_WEIGHTS },
+  },
+  deep: {
+    label: "Eğitim & Derin",
+    desc: "Açıklama, tartışma ve Most Replayed odaklı",
+    weights: {
+      engagement: 0.18,
+      sentiment: 0.16,
+      discussion: 0.16,
+      channelPerf: 0.08,
+      channelTrust: 0.07,
+      replayValue: 0.17,
+      descriptionQuality: 0.18,
+    },
+  },
+  indie: {
+    label: "Indie / Keşif",
+    desc: "Kanal büyüklüğünü kapatır, küçük kanalları öne çıkarır",
+    weights: {
+      engagement: 0.30,
+      sentiment: 0.24,
+      discussion: 0.12,
+      channelPerf: 0.14,
+      channelTrust: 0.00,
+      replayValue: 0.10,
+      descriptionQuality: 0.10,
+    },
+  },
+  strict: {
+    label: "Anti-Clickbait",
+    desc: "Beğeni oranı ve açıklama kalitesi ağırlıklı",
+    weights: {
+      engagement: 0.22,
+      sentiment: 0.28,
+      discussion: 0.10,
+      channelPerf: 0.08,
+      channelTrust: 0.12,
+      replayValue: 0.08,
+      descriptionQuality: 0.12,
+    },
+  },
+};
+
+export const AUTO_SKIP_CATEGORIES_ALL = [
+  "sponsor",
+  "selfpromo",
+  "intro",
+  "outro",
+  "interaction",
+  "preview",
+  "filler",
+  "music_offtopic",
+];
+
+export const AUTO_SKIP_CATEGORY_LABELS = {
+  sponsor: "Sponsor reklam",
+  selfpromo: "Self-promo (kendi reklamı)",
+  intro: "Intro",
+  outro: "Outro",
+  interaction: "Like/abone hatırlatma",
+  preview: "Önizleme / recap",
+  filler: "Filler / tangent",
+  music_offtopic: "Müzik dışı bölüm",
+};
+
+export const SUGGESTED_BLOCKED_TOPICS = [
+  "Politics",
+  "Lifestyle",
+  "Entertainment",
+  "Gaming",
+  "Sports",
+  "Music",
+  "Society",
+  "Religion",
+];
+
 export const DEFAULT_THRESHOLDS = {
   green: 80,
   yellow: 50,
@@ -70,6 +150,7 @@ export const STORAGE_KEYS = {
   cache: "yqs_cache",
   quota: "yqs_quota",
   channelIndex: "yqs_channel_index",
+  timeSaved: "yqs_time_saved",
 };
 
 export const DEFAULT_SETTINGS = {
@@ -96,11 +177,15 @@ export const DEFAULT_SETTINGS = {
   hideWatchedThreshold: 90,
   blockedChannels: [],
   favoriteChannels: [],
+  blockedKeywords: [],
+  blockedTopics: [],
   enableSponsorTimeline: true,
   showRealWatchTime: true,
   highlightTopInFeed: true,
   showHeatmapChapters: true,
   autoSkipSponsorSegments: false,
+  autoSkipCategories: ["sponsor", "selfpromo"],
+  keyboardShortcutsEnabled: true,
   valleyAutoSpeedEnabled: false,
   valleyAutoSpeedRate: 1.25,         // boost rate inside Most Replayed valleys
   valleyAutoSpeedNormalRate: 1.0,    // rate outside valleys (≥1, never auto-slow)
@@ -163,4 +248,6 @@ export const MESSAGES = {
   HEATMAP_REPORT: "HEATMAP_REPORT",
   GET_CHANNEL_LISTS: "GET_CHANNEL_LISTS",
   UPDATE_CHANNEL_LIST: "UPDATE_CHANNEL_LIST",
+  RECORD_TIME_SAVED: "RECORD_TIME_SAVED",
+  GET_TIME_SAVED: "GET_TIME_SAVED",
 };

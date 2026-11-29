@@ -1,5 +1,6 @@
 import { getSettings, saveSettings } from "../shared/storage.js";
 import { MESSAGES, DAILY_QUOTA_LIMIT } from "../shared/constants.js";
+import { formatSavedDuration } from "../background/time-saved.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -57,13 +58,27 @@ async function init() {
   $("hideLowConfidence").checked = !!settings.hideLowConfidence;
   applyFilterEnabled(!!settings.hideFilterEnabled);
 
+  $("autoSkipSponsorSegments").checked = !!settings.autoSkipSponsorSegments;
+  $("valleyAutoSpeedEnabled").checked = !!settings.valleyAutoSpeedEnabled;
+
   $("apiKeyStatus").textContent = settings.apiKey ? "✓ ayarlı" : "girilmedi";
   $("apiKeyStatus").className = settings.apiKey ? "status ok" : "status warn";
 
   try {
-    const resp = await chrome.runtime.sendMessage({ type: MESSAGES.GET_QUOTA });
-    if (resp && resp.ok) {
-      $("quotaStatus").textContent = `${resp.used} / ${resp.limit || DAILY_QUOTA_LIMIT}`;
+    const [quotaResp, savedResp] = await Promise.all([
+      chrome.runtime.sendMessage({ type: MESSAGES.GET_QUOTA }).catch(() => null),
+      chrome.runtime.sendMessage({ type: MESSAGES.GET_TIME_SAVED }).catch(() => null),
+    ]);
+    if (quotaResp && quotaResp.ok) {
+      $("quotaStatus").textContent = `${quotaResp.used} / ${quotaResp.limit || DAILY_QUOTA_LIMIT}`;
+    }
+    if (savedResp && savedResp.ok && savedResp.stats) {
+      const total = savedResp.stats.totalSec || 0;
+      const month = savedResp.stats.thisMonthSec || 0;
+      $("timeSavedStatus").textContent = total > 0
+        ? `${formatSavedDuration(total)}${month > 0 && month !== total ? ` (bu ay ${formatSavedDuration(month)})` : ""}`
+        : "0 sn";
+      $("timeSavedStatus").className = total > 0 ? "status ok" : "status";
     }
   } catch {
     $("quotaStatus").textContent = "—";
@@ -93,6 +108,14 @@ $("hideLowConfidence").addEventListener("change", (e) => {
   queueSave({ hideLowConfidence: e.target.checked }, true);
 });
 
+$("autoSkipSponsorSegments").addEventListener("change", (e) => {
+  queueSave({ autoSkipSponsorSegments: e.target.checked }, true);
+});
+
+$("valleyAutoSpeedEnabled").addEventListener("change", (e) => {
+  queueSave({ valleyAutoSpeedEnabled: e.target.checked }, true);
+});
+
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") flushSave();
 });
@@ -100,6 +123,10 @@ window.addEventListener("pagehide", flushSave);
 
 $("openOptions").addEventListener("click", () => {
   chrome.runtime.openOptionsPage();
+});
+
+$("openStats").addEventListener("click", () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL("src/stats/stats.html") });
 });
 
 document.addEventListener("DOMContentLoaded", init);

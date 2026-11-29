@@ -98,6 +98,21 @@
       cursor: pointer;
     }
     button:hover { background: var(--accent-hover); }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .btn-row button {
+      margin-top: 0;
+    }
+    button.ghost {
+      background: var(--ghost-bg);
+      color: var(--text);
+    }
+    button.ghost:hover {
+      background: var(--ghost-hover);
+    }
 
     label.toggle {
       display: flex;
@@ -176,6 +191,22 @@
 
   <div class="divider"></div>
 
+  <h2>Hızlı oynatma</h2>
+  <label class="toggle">
+    <input type="checkbox" id="autoSkipSponsorSegments" />
+    <span>SponsorBlock otomatik atla</span>
+  </label>
+  <label class="toggle">
+    <input type="checkbox" id="valleyAutoSpeedEnabled" />
+    <span>Valley auto-speed</span>
+  </label>
+
+  <div class="divider"></div>
+
+  <div class="row">
+    <span>Kazanılan zaman</span>
+    <span class="status ok" id="timeSavedStatus">—</span>
+  </div>
   <div class="row">
     <span>API key</span>
     <span class="status" id="apiKeyStatus">—</span>
@@ -185,7 +216,10 @@
     <span class="status" id="quotaStatus">—</span>
   </div>
 
-  <button id="openOptions">Ayarları aç</button>
+  <div class="btn-row">
+    <button id="openOptions" type="button">Ayarları aç</button>
+    <button id="openStats" class="ghost" type="button">📊 İstatistik</button>
+  </div>
 
   <script type="module" src="popup.js"></script>
 </body>

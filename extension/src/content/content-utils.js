@@ -151,6 +151,65 @@
     return "red";
   }
 
+  // Case-folding that treats Turkish İ/I/ı/i equivalently so "istanbul"
+  // matches "İSTANBUL" and "ıstanbul" alike.
+  function normalizeFilterText(str) {
+    if (!str || typeof str !== "string") return "";
+    return str
+      .replace(/İ/g, "i")
+      .replace(/I/g, "i")
+      .replace(/ı/g, "i")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  // Matches a video's title (or DeArrow alternative title) and Wikipedia topic
+  // tags against user-configured blockedKeywords and blockedTopics.
+  function matchesContentFilter(data, blockedKeywords, blockedTopics) {
+    if (!data) return { blocked: false, reason: null, match: null };
+    const kws = Array.isArray(blockedKeywords) ? blockedKeywords : [];
+    if (kws.length > 0) {
+      const titleNorm = normalizeFilterText(data.title || "");
+      const altNorm = normalizeFilterText(data?.details?.dearrow?.alternativeTitle?.text || "");
+      for (const kw of kws) {
+        const needle = normalizeFilterText(kw);
+        if (!needle) continue;
+        if ((titleNorm && titleNorm.includes(needle)) || (altNorm && altNorm.includes(needle))) {
+          return { blocked: true, reason: "keyword", match: kw };
+        }
+      }
+    }
+    const topics = Array.isArray(blockedTopics) ? blockedTopics : [];
+    if (topics.length > 0) {
+      const videoTopicNames = uniqueTopics([
+        ...(data.videoTopics || []),
+        ...(data.channelTopics || []),
+      ], 16).map(normalizeFilterText);
+      for (const rawTopic of topics) {
+        const needle = normalizeFilterText(rawTopic);
+        if (!needle) continue;
+        if (videoTopicNames.some((t) => t === needle || t.includes(needle))) {
+          return { blocked: true, reason: "topic", match: rawTopic };
+        }
+      }
+    }
+    return { blocked: false, reason: null, match: null };
+  }
+
+  function formatSavedDuration(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    if (s < 60) return `${s} sn`;
+    const totalMin = Math.floor(s / 60);
+    if (totalMin < 60) {
+      const remSec = s % 60;
+      return totalMin < 5 && remSec > 0 ? `${totalMin} dk ${remSec} sn` : `${totalMin} dk`;
+    }
+    const h = Math.floor(totalMin / 60);
+    const m = totalMin % 60;
+    return m > 0 ? `${h} sa ${m} dk` : `${h} sa`;
+  }
+
   root.yqsUtils = {
     SKIPPABLE_SB_CATEGORIES,
     escapeHtml,
@@ -166,5 +225,8 @@
     parseTopicUrl,
     uniqueTopics,
     tierForScore,
+    normalizeFilterText,
+    matchesContentFilter,
+    formatSavedDuration,
   };
 })(globalThis);

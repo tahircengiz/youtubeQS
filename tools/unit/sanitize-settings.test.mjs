@@ -83,4 +83,17 @@ describe("sanitizeImportedSettings", () => {
     assert.deepEqual(channelLists.blockedChannels, ["UC1", "UC2"]);
     assert.equal(channelLists.favoriteChannels, undefined);
   });
+
+  test("sanitizes autoSkipCategories, blockedKeywords, blockedTopics and keyboardShortcutsEnabled", () => {
+    const res = sanitizeImportedSettings({
+      autoSkipCategories: ["sponsor", "intro", "bogus", "sponsor"],
+      blockedKeywords: ["  spoiler ", "SPOILER", "", "a".repeat(120), "tepki"],
+      blockedTopics: ["Politics", "politics", "Gaming"],
+      keyboardShortcutsEnabled: false,
+    });
+    assert.deepEqual(res.settings.autoSkipCategories, ["sponsor", "intro"]);
+    assert.deepEqual(res.settings.blockedKeywords, ["spoiler", "tepki"]);
+    assert.deepEqual(res.settings.blockedTopics, ["Politics", "Gaming"]);
+    assert.equal(res.settings.keyboardShortcutsEnabled, false);
+  });
 });
