@@ -93,8 +93,6 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 
 ## Takip (henüz dokunulmadı)
 
-- Clickbait: `LIST_PATTERN` "10 şey" ve "5 neden" kalıplarını yakalamıyor. EN `mind[\s-]*blow\b` "mind-blowing"i
-  yakalamıyor. Türkçe etiketlerden üretilen flag kodları bozuk (`PHRASE__OK_S_YLEMI`).
 - Options: `subtitle-preview-stage` sıkışık padding ve bir iç içe kart (tasarım denetimi bulgusu, karar bekliyor).
 - README'de "Tasarım notları" başlığı iki kez geçiyor.
 - Options: değişiklik "Kaydet"e basılmadan yazılmıyor; denemede iki kayıt ölçümden sonra ya da hiç düşmedi. Kaydedilmemiş
