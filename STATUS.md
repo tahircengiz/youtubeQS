@@ -1,7 +1,7 @@
 # youtubeQS durum
 
-**Son güncelleme:** 2026-11-29 · **Sürüm:** v0.5.3 (`81782c4`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.5.3)
-· **Önceki:** v0.5.2 (`788cd6d`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.5.2); v0.5.3 = v0.5.2 + #23, #24
+**Son güncelleme:** 2026-11-29 · **Sürüm:** v0.7.0 (`359b2da`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.7.0)
+· **Önceki:** v0.5.3 (`81782c4`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.5.3); v0.7.0 = v0.5.3 + #26, #27, #28, #29
 
 ## Hedef
 
@@ -82,9 +82,15 @@ küçük resimlerinin geri yüklenmesi; v0.5.3.
   SponsorBlock 8 kategori seçimi + 4,5 sn "Geri Al" toast + yerel zaman tasarrufu sayacı (`yqs_time_saved`, Popup &
   Stats), 4 tek tık skorlama profili, Türkçe duyarlı başlık & konu kara listesi, klavye kısayolları (`Alt+S/V/K/Q`) ve
   Popup hızlı kontrolleri. Canlı Chrome doğrulaması (Options, `/watch`, Popup, Stats) 0 konsol hatasıyla geçti.
-- ◻ İsteğe bağlı: release'e `extension/` zip eki
+- ✔ Faz 3B keşif ve akış paketi: [#28](https://github.com/tahircengiz/youtubeQS/pull/28) (`b3c7906`).
+  DeArrow opsiyonel başlık değiştirme (`useDeArrowTitles`, feed + watch `<h1>`, hover'da orijinal başlık), Arama/Kanal
+  hızlı sıralama & filtre çubuğu (`.yqs-feed-bar`), `/playlist` kalite özeti (`.yqs-playlist-summary`) ve `/watch` +
+  kanal başlığı (`.ytPageHeaderViewModelHeadlineInfo`) kanal kalite kartı. Canlı Chrome doğrulaması (`/watch`,
+  `/results`, `/@veritasium/videos`) 0 eklenti hatasıyla geçti.
+- ✔ v0.7.0: manifest + README [#29](https://github.com/tahircengiz/youtubeQS/pull/29) (`359b2da`), etiket `v0.7.0`,
+  GitHub release yayında (`youtubeQS-v0.7.0.zip` ekiyle birlikte, 2026-11-29, Latest).
 
-**Testler:** `node --test 'tools/unit/*.test.mjs'` 244/244 · `node tools/smoke/run-smoke.mjs` 371/371 (headless Chrome + CI) · CI yeşil.
+**Testler:** `node --test 'tools/unit/*.test.mjs'` 246/246 · `node tools/smoke/run-smoke.mjs` 380/380 (headless Chrome + CI) · CI yeşil.
 
 ## v0.5.2 öncesi Chrome turu (2026-11-29)
 
@@ -216,5 +222,5 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 
 ## Takip (henüz dokunulmadı)
 
-- Faz 3B fikirleri: DeArrow opsiyonel başlık değiştirme; arama/kanal hızlı sıralama & filtre çubuğu; playlist kalite
-  özeti; watch/kanal sayfası kanal kartı. İleri: Shorts desteği; lokalizasyon (en/tr).
+- İleri fikirler: Shorts için opsiyonel ayrı skor eğrisi; çoklu dil desteği (`_locales/tr`, `_locales/en`); "skor yanlış"
+  işaretleme; release oluşturulduğunda otomatik zip ekleyen GitHub Actions workflow'u.
