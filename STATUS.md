@@ -33,6 +33,12 @@ bunları v0.5.1 olarak yayınlamak.
   [#17](https://github.com/tahircengiz/youtubeQS/pull/17) (`8f0679c`). Canlı YouTube DOM'unda 0–90 sn: overlay en çok
   356 px'ten 65 px'e indi. Yüklü eklentide (yeniden yüklemeden sonra) ASR videoda DOM 13 satıra çıkarken overlay 35–70 px
   (1–2 satır) kaldı; elle yazılmış altyazıda 16 cue'nun 16'sı eski okuma yoluyla aynı
+- ✔ Options otomatik kayıt, Kaydet düğmesi kalktı (K11): [#16](https://github.com/tahircengiz/youtubeQS/pull/16) (`ac4a657`);
+  yüklü eklentide kullanıcı denedi
+- ✔ Options açıkken başka yüzeyden değişen ayar formda görünüyor (K12): [#18](https://github.com/tahircengiz/youtubeQS/pull/18)
+  (`99bf104`); yalnız mock'la denendi
+- ◐ Options Tema sekmesi içe aktarma, "Varsayılana dön" ve dışarıdan değişiklikte yenileniyor: dal
+  `claude/options-theme-reload`, PR henüz yok (Takip'teki palet maddesi)
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
 **Testler:** `node --test 'tools/unit/*.test.mjs'` 206/206 · `tools/smoke/smoke-test.html` 342/342 (tarayıcıda) · CI yeşil.
