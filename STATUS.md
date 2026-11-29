@@ -78,9 +78,13 @@ küçük resimlerinin geri yüklenmesi; v0.5.3.
   yakalanıp düzeltildi: hata rozetlerinde sonsuz `SCORE_REQUEST` döngüsü (üstel bekleme + `apiKey` değişiminde sıfırlama)
   ve `Unsafe attempt to load URL` kayıtları (`heatmap-extractor.js` ve `player-bridge.js` MV3 `world: "MAIN"` content
   script'e taşındı, K10 kapandı).
+- ✔ Faz 3A izleme ve kişiselleştirme paketi: [#27](https://github.com/tahircengiz/youtubeQS/pull/27) (`ca502b9`).
+  SponsorBlock 8 kategori seçimi + 4,5 sn "Geri Al" toast + yerel zaman tasarrufu sayacı (`yqs_time_saved`, Popup &
+  Stats), 4 tek tık skorlama profili, Türkçe duyarlı başlık & konu kara listesi, klavye kısayolları (`Alt+S/V/K/Q`) ve
+  Popup hızlı kontrolleri. Canlı Chrome doğrulaması (Options, `/watch`, Popup, Stats) 0 konsol hatasıyla geçti.
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
-**Testler:** `node --test 'tools/unit/*.test.mjs'` 234/234 · `node tools/smoke/run-smoke.mjs` 366/366 (headless Chrome + CI) · CI yeşil.
+**Testler:** `node --test 'tools/unit/*.test.mjs'` 244/244 · `node tools/smoke/run-smoke.mjs` 371/371 (headless Chrome + CI) · CI yeşil.
 
 ## v0.5.2 öncesi Chrome turu (2026-11-29)
 
@@ -212,6 +216,5 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 
 ## Takip (henüz dokunulmadı)
 
-- Faz 3 fikirleri: SponsorBlock kategori seçimi + "Geri Al" toast + zaman tasarrufu sayacı; hazır skorlama profilleri;
-  başlık/konu filtresi; klavye kısayolları; DeArrow opsiyonel başlık değiştirme; arama/kanal hızlı sıralama & filtre
-  çubuğu; playlist kalite özeti; watch/kanal sayfası kanal kartı; Shorts desteği; lokalizasyon (en/tr).
+- Faz 3B fikirleri: DeArrow opsiyonel başlık değiştirme; arama/kanal hızlı sıralama & filtre çubuğu; playlist kalite
+  özeti; watch/kanal sayfası kanal kartı. İleri: Shorts desteği; lokalizasyon (en/tr).
