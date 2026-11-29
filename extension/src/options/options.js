@@ -350,15 +350,17 @@ function saveErrorText(error) {
   return msg || "bilinmeyen hata";
 }
 
-// Puts the stored settings into the form (every tab but Tema, as load()
-// does) and takes them as the saved state.
+// Puts the stored settings into the form (load() fills every tab but Tema,
+// loadThemeTab fills Tema) and takes them as the saved state.
 async function reloadForm() {
   await load();
   ["subtitleTextColor", "subtitleBgColor", "subtitleEdgeColor"].forEach((id) => {
     document.getElementById(id)?.dispatchEvent(new Event("change"));
   });
   updateSubtitlePreview();
-  autosave.reset(await getSettings());
+  const settings = await getSettings();
+  loadThemeTab(settings);
+  autosave.reset(settings);
 }
 
 // A setting written elsewhere while this page is open (popup, player
@@ -1423,11 +1425,16 @@ function bindCustomColorInputs() {
   }
 }
 
-function loadThemeTab(settings) {
+// Builds the Tema tab's cards and accent list and binds their listeners; once.
+function initThemeTab() {
   buildPresetGrid();
   buildAccentDropdown();
   bindCustomColorInputs();
+  $("ytAccent")?.addEventListener("change", updateThemePreview);
+}
 
+// Puts the stored palette settings into the Tema tab; safe to call again.
+function loadThemeTab(settings) {
   if ($("applyPaletteOnYouTube")) {
     $("applyPaletteOnYouTube").checked = settings.applyPaletteOnYouTube !== false;
   }
@@ -1437,7 +1444,6 @@ function loadThemeTab(settings) {
 
   if ($("ytAccent")) {
     $("ytAccent").value = ACCENT_NAMES.includes(settings.ytAccent) ? settings.ytAccent : "default";
-    $("ytAccent").addEventListener("change", updateThemePreview);
   }
 
   // Seed custom color pickers from saved custom colors (or default seed)
@@ -1508,6 +1514,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const local = getStoredTheme();
       if (settings.themeMode !== local) applyTheme(settings.themeMode);
     }
+    initThemeTab();
     loadThemeTab(settings);
     autosave.reset(settings);
   });
