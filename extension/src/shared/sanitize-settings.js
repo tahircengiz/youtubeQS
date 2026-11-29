@@ -2,7 +2,12 @@
 // Keeps every field within its valid type and range and rejects malformed CSS
 // color strings so an imported file cannot corrupt state or inject CSS.
 
-import { DEFAULT_SETTINGS, DEFAULT_WEIGHTS, DEFAULT_THRESHOLDS } from "./constants.js";
+import {
+  DEFAULT_SETTINGS,
+  DEFAULT_WEIGHTS,
+  DEFAULT_THRESHOLDS,
+  AUTO_SKIP_CATEGORIES_ALL,
+} from "./constants.js";
 import { PRESETS, ACCENT_NAMES, DEFAULT_CUSTOM_COLORS } from "./themes.js";
 
 const HEX6_RE = /^#[0-9a-f]{6}$/i;
@@ -41,6 +46,7 @@ const BOOL_KEYS = [
   "subtitleShadow",
   "seekButtonsEnabled",
   "applyPaletteOnYouTube",
+  "keyboardShortcutsEnabled",
 ];
 
 export function isSafeCssColor(val) {
@@ -106,6 +112,34 @@ function sanitizeIdList(rawList) {
   return [...new Set(rawList.filter((id) => typeof id === "string" && id.trim().length > 0 && id.length <= 128))];
 }
 
+function foldFilterKey(str) {
+  return str.replace(/[İIı]/g, "i").toLowerCase();
+}
+
+function sanitizeTextList(rawList, maxItems, maxLen, fallback) {
+  if (!Array.isArray(rawList)) return Array.isArray(fallback) ? [...fallback] : [];
+  const seen = new Set();
+  const out = [];
+  for (const item of rawList) {
+    if (typeof item !== "string") continue;
+    const trimmed = item.trim();
+    if (!trimmed || trimmed.length > maxLen) continue;
+    const key = foldFilterKey(trimmed);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(trimmed);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+function sanitizeSkipCategories(rawList, fallback) {
+  if (!Array.isArray(rawList)) {
+    return Array.isArray(fallback) ? [...fallback] : [...DEFAULT_SETTINGS.autoSkipCategories];
+  }
+  return [...new Set(rawList.filter((c) => typeof c === "string" && AUTO_SKIP_CATEGORIES_ALL.includes(c)))];
+}
+
 // Merges an untrusted imported settings payload onto current + defaults,
 // keeping only recognized keys with sanitized values.
 export function sanitizeImportedSettings(raw, current = {}) {
@@ -160,6 +194,15 @@ export function sanitizeImportedSettings(raw, current = {}) {
   if (src.ytAccent !== undefined) next.ytAccent = pickEnum(src.ytAccent, ACCENT_NAMES, base.ytAccent);
   if (src.ytPaletteCustom !== undefined) {
     next.ytPaletteCustom = sanitizeCustomPalette(src.ytPaletteCustom);
+  }
+  if (src.autoSkipCategories !== undefined) {
+    next.autoSkipCategories = sanitizeSkipCategories(src.autoSkipCategories, base.autoSkipCategories);
+  }
+  if (src.blockedKeywords !== undefined) {
+    next.blockedKeywords = sanitizeTextList(src.blockedKeywords, 100, 80, base.blockedKeywords);
+  }
+  if (src.blockedTopics !== undefined) {
+    next.blockedTopics = sanitizeTextList(src.blockedTopics, 50, 64, base.blockedTopics);
   }
 
   return {

@@ -13,6 +13,7 @@ import {
   clearAll as cacheClearAll,
 } from "./cache.js";
 import { getQuota } from "./quota-tracker.js";
+import { recordTimeSaved, getTimeSaved } from "./time-saved.js";
 import { computeScore, tierFor, parseDurationSeconds } from "./score-calculator.js";
 
 chrome.runtime.onInstalled.addListener((details) => {
@@ -131,6 +132,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           console.error("[yqs] UPDATE_CHANNEL_LIST failed", err);
           sendResponse({ ok: false, error: err.message });
         });
+      return true;
+
+    case MESSAGES.RECORD_TIME_SAVED:
+      recordTimeSaved({
+        source: message.source,
+        seconds: message.seconds,
+        count: message.count,
+      })
+        .then((stats) => sendResponse({ ok: true, stats }))
+        .catch((err) => sendResponse({ ok: false, error: err.message }));
+      return true;
+
+    case MESSAGES.GET_TIME_SAVED:
+      getTimeSaved()
+        .then((stats) => sendResponse({ ok: true, stats }))
+        .catch((err) => sendResponse({ ok: false, error: err.message }));
       return true;
 
     default:

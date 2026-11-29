@@ -1,6 +1,17 @@
 import { getSettings, saveSettings } from "../shared/storage.js";
 import { saveChannelLists, getChannelLists, updateChannelList, isChannelListKey } from "../shared/channel-lists.js";
-import { DEFAULT_SETTINGS, MESSAGES, DAILY_QUOTA_LIMIT, STORAGE_KEYS, ALL_CACHE_STORAGE_KEYS, mergeCacheBuckets } from "../shared/constants.js";
+import {
+  DEFAULT_SETTINGS,
+  MESSAGES,
+  DAILY_QUOTA_LIMIT,
+  STORAGE_KEYS,
+  ALL_CACHE_STORAGE_KEYS,
+  mergeCacheBuckets,
+  SCORE_PRESETS,
+  AUTO_SKIP_CATEGORIES_ALL,
+  AUTO_SKIP_CATEGORY_LABELS,
+  SUGGESTED_BLOCKED_TOPICS,
+} from "../shared/constants.js";
 import { PRESETS, PRESET_ORDER, ACCENT_NAMES, DEFAULT_CUSTOM_COLORS } from "../shared/themes.js";
 import { buildChannelRows } from "./channel-rows.js";
 import { createAutosave, mergeChanged } from "./autosave.js";
@@ -12,7 +23,135 @@ const weightKeys = ["engagement", "sentiment", "discussion", "channelPerf", "cha
 const thresholdKeys = ["green", "yellow", "orange"];
 
 const showKeys = ["showOnHome", "showOnSearch", "showOnWatch", "showOnSidebar", "showOnChannel"];
-const toggleKeys = ["enabled", "useReturnYouTubeDislike", "useSponsorBlock", "useMostReplayed", "useDeArrow", "useDeArrowThumbnails", "hideFilterEnabled", "hideLowConfidence", "hideWatched", "dimWatched", "enableSponsorTimeline", "autoSkipSponsorSegments", "valleyAutoSpeedEnabled", "showRealWatchTime", "highlightTopInFeed", "showHeatmapChapters", "subtitleEnabled", "seekButtonsEnabled", ...showKeys];
+const toggleKeys = ["enabled", "useReturnYouTubeDislike", "useSponsorBlock", "useMostReplayed", "useDeArrow", "useDeArrowThumbnails", "hideFilterEnabled", "hideLowConfidence", "hideWatched", "dimWatched", "enableSponsorTimeline", "autoSkipSponsorSegments", "valleyAutoSpeedEnabled", "showRealWatchTime", "highlightTopInFeed", "showHeatmapChapters", "subtitleEnabled", "seekButtonsEnabled", "keyboardShortcutsEnabled", ...showKeys];
+
+function foldKey(str) {
+  return String(str || "").replace(/[İIı]/g, "i").toLowerCase();
+}
+
+function parseListField(text, maxItems, maxLen) {
+  const parts = String(text || "").split(/[,\n]+/);
+  const seen = new Set();
+  const out = [];
+  for (const raw of parts) {
+    const t = raw.trim();
+    if (!t || t.length > maxLen) continue;
+    const key = foldKey(t);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(t);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+function initPhase3Controls() {
+  // 1. Score preset pills
+  const presetBar = $("scorePresetBar");
+  if (presetBar && presetBar.children.length === 0) {
+    for (const [key, preset] of Object.entries(SCORE_PRESETS)) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "preset-pill";
+      btn.dataset.scorePreset = key;
+      btn.textContent = preset.label;
+      btn.title = preset.desc;
+      btn.addEventListener("click", () => applyScorePreset(key));
+      presetBar.appendChild(btn);
+    }
+  }
+  // 2. Suggested blocked topic chips
+  const topicChips = $("blockedTopicChips");
+  if (topicChips && topicChips.children.length === 0) {
+    for (const topic of SUGGESTED_BLOCKED_TOPICS) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "topic-chip";
+      btn.dataset.topic = topic;
+      btn.textContent = topic;
+      btn.addEventListener("click", () => toggleTopicChip(topic));
+      topicChips.appendChild(btn);
+    }
+  }
+  // 3. SponsorBlock auto-skip category checkboxes
+  const skipGrid = $("autoSkipCategoriesGrid");
+  if (skipGrid && skipGrid.children.length === 0) {
+    for (const cat of AUTO_SKIP_CATEGORIES_ALL) {
+      const label = document.createElement("label");
+      label.className = "toggle";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.dataset.skipCat = cat;
+      const span = document.createElement("span");
+      span.textContent = AUTO_SKIP_CATEGORY_LABELS[cat] || cat;
+      label.append(cb, span);
+      skipGrid.appendChild(label);
+    }
+  }
+  $("blockedTopics")?.addEventListener("input", syncTopicChips);
+}
+
+function applyScorePreset(key) {
+  const preset = SCORE_PRESETS[key];
+  if (!preset) return;
+  for (const k of weightKeys) {
+    const pct = Math.round((preset.weights[k] || 0) * 100);
+    $("w-" + k).value = pct;
+    $("w-" + k + "-val").textContent = pct + "%";
+  }
+  syncScorePresetHighlight();
+  autosave.schedule();
+}
+
+function syncScorePresetHighlight() {
+  const current = {};
+  let total = 0;
+  for (const k of weightKeys) {
+    const v = parseInt($("w-" + k)?.value, 10) || 0;
+    current[k] = v;
+    total += v;
+  }
+  let matchedKey = null;
+  if (total > 0) {
+    for (const [key, preset] of Object.entries(SCORE_PRESETS)) {
+      const same = weightKeys.every((k) => {
+        const curNorm = current[k] / total;
+        const preNorm = preset.weights[k] || 0;
+        return Math.abs(curNorm - preNorm) < 0.015;
+      });
+      if (same) { matchedKey = key; break; }
+    }
+  }
+  document.querySelectorAll("#scorePresetBar .preset-pill").forEach((b) => {
+    b.classList.toggle("active", b.dataset.scorePreset === matchedKey);
+  });
+  const descEl = $("scorePresetDesc");
+  if (descEl) {
+    descEl.textContent = matchedKey ? SCORE_PRESETS[matchedKey].desc : "Özel ağırlık profili";
+  }
+}
+
+function syncTopicChips() {
+  const active = new Set(
+    parseListField($("blockedTopics")?.value, 50, 64).map(foldKey)
+  );
+  document.querySelectorAll("#blockedTopicChips .topic-chip").forEach((b) => {
+    b.classList.toggle("active", active.has(foldKey(b.dataset.topic)));
+  });
+}
+
+function toggleTopicChip(topic) {
+  const input = $("blockedTopics");
+  if (!input) return;
+  const list = parseListField(input.value, 50, 64);
+  const needle = foldKey(topic);
+  const idx = list.findIndex((t) => foldKey(t) === needle);
+  if (idx >= 0) list.splice(idx, 1);
+  else list.push(topic);
+  input.value = list.join(", ");
+  syncTopicChips();
+  autosave.schedule();
+}
 
 async function load() {
   const settings = await getSettings();
@@ -26,6 +165,26 @@ async function load() {
     const pct = Math.round((settings.weights[k] || 0) * 100);
     $("w-" + k).value = pct;
     $("w-" + k + "-val").textContent = pct + "%";
+  });
+  syncScorePresetHighlight();
+
+  // Keyword & topic filters
+  if ($("blockedKeywords")) {
+    $("blockedKeywords").value = (settings.blockedKeywords || []).join(", ");
+  }
+  if ($("blockedTopics")) {
+    $("blockedTopics").value = (settings.blockedTopics || []).join(", ");
+    syncTopicChips();
+  }
+
+  // SponsorBlock auto-skip categories
+  const activeCats = new Set(
+    Array.isArray(settings.autoSkipCategories)
+      ? settings.autoSkipCategories
+      : DEFAULT_SETTINGS.autoSkipCategories
+  );
+  document.querySelectorAll("#autoSkipCategoriesGrid input[data-skip-cat]").forEach((cb) => {
+    cb.checked = activeCats.has(cb.dataset.skipCat);
   });
 
   thresholdKeys.forEach((k) => {
@@ -101,6 +260,7 @@ function bindLiveLabels() {
   weightKeys.forEach((k) => {
     $("w-" + k).addEventListener("input", (e) => {
       $("w-" + k + "-val").textContent = e.target.value + "%";
+      syncScorePresetHighlight();
     });
   });
   thresholdKeys.forEach((k) => {
@@ -181,6 +341,17 @@ function collectSettings(base) {
   }
 
   settings.hideBelowScore = parseInt($("hideBelowScore").value, 10);
+
+  if ($("blockedKeywords")) {
+    settings.blockedKeywords = parseListField($("blockedKeywords").value, 100, 80);
+  }
+  if ($("blockedTopics")) {
+    settings.blockedTopics = parseListField($("blockedTopics").value, 50, 64);
+  }
+  const catBoxes = document.querySelectorAll("#autoSkipCategoriesGrid input[data-skip-cat]");
+  if (catBoxes.length > 0) {
+    settings.autoSkipCategories = [...catBoxes].filter((cb) => cb.checked).map((cb) => cb.dataset.skipCat);
+  }
 
   // Valley speed rates — sanitize both to a sensible playbackRate range.
   if ($("valleyAutoSpeedRate")) {
@@ -1340,6 +1511,7 @@ function loadThemeTab(settings) {
 document.addEventListener("DOMContentLoaded", () => {
   initThemeToggle();
   initTabs();
+  initPhase3Controls();
   bindLiveLabels();
   initChannelsCard();
   // Upgrade native color inputs into the curated picker. Subtitle: text/bg/edge.

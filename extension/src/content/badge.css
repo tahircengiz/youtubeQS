@@ -166,8 +166,59 @@
 /* ===== Hide-filter ===== */
 .yqs-card-hidden,
 .yqs-card-watched-hidden,
-.yqs-card-channel-blocked {
+.yqs-card-channel-blocked,
+.yqs-card-keyword-blocked {
   display: none !important;
+}
+
+/* ===== Toast notification (SponsorBlock undo + keyboard shortcuts) ===== */
+.yqs-toast {
+  z-index: 9999;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(20, 20, 24, 0.92);
+  color: #f5f5f7;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Roboto", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  pointer-events: auto;
+  user-select: none;
+}
+
+.yqs-toast-player {
+  position: absolute;
+  left: 16px;
+  bottom: 64px;
+}
+
+.yqs-toast-fixed {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+}
+
+.yqs-toast-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.yqs-toast-btn:hover {
+  background: rgba(255, 255, 255, 0.26);
 }
 
 .yqs-card-partial-watched {

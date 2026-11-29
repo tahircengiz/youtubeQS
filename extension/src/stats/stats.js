@@ -1,5 +1,6 @@
 import { STORAGE_KEYS, DEFAULT_THRESHOLDS, DAILY_QUOTA_LIMIT, MESSAGES, ALL_CACHE_STORAGE_KEYS, mergeCacheBuckets } from "../shared/constants.js";
 import { getSettings } from "../shared/storage.js";
+import { formatSavedDuration, normalizeTimeSaved, monthKey } from "../background/time-saved.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -63,14 +64,32 @@ async function loadQuota() {
   return { used: stored.used || 0, limit: DAILY_QUOTA_LIMIT, date: stored.date };
 }
 
+async function loadTimeSaved() {
+  try {
+    const resp = await chrome.runtime.sendMessage({ type: MESSAGES.GET_TIME_SAVED });
+    if (resp && resp.ok && resp.stats) return resp.stats;
+  } catch {}
+  const { [STORAGE_KEYS.timeSaved]: stored } = await chrome.storage.local.get(STORAGE_KEYS.timeSaved);
+  const state = normalizeTimeSaved(stored);
+  const mk = monthKey();
+  const thisMonth = state.byMonth[mk] || { sponsorSec: 0, valleySec: 0 };
+  return {
+    ...state,
+    totalSec: Math.round(state.sponsorSec + state.valleySec),
+    thisMonthKey: mk,
+    thisMonthSec: Math.round(thisMonth.sponsorSec + thisMonth.valleySec),
+  };
+}
+
 async function loadAll() {
-  const [{ [STORAGE_KEYS.channelIndex]: idx }, rawCache, quota, settings] = await Promise.all([
+  const [{ [STORAGE_KEYS.channelIndex]: idx }, rawCache, quota, timeSaved, settings] = await Promise.all([
     chrome.storage.local.get(STORAGE_KEYS.channelIndex),
     chrome.storage.local.get(ALL_CACHE_STORAGE_KEYS),
     loadQuota(),
+    loadTimeSaved(),
     getSettings(),
   ]);
-  return { idx: idx || {}, cache: mergeCacheBuckets(rawCache), quota: quota || {}, settings };
+  return { idx: idx || {}, cache: mergeCacheBuckets(rawCache), quota: quota || {}, timeSaved, settings };
 }
 
 function computeChannelStats(idx) {
@@ -369,9 +388,26 @@ function renderQuotaStats(quota) {
   `;
 }
 
+function renderTimeSaved(ts) {
+  if (!$("kpiSavedTotal")) return;
+  const totalSec = ts?.totalSec || 0;
+  const monthSec = ts?.thisMonthSec || 0;
+  const sponsorSec = Math.round(ts?.sponsorSec || 0);
+  const sponsorCount = ts?.sponsorCount || 0;
+  const valleySec = Math.round(ts?.valleySec || 0);
+  const valleyCount = ts?.valleyCount || 0;
+  $("kpiSavedTotal").textContent = formatSavedDuration(totalSec);
+  $("kpiSavedMonth").textContent = formatSavedDuration(monthSec);
+  $("kpiSavedMonthLabel").textContent = ts?.thisMonthKey ? `Bu ay (${ts.thisMonthKey})` : "Bu ay";
+  $("kpiSavedSponsor").textContent = formatSavedDuration(sponsorSec);
+  $("kpiSavedSponsorLabel").textContent = `SponsorBlock (${sponsorCount.toLocaleString("tr-TR")} atlama)`;
+  $("kpiSavedValley").textContent = formatSavedDuration(valleySec);
+  $("kpiSavedValleyLabel").textContent = `Valley hız (${valleyCount.toLocaleString("tr-TR")} bölüm)`;
+}
+
 async function refresh() {
   try {
-    const { idx, cache, quota, settings } = await loadAll();
+    const { idx, cache, quota, timeSaved, settings } = await loadAll();
     if (settings.themeMode && ["light", "dark", "auto"].includes(settings.themeMode)) {
       document.documentElement.setAttribute("data-theme", settings.themeMode);
       try { localStorage.setItem("yqs:options:theme", settings.themeMode); } catch {}
@@ -379,6 +415,7 @@ async function refresh() {
     const thresholds = settings.thresholds || DEFAULT_THRESHOLDS;
     const { channels, allScores, allEntries } = computeChannelStats(idx);
     renderKPIs(allScores, channels);
+    renderTimeSaved(timeSaved);
     renderHistogram(allScores, thresholds);
     renderConfidencePie(allEntries);
     renderPenaltyList(allEntries);

@@ -27,6 +27,8 @@ const H = {
   listeners: [],                                  // storage.onChanged listeners
   dearrowThumbs: false,                           // scores carry a DeArrow thumbnail
   forceError: null,                               // when set, SCORE_REQUEST returns { error: forceError }
+  cardTitles: {},                                 // optional per-videoId title overrides
+  cardTopics: {},                                 // optional per-videoId topic URL overrides
 };
 const WATCH_ID = "watchvid0001";
 const CHANNEL = "UCharness000000000000001";
@@ -41,7 +43,14 @@ function respond(msg) {
       }
       scores[id] = id === WATCH_ID
         ? { unscorable: "INSUFFICIENT_DATA", channelId: CHANNEL }
-        : { score: 80, tier: "green", confidenceTier: "high", channelId: CHANNEL };
+        : {
+          score: 80,
+          tier: "green",
+          confidenceTier: "high",
+          channelId: CHANNEL,
+          title: H.cardTitles[id] || `Harness Video ${id}`,
+          videoTopics: H.cardTopics[id] || [],
+        };
       if (H.dearrowThumbs && id !== WATCH_ID) {
         scores[id].details = { dearrow: { hasData: true, alternativeThumbnail: { timestamp: 12.5, votes: 3 } } };
       }
@@ -468,6 +477,49 @@ async function run() {
   check("errors: updating apiKey retries error badges and renders scores",
     statesAfterKey.length === 2 && statesAfterKey.every((s) => s === "data"),
     JSON.stringify(statesAfterKey));
+
+  // ---- Keyword & topic blocker ----
+  goTo("/");
+  putCards(2);
+  const kwLinks = [...document.querySelectorAll("#cards a")];
+  const kwId1 = new URL(kwLinks[0].href).searchParams.get("v");
+  const kwId2 = new URL(kwLinks[1].href).searchParams.get("v");
+  H.cardTitles[kwId1] = "Büyük SPOİLER İncelemesi";
+  H.cardTitles[kwId2] = "Temiz Bilim Videosu";
+  H.cardTopics[kwId2] = ["https://en.wikipedia.org/wiki/Politics"];
+  changeSettings({ blockedKeywords: ["spoiler"], blockedTopics: [] });
+  await sleep(SCAN_WAIT);
+  const kwCards = [...document.querySelectorAll("#cards ytd-rich-item-renderer")];
+  check("filter: blockedKeywords hides only matching title card",
+    kwCards[0].classList.contains("yqs-card-keyword-blocked")
+      && !kwCards[1].classList.contains("yqs-card-keyword-blocked"));
+
+  changeSettings({ blockedKeywords: [], blockedTopics: ["Politics"] });
+  await sleep(SCAN_WAIT);
+  check("filter: blockedTopics hides matching topic card and restores previous card",
+    !kwCards[0].classList.contains("yqs-card-keyword-blocked")
+      && kwCards[1].classList.contains("yqs-card-keyword-blocked"));
+
+  changeSettings({ blockedKeywords: [], blockedTopics: [] });
+  await sleep(SCAN_WAIT);
+  check("filter: clearing keyword/topic filters restores all cards",
+    !kwCards[0].classList.contains("yqs-card-keyword-blocked")
+      && !kwCards[1].classList.contains("yqs-card-keyword-blocked"));
+
+  // ---- Keyboard shortcut Alt+Q toggles low-score filter & ignores inputs ----
+  changeSettings({ keyboardShortcutsEnabled: true, hideFilterEnabled: false });
+  await sleep(100);
+  const inp = document.createElement("input");
+  document.body.appendChild(inp);
+  inp.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyQ", altKey: true, bubbles: true }));
+  await sleep(50);
+  check("shortcuts: Alt+Q inside <input> is ignored", !document.querySelector(".yqs-toast"));
+  inp.remove();
+
+  document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyQ", altKey: true, bubbles: true }));
+  await sleep(50);
+  const toastText = document.querySelector(".yqs-toast")?.textContent || "";
+  check("shortcuts: Alt+Q toggles filter and shows toast", toastText.includes("AÇIK"), toastText);
 }
 
 run()
