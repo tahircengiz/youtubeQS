@@ -162,13 +162,6 @@ youtubeQS/
     └── settings.local.json     # (gitignore — kişisel)
 ```
 
-## Tasarım notları
-
-- **Manifest V3** + **Vanilla JS** — bundler yok, build adımı yok
-- Content script self-contained (statik import yok, MV3 kısıtı); konfigürasyonu service worker'dan mesajla alır
-- Service worker ve options/popup ES module kullanır
-- API key kullanıcının kendi anahtarı; eklenti içine gömülmez (Google ToS)
-
 ## Skor algoritması
 
 7 faktörden oluşan ağırlıklı kompozit skor. Her faktör log-normalize edilip 0-100 aralığına çekilir, ağırlıklı ortalama alınır, sonra penalti çıkarılır.
