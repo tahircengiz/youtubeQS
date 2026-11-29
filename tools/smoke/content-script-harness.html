@@ -273,6 +273,72 @@ async function run() {
   document.dispatchEvent(new Event("yt-navigate-finish"));
   await sleep(SCAN_WAIT);
   check("spa: the search page gets badges after yt-navigate-finish", badgeCount() === 2, `${badgeCount()} badges`);
+
+  // ---- Master switch (popup "Eklenti etkin", options "Eklenti açık") ----
+  // Off: the extension leaves YouTube as it is. On again: everything comes
+  // back without a reload.
+  const palette = () => !!document.getElementById("yqs-yt-palette-override");
+  const panels = () => document.querySelectorAll(".yqs-watch-panel").length;
+  const playerTools = () => document.querySelectorAll(
+    ".yqs-autoskip-btn, .yqs-valleyspeed-btn, .yqs-subtitle-btn, .yqs-seek-btn, .yqs-subtitle").length;
+  goTo("/");
+  changeSettings({ showOnHome: true, dimWatched: true, hideWatched: false,
+    applyPaletteOnYouTube: true, ytPalette: "dracula" });
+  changeLists({ blockedChannels: [CHANNEL], favoriteChannels: [] });
+  putCards(3, [46, 0, 100]);
+  await sleep(SCAN_WAIT);
+  check("master: on shows badges, filters cards and paints the palette",
+    badgeCount() === 3 && dimmed() === 2 && blockedCards() === 3 && palette(),
+    `${badgeCount()} badges, ${dimmed()} dimmed, ${blockedCards()} blocked, palette=${palette()}`);
+
+  const offFrom = H.messages.length;
+  const newScoreRequests = (from) => H.messages.slice(from).filter((m) => m.type === "SCORE_REQUEST").length;
+  changeSettings({ enabled: false });
+  await sleep(SCAN_WAIT);
+  check("master: off removes badges, card classes and the palette",
+    badgeCount() === 0 && dimmed() === 0 && blockedCards() === 0 && !palette(),
+    `${badgeCount()} badges, ${dimmed()} dimmed, ${blockedCards()} blocked, palette=${palette()}`);
+  putCards(3, [46, 0, 100]);
+  await sleep(SCAN_WAIT);
+  check("master: off leaves new cards alone",
+    badgeCount() === 0 && dimmed() === 0 && blockedCards() === 0,
+    `${badgeCount()} badges, ${dimmed()} dimmed, ${blockedCards()} blocked`);
+
+  // Sidebar badges and seek buttons off, so the switch itself is the only
+  // change on the page: nothing else would start a scan.
+  changeSettings({ showOnSidebar: false, seekButtonsEnabled: false });
+  goTo("/watch?v=" + WATCH_ID);
+  document.getElementById("watch").innerHTML =
+    '<ytd-watch-metadata><div id="title"><h1>Harness video</h1></div></ytd-watch-metadata>'
+    + '<div id="movie_player"><div class="ytp-right-controls"></div></div>';
+  putCards(2);
+  await sleep(SCAN_WAIT);
+  check("master: off adds no watch panel or player tools",
+    panels() === 0 && playerTools() === 0, `${panels()} panels, ${playerTools()} player tools`);
+  check("master: off sends no score request", newScoreRequests(offFrom) === 0,
+    `${newScoreRequests(offFrom)} new`);
+
+  const onFrom = H.messages.length;
+  changeSettings({ enabled: true });
+  await sleep(SCAN_WAIT);
+  check("master: on again restores the panel and player buttons",
+    panels() === 1 && playerTools() === 3 && palette(),
+    `${panels()} panels, ${playerTools()} player tools, palette=${palette()}`);
+  check("master: on again requests the watch video score",
+    H.messages.slice(onFrom).some((m) => m.type === "SCORE_REQUEST" && m.videoIds.includes(WATCH_ID)));
+
+  changeSettings({ seekButtonsEnabled: true, subtitleEnabled: true });
+  await sleep(SCAN_WAIT);
+  check("master: seek buttons and subtitle overlay shown while on", playerTools() === 6,
+    `${playerTools()} player tools`);
+  changeSettings({ enabled: false });
+  await sleep(SCAN_WAIT);
+  check("master: off on the watch page removes the panel and player tools",
+    panels() === 0 && playerTools() === 0 && !palette(),
+    `${panels()} panels, ${playerTools()} player tools, palette=${palette()}`);
+
+  changeSettings({ enabled: true, subtitleEnabled: false, applyPaletteOnYouTube: false, showOnSidebar: true });
+  changeLists({ blockedChannels: [], favoriteChannels: [] });
 }
 
 run()
