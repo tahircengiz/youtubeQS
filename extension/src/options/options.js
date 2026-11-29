@@ -1,9 +1,10 @@
 import { getSettings, saveSettings } from "../shared/storage.js";
 import { saveChannelLists, getChannelLists, updateChannelList, isChannelListKey } from "../shared/channel-lists.js";
-import { DEFAULT_SETTINGS, MESSAGES, DAILY_QUOTA_LIMIT, STORAGE_KEYS } from "../shared/constants.js";
+import { DEFAULT_SETTINGS, MESSAGES, DAILY_QUOTA_LIMIT, STORAGE_KEYS, ALL_CACHE_STORAGE_KEYS, mergeCacheBuckets } from "../shared/constants.js";
 import { PRESETS, PRESET_ORDER, ACCENT_NAMES, DEFAULT_CUSTOM_COLORS } from "../shared/themes.js";
 import { buildChannelRows } from "./channel-rows.js";
 import { createAutosave, mergeChanged } from "./autosave.js";
+import { sanitizeImportedSettings } from "../shared/sanitize-settings.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -359,6 +360,9 @@ async function reloadForm() {
   });
   updateSubtitlePreview();
   const settings = await getSettings();
+  if (settings.themeMode && THEME_VALUES.includes(settings.themeMode) && settings.themeMode !== getStoredTheme()) {
+    applyTheme(settings.themeMode);
+  }
   loadThemeTab(settings);
   autosave.reset(settings);
 }
@@ -513,25 +517,14 @@ async function onImportFileChosen(event) {
     }
     // Write a waiting form change first so it cannot land after the import.
     await autosave.flush();
-    // Merge with defaults so missing keys fill in from defaults.
+    // Sanitize imported values and merge with current + defaults.
     const current = await getSettings();
-    const next = {
-      ...DEFAULT_SETTINGS,
-      ...current,
-      ...data.settings,
-      weights: { ...DEFAULT_SETTINGS.weights, ...(data.settings.weights || {}) },
-      thresholds: { ...DEFAULT_SETTINGS.thresholds, ...(data.settings.thresholds || {}) },
-    };
-    // If the export didn't include apiKey, keep the current one.
-    if (data.settings.apiKey === undefined) next.apiKey = current.apiKey;
+    const { settings: next, channelLists } = sanitizeImportedSettings(data.settings, current);
 
     await saveSettings(next);
     // saveSettings leaves the channel lists out; store the file's lists (a
     // list the file does not carry keeps its current value).
-    await saveChannelLists({
-      blockedChannels: data.settings.blockedChannels,
-      favoriteChannels: data.settings.favoriteChannels,
-    });
+    await saveChannelLists(channelLists);
     await reloadForm();
     ioStatus(`✓ İçeri aktarıldı (${data._exportedAt ? "kaynak tarih: " + new Date(data._exportedAt).toLocaleString() : "tarihsiz"})`, "ok");
   } catch (err) {
@@ -695,12 +688,12 @@ async function refreshChannelLists() {
   try {
     const [lists, local] = await Promise.all([
       getChannelLists(),
-      chrome.storage.local.get([STORAGE_KEYS.channelIndex, STORAGE_KEYS.cache]),
+      chrome.storage.local.get([STORAGE_KEYS.channelIndex, ...ALL_CACHE_STORAGE_KEYS]),
     ]);
     if (token !== channelRefreshToken) return;
     channelState.lists = lists;
     channelState.index = local[STORAGE_KEYS.channelIndex] || {};
-    channelState.cache = local[STORAGE_KEYS.cache] || {};
+    channelState.cache = mergeCacheBuckets(local);
     renderChannelLists();
   } catch (err) {
     channelStatus("Kanal listeleri okunamadı: " + err.message, "err");
@@ -1112,80 +1105,13 @@ function initTabs() {
 }
 
 // ===== Subtitle live preview =====
-// Mirrors the inline-style logic used by content-script.js when rendering the
-// real subtitle overlay. Reads form values, applies them to the preview text
-// element so the user sees instant feedback without going to YouTube.
-
-const PREVIEW_FONT_STACKS = {
-  system: "-apple-system, BlinkMacSystemFont, 'Segoe UI Variable', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
-  sans: "'Inter', 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
-  humanist: "Lato, 'Avenir Next', Avenir, 'Segoe UI', 'Trebuchet MS', Verdana, sans-serif",
-  neogrotesque: "'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif",
-  serif: "Georgia, Cambria, 'Iowan Old Style', 'Times New Roman', Times, serif",
-  mono: "'JetBrains Mono', 'Cascadia Mono', 'SF Mono', Consolas, Menlo, 'Courier New', monospace",
-  condensed: "'Arial Narrow', 'Roboto Condensed', 'Liberation Sans Narrow', Tahoma, sans-serif",
-  rounded: "'SF Pro Rounded', ui-rounded, Quicksand, Nunito, Comfortaa, 'Segoe UI', sans-serif",
-  accessible: "'Atkinson Hyperlegible', Verdana, 'DejaVu Sans', Tahoma, Geneva, sans-serif",
-};
-
-function hexToRgba(hex, alpha) {
-  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
-  if (!m) return `rgba(0, 0, 0, ${alpha})`;
-  return `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${alpha})`;
-}
-
-// Mirrors content-script.js's computeSubtitleEdgeCSS so the live preview
-// matches the actual on-YouTube rendering exactly.
-function computeEdgeCSS(type, color, size) {
-  const c = /^#[0-9a-f]{6}$/i.test(color) ? color : "#000000";
-  const s = Math.max(0, Math.min(8, Number(size) || 2));
-  switch (type) {
-    case "none": return "none";
-    case "thin-outline": {
-      const o = Math.max(1, Math.round(s * 0.6));
-      return [
-        `${o}px 0 0 ${c}`, `-${o}px 0 0 ${c}`,
-        `0 ${o}px 0 ${c}`, `0 -${o}px 0 ${c}`,
-        `${o}px ${o}px 0 ${c}`, `-${o}px -${o}px 0 ${c}`,
-        `${o}px -${o}px 0 ${c}`, `-${o}px ${o}px 0 ${c}`,
-      ].join(", ");
-    }
-    case "thick-outline": {
-      const o = Math.max(1, Math.round(s));
-      const sh = [];
-      for (let r = 1; r <= o; r++) {
-        sh.push(
-          `${r}px 0 0 ${c}`, `-${r}px 0 0 ${c}`,
-          `0 ${r}px 0 ${c}`, `0 -${r}px 0 ${c}`,
-          `${r}px ${r}px 0 ${c}`, `-${r}px -${r}px 0 ${c}`,
-          `${r}px -${r}px 0 ${c}`, `-${r}px ${r}px 0 ${c}`,
-        );
-      }
-      return sh.join(", ");
-    }
-    case "drop-shadow": {
-      const o = Math.max(1, Math.round(s));
-      return `${o}px ${o}px ${Math.round(o * 1.5)}px ${c}, 0 0 ${o * 2}px ${hexToRgba(c, 0.5)}`;
-    }
-    case "glow": {
-      const o = Math.max(2, s * 2);
-      return `0 0 ${o}px ${c}, 0 0 ${o * 2}px ${c}, 0 0 ${o * 3}px ${hexToRgba(c, 0.6)}`;
-    }
-    case "dual-shadow": {
-      const o = Math.max(1, Math.round(s));
-      return `${o}px ${o}px 0 ${c}, ${o * 2}px ${o * 2}px ${o}px ${hexToRgba(c, 0.5)}`;
-    }
-    case "engraved": {
-      const o = Math.max(1, Math.round(s * 0.5));
-      return `0 -${o}px 0 rgba(255,255,255,0.40), 0 ${o}px 0 ${c}`;
-    }
-    default: return "none";
-  }
-}
+// Reuses the shared subtitle-style.js helper (loaded via <script> in
+// options.html) so the live preview matches YouTube's overlay 1:1.
 
 function updateSubtitlePreview() {
   const el = $("subtitlePreviewText");
-  if (!el) return;
+  if (!el || !globalThis.yqsSubtitleStyle) return;
+  const { SUBTITLE_FONT_STACKS, computeSubtitleEdgeCSS, applySubtitleBackground } = globalThis.yqsSubtitleStyle;
   const family = $("subtitleFontFamily")?.value || "system";
   const weight = $("subtitleFontWeight")?.value || "600";
   const size = Number($("subtitleFontSize")?.value || 24);
@@ -1199,66 +1125,12 @@ function updateSubtitlePreview() {
   const maxW = Math.max(30, Math.min(100, Number($("subtitleMaxWidth")?.value || 84)));
 
   el.style.maxWidth = maxW + "%";
-  el.style.fontFamily = PREVIEW_FONT_STACKS[family] || PREVIEW_FONT_STACKS.system;
+  el.style.fontFamily = SUBTITLE_FONT_STACKS[family] || SUBTITLE_FONT_STACKS.system;
   el.style.fontWeight = weight;
   el.style.fontSize = size + "px";
   el.style.color = textColor;
-  el.style.textShadow = computeEdgeCSS(edgeType, edgeColor, edgeSize);
-  applyPreviewBackground(el, style, bgColor, bgOpacity);
-}
-
-// Mirror of content-script's applySubtitleBackground so what user sees in the
-// options preview is what they'll see on YouTube.
-function applyPreviewBackground(el, style, bgColor, bgOp) {
-  el.style.background = "transparent";
-  el.style.padding = "0";
-  el.style.borderRadius = "0";
-  el.style.border = "0";
-  el.style.boxShadow = "none";
-  el.style.backdropFilter = "none";
-  el.style.webkitBackdropFilter = "none";
-  switch (style) {
-    case "line":
-      return;
-    case "pill":
-      el.style.background = hexToRgba(bgColor, bgOp);
-      el.style.padding = "4px 14px";
-      el.style.borderRadius = "999px";
-      return;
-    case "glass": {
-      const cap = Math.min(0.5, bgOp);
-      el.style.background = hexToRgba(bgColor, cap);
-      el.style.padding = "8px 16px";
-      el.style.borderRadius = "12px";
-      el.style.backdropFilter = "blur(14px) saturate(180%)";
-      el.style.webkitBackdropFilter = "blur(14px) saturate(180%)";
-      el.style.border = `1px solid ${hexToRgba(bgColor, Math.min(0.35, bgOp + 0.1))}`;
-      return;
-    }
-    case "gradient":
-      el.style.background = `linear-gradient(180deg, ${hexToRgba(bgColor, bgOp)} 0%, ${hexToRgba(bgColor, bgOp * 0.6)} 100%)`;
-      el.style.padding = "8px 18px";
-      el.style.borderRadius = "8px";
-      return;
-    case "outlined":
-      el.style.padding = "5px 12px";
-      el.style.borderRadius = "6px";
-      el.style.border = `2px solid ${hexToRgba(bgColor, Math.max(0.4, bgOp))}`;
-      return;
-    case "floor-shadow": {
-      const op = Math.max(0.5, bgOp);
-      el.style.padding = "4px 12px";
-      el.style.borderRadius = "8px";
-      el.style.boxShadow = `0 8px 24px 6px ${hexToRgba(bgColor, op * 0.8)}, 0 0 32px 8px ${hexToRgba(bgColor, op * 0.5)}`;
-      return;
-    }
-    case "box":
-    default:
-      el.style.background = hexToRgba(bgColor, bgOp);
-      el.style.padding = "6px 12px";
-      el.style.borderRadius = "6px";
-      return;
-  }
+  el.style.textShadow = computeSubtitleEdgeCSS(edgeType, edgeColor, edgeSize);
+  applySubtitleBackground(el, style, bgColor, bgOpacity);
 }
 
 function bindSubtitlePreview() {

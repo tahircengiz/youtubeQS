@@ -1,4 +1,4 @@
-import { STORAGE_KEYS, DEFAULT_THRESHOLDS } from "../shared/constants.js";
+import { STORAGE_KEYS, DEFAULT_THRESHOLDS, DAILY_QUOTA_LIMIT, MESSAGES, ALL_CACHE_STORAGE_KEYS, mergeCacheBuckets } from "../shared/constants.js";
 import { getSettings } from "../shared/storage.js";
 
 const $ = (id) => document.getElementById(id);
@@ -39,14 +39,38 @@ function formatBytes(n) {
   return `${(n / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function getPacificDateKey(date = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Los_Angeles",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+async function loadQuota() {
+  try {
+    const resp = await chrome.runtime.sendMessage({ type: MESSAGES.GET_QUOTA });
+    if (resp && resp.ok) {
+      return { used: resp.used || 0, limit: resp.limit || DAILY_QUOTA_LIMIT, date: resp.date || getPacificDateKey() };
+    }
+  } catch {}
+  const { [STORAGE_KEYS.quota]: stored } = await chrome.storage.local.get(STORAGE_KEYS.quota);
+  const today = getPacificDateKey();
+  if (!stored || stored.date !== today) {
+    return { used: 0, limit: DAILY_QUOTA_LIMIT, date: today };
+  }
+  return { used: stored.used || 0, limit: DAILY_QUOTA_LIMIT, date: stored.date };
+}
+
 async function loadAll() {
-  const [{ [STORAGE_KEYS.channelIndex]: idx }, { [STORAGE_KEYS.cache]: cache }, { [STORAGE_KEYS.quota]: quota }] = await Promise.all([
+  const [{ [STORAGE_KEYS.channelIndex]: idx }, rawCache, quota, settings] = await Promise.all([
     chrome.storage.local.get(STORAGE_KEYS.channelIndex),
-    chrome.storage.local.get(STORAGE_KEYS.cache),
-    chrome.storage.local.get(STORAGE_KEYS.quota),
+    chrome.storage.local.get(ALL_CACHE_STORAGE_KEYS),
+    loadQuota(),
+    getSettings(),
   ]);
-  const settings = await getSettings();
-  return { idx: idx || {}, cache: cache || {}, quota: quota || {}, settings };
+  return { idx: idx || {}, cache: mergeCacheBuckets(rawCache), quota: quota || {}, settings };
 }
 
 function computeChannelStats(idx) {
@@ -213,6 +237,7 @@ function renderConfidencePie(entries) {
     if (t === "high" || t === "medium" || t === "low") counts[t]++;
     else counts.unknown++;
   }
+  const isEmpty = entries.length === 0;
   const total = entries.length || 1;
   // Conic-gradient pie chart — pure CSS, no library.
   const order = ["high", "medium", "low", "unknown"];
@@ -225,8 +250,8 @@ function renderConfidencePie(entries) {
     return seg;
   }).join(", ");
   const pie = $("confPie");
-  pie.style.background = `conic-gradient(${stops})`;
-  pie.dataset.empty = total === 0 ? "true" : "false";
+  pie.style.background = isEmpty ? "" : `conic-gradient(${stops})`;
+  pie.dataset.empty = isEmpty ? "true" : "false";
 
   $("confLegend").innerHTML = order.map((k) => {
     const labels = { high: "Yüksek güven", medium: "Orta güven", low: "Düşük güven", unknown: "Bilinmiyor" };
@@ -332,10 +357,10 @@ function renderCacheStats(cache) {
 
 function renderQuotaStats(quota) {
   const used = quota?.used || 0;
-  const limit = quota?.limit || 10000;
+  const limit = quota?.limit || DAILY_QUOTA_LIMIT;
   const remaining = Math.max(0, limit - used);
   const pct = Math.round((used / limit) * 100);
-  const day = quota?.day || "—";
+  const day = quota?.date || "—";
   $("quotaStats").innerHTML = `
     <div class="cache-item"><strong>${used.toLocaleString("tr-TR")} / ${limit.toLocaleString("tr-TR")}</strong> <span class="kind">bugün kullanılan</span></div>
     <div class="cache-item"><strong>${remaining.toLocaleString("tr-TR")}</strong> <span class="kind">kalan</span></div>
@@ -347,6 +372,10 @@ function renderQuotaStats(quota) {
 async function refresh() {
   try {
     const { idx, cache, quota, settings } = await loadAll();
+    if (settings.themeMode && ["light", "dark", "auto"].includes(settings.themeMode)) {
+      document.documentElement.setAttribute("data-theme", settings.themeMode);
+      try { localStorage.setItem("yqs:options:theme", settings.themeMode); } catch {}
+    }
     const thresholds = settings.thresholds || DEFAULT_THRESHOLDS;
     const { channels, allScores, allEntries } = computeChannelStats(idx);
     renderKPIs(allScores, channels);

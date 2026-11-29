@@ -1,31 +1,19 @@
 import { computeDescriptionQualityScore as _computeDescriptionQualityScore } from "./description-quality.js";
+import { piecewiseLinear } from "./utils.js";
 
 function clamp(x, min, max) {
   if (isNaN(x)) return min;
   return Math.max(min, Math.min(max, x));
 }
 
-function piecewiseLinear(value, points) {
-  if (value <= points[0][0]) return points[0][1];
-  if (value >= points[points.length - 1][0]) return points[points.length - 1][1];
-  for (let i = 0; i < points.length - 1; i++) {
-    const [x0, y0] = points[i];
-    const [x1, y1] = points[i + 1];
-    if (value >= x0 && value <= x1) {
-      const t = (value - x0) / (x1 - x0);
-      return y0 + t * (y1 - y0);
-    }
-  }
-  return points[points.length - 1][1];
-}
-
-function parseDurationSeconds(iso) {
+export function parseDurationSeconds(iso) {
   if (!iso || typeof iso !== "string") return null;
-  const m = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
-  if (!m) return null;
-  return (parseInt(m[1] || 0, 10) * 3600)
-       + (parseInt(m[2] || 0, 10) * 60)
-       + (parseInt(m[3] || 0, 10));
+  const m = iso.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
+  if (!m || (!m[1] && !m[2] && !m[3] && !m[4])) return null;
+  return (parseInt(m[1] || 0, 10) * 86400)
+       + (parseInt(m[2] || 0, 10) * 3600)
+       + (parseInt(m[3] || 0, 10) * 60)
+       + parseInt(m[4] || 0, 10);
 }
 
 const MUSIC_CATEGORY_ID = "10";
@@ -49,7 +37,7 @@ function categoryAdjustedWeights(weights, categoryId) {
 }
 
 function computeEngagementScore(video) {
-  if (video.viewCount < 100) return null;
+  if (video.viewCount < 100 || video.likeCount === null || video.likeCount === undefined) return null;
   const rate = video.likeCount / video.viewCount;
   const score = piecewiseLinear(rate, [
     [0, 0],
@@ -65,6 +53,7 @@ function computeEngagementScore(video) {
 
 function computeSentimentScore(video, dislikeCount) {
   if (dislikeCount === null || dislikeCount === undefined) return null;
+  if (video.likeCount === null || video.likeCount === undefined) return null;
   const total = video.likeCount + dislikeCount;
   if (total < 10) return null;
   const ratio = video.likeCount / total;
@@ -81,7 +70,7 @@ function computeSentimentScore(video, dislikeCount) {
 }
 
 function computeDiscussionScore(video) {
-  if (video.viewCount < 100 || video.commentCount === undefined) return null;
+  if (video.viewCount < 100 || video.commentCount === null || video.commentCount === undefined) return null;
   const rate = video.commentCount / video.viewCount;
   const score = piecewiseLinear(rate, [
     [0, 0],
@@ -197,10 +186,14 @@ function computePenalties(video, clickbait, sponsorSummary, dearrowBranding) {
   const reasons = [];
   let penalty = 0;
 
-  const interactions = (video.likeCount || 0) + (video.commentCount || 0);
-  if (video.viewCount > 100000 && interactions / video.viewCount < 0.001) {
-    penalty += 10;
-    reasons.push({ code: "BOT_VIEW_SIGNAL", note: "Yüksek view ama çok düşük etkileşim" });
+  // Skip BOT_VIEW_SIGNAL when likes are hidden (null): missing like counts
+  // would make interactions look artificially close to zero on legitimate videos.
+  if (video.likeCount !== null && video.likeCount !== undefined) {
+    const interactions = video.likeCount + (video.commentCount ?? 0);
+    if (video.viewCount > 100000 && interactions / video.viewCount < 0.001) {
+      penalty += 10;
+      reasons.push({ code: "BOT_VIEW_SIGNAL", note: "Yüksek view ama çok düşük etkileşim" });
+    }
   }
 
   if (clickbait) {

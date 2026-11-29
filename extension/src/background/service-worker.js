@@ -13,7 +13,7 @@ import {
   clearAll as cacheClearAll,
 } from "./cache.js";
 import { getQuota } from "./quota-tracker.js";
-import { computeScore, tierFor } from "./score-calculator.js";
+import { computeScore, tierFor, parseDurationSeconds } from "./score-calculator.js";
 
 chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === "install") {
@@ -90,7 +90,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     case MESSAGES.GET_QUOTA:
       getQuota()
-        .then((q) => sendResponse({ ok: true, used: q.used, limit: q.limit }))
+        .then((q) => sendResponse({ ok: true, used: q.used, limit: q.limit, date: q.date }))
         .catch((err) => sendResponse({ ok: false, error: err.message }));
       return true;
 
@@ -407,13 +407,7 @@ async function handleScoreRequest(videoIds) {
     }
     const dislikeData = dislikes[id];
     const sb = sponsorBlock[id];
-    const durationSecondsForSummary = (() => {
-      const iso = video.duration;
-      if (!iso || typeof iso !== "string") return null;
-      const m = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
-      if (!m) return null;
-      return (parseInt(m[1] || 0, 10) * 3600) + (parseInt(m[2] || 0, 10) * 60) + parseInt(m[3] || 0, 10);
-    })();
+    const durationSecondsForSummary = parseDurationSeconds(video.duration);
     const sponsorSummary = sb ? summarizeSegments(sb, durationSecondsForSummary) : null;
     const clickbait = analyzeClickbait(video);
     const dearrowBranding = summarizeBranding(dearrows[id]);

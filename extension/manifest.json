@@ -5,7 +5,7 @@
   "description": "youtubeQS — herkese açık metriklerle YouTube videolarını puanlayan kalite skoru eklentisi. Renk kodlu badge, kanal analizi, clickbait + SponsorBlock entegrasyonu.",
   "permissions": [
     "storage",
-    "activeTab"
+    "unlimitedStorage"
   ],
   "host_permissions": [
     "https://www.youtube.com/*",
@@ -21,8 +21,23 @@
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/*"],
-      "js": ["src/content/caption-rollup.js", "src/content/content-script.js"],
+      "js": [
+        "src/content/caption-rollup.js",
+        "src/content/content-utils.js",
+        "src/content/palette.js",
+        "src/content/subtitle-style.js",
+        "src/content/content-script.js"
+      ],
       "css": ["src/content/badge.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": [
+        "src/content/heatmap-extractor.js",
+        "src/content/player-bridge.js"
+      ],
+      "world": "MAIN",
       "run_at": "document_idle"
     }
   ],
@@ -40,14 +55,5 @@
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
-  },
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "src/content/heatmap-extractor.js",
-        "src/content/player-bridge.js"
-      ],
-      "matches": ["https://www.youtube.com/*"]
-    }
-  ]
+  }
 }

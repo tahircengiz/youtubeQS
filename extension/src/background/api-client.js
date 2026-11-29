@@ -1,8 +1,10 @@
 import { API_BATCH_SIZE } from "../shared/constants.js";
-import { consumeQuota, hasQuota } from "./quota-tracker.js";
+import { consumeQuota, hasQuota, markQuotaExhausted } from "./quota-tracker.js";
 import { analyzeDescription } from "./description-quality.js";
+import { timeoutSignal } from "./utils.js";
 
 const BASE_URL = "https://www.googleapis.com/youtube/v3";
+const API_TIMEOUT_MS = 8000;
 
 function chunk(arr, size) {
   const out = [];
@@ -17,17 +19,26 @@ async function callApi(endpoint, params, apiKey) {
   }
   url.searchParams.set("key", apiKey);
 
-  const res = await fetch(url.toString());
+  const res = await fetch(url.toString(), { signal: timeoutSignal(API_TIMEOUT_MS) });
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     const err = new Error(`API ${endpoint} ${res.status}: ${body.slice(0, 200)}`);
     err.status = res.status;
+    if (res.status === 403 && /quotaExceeded|dailyLimitExceeded/i.test(body)) {
+      err.code = "QUOTA_EXCEEDED";
+    }
     throw err;
   }
   return res.json();
 }
 
-function parseVideoItem(item) {
+function parseOptionalInt(val) {
+  if (val === null || val === undefined || val === "") return null;
+  const n = parseInt(val, 10);
+  return Number.isFinite(n) ? n : null;
+}
+
+export function parseVideoItem(item) {
   const stats = item.statistics || {};
   const snippet = item.snippet || {};
   const details = item.contentDetails || {};
@@ -50,8 +61,11 @@ function parseVideoItem(item) {
     duration: details.duration,
     caption: details.caption === "true",
     viewCount: parseInt(stats.viewCount || "0", 10),
-    likeCount: parseInt(stats.likeCount || "0", 10),
-    commentCount: parseInt(stats.commentCount || "0", 10),
+    // YouTube omits likeCount/commentCount when likes are hidden or comments
+    // are disabled (e.g. madeForKids). Keep null so scoring skips the factor
+    // instead of scoring 0 or triggering BOT_VIEW_SIGNAL.
+    likeCount: parseOptionalInt(stats.likeCount),
+    commentCount: parseOptionalInt(stats.commentCount),
     topicCategories: Array.isArray(topics.topicCategories) ? topics.topicCategories : [],
     madeForKids: !!status.madeForKids,
     license: status.license || null,
@@ -91,15 +105,21 @@ export async function fetchVideos(videoIds, apiKey) {
       err.code = "QUOTA_EXCEEDED";
       throw err;
     }
-    const data = await callApi(
-      "videos",
-      {
-        part: "statistics,snippet,contentDetails,topicDetails,status",
-        id: batch.join(","),
-        maxResults: API_BATCH_SIZE,
-      },
-      apiKey
-    );
+    let data;
+    try {
+      data = await callApi(
+        "videos",
+        {
+          part: "statistics,snippet,contentDetails,topicDetails,status",
+          id: batch.join(","),
+          maxResults: API_BATCH_SIZE,
+        },
+        apiKey
+      );
+    } catch (err) {
+      if (err.code === "QUOTA_EXCEEDED") await markQuotaExhausted();
+      throw err;
+    }
     await consumeQuota(1);
     for (const item of data.items || []) {
       result[item.id] = parseVideoItem(item);
@@ -121,15 +141,21 @@ export async function fetchChannels(channelIds, apiKey) {
       err.code = "QUOTA_EXCEEDED";
       throw err;
     }
-    const data = await callApi(
-      "channels",
-      {
-        part: "statistics,snippet,brandingSettings,topicDetails",
-        id: batch.join(","),
-        maxResults: API_BATCH_SIZE,
-      },
-      apiKey
-    );
+    let data;
+    try {
+      data = await callApi(
+        "channels",
+        {
+          part: "statistics,snippet,brandingSettings,topicDetails",
+          id: batch.join(","),
+          maxResults: API_BATCH_SIZE,
+        },
+        apiKey
+      );
+    } catch (err) {
+      if (err.code === "QUOTA_EXCEEDED") await markQuotaExhausted();
+      throw err;
+    }
     await consumeQuota(1);
     for (const item of data.items || []) {
       result[item.id] = parseChannelItem(item);
