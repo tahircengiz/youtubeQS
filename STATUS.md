@@ -48,7 +48,12 @@ düzeltmeleri; v0.5.2 olarak yayınlandı.
   (2026-11-29, Latest)
 - ✔ Master switch (`enabled`; popup "Eklenti etkin", options "Eklenti açık") content script'te de uygulanıyor (K16):
   [#23](https://github.com/tahircengiz/youtubeQS/pull/23) (`1070983`). Önce yazılan harness kontrollerinden 6'sı düzeltmeden
-  önce başarısızdı; yüklü eklentide gerçek YouTube'da henüz denenmedi
+  önce başarısızdı. Yüklü eklentide gerçek YouTube'da ölçüldü (2026-11-29, Mac Chrome, eklenti yenilendikten sonra açılan
+  izleme sayfası; anahtarı kullanıcı popup'tan çevirdi, sayfaya kurulan 250 ms'lik sayaç kaydetti): kapatınca 6 badge,
+  panel, 5 player düğmesi, altyazı overlay'i ve 2 kart sınıfı aynı anda 0'a indi; 8 sn sonra açınca sınıflar, overlay ve
+  ileri/geri sar düğmeleri hemen, badge'ler (7), panel ve 5 düğme 250 ms içinde geri geldi, panel 500 ms içinde skorla
+  doldu; sayfa yenilenmedi. Kapalıyken konsolda skor isteği yok. Palet bu profilde kapalı olduğu için canlıda denenmedi
+  (harness'ta var)
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
 **Testler:** `node --test 'tools/unit/*.test.mjs'` 206/206 · `tools/smoke/smoke-test.html` 356/356 (tarayıcıda) · CI yeşil.
@@ -175,7 +180,6 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 ## Takip (henüz dokunulmadı)
 
 - README'deki smoke sayısı 342, son koşu 347 (`README.md` "Son koşu" satırı).
-- Master switch (K16) yüklü eklentide denenmedi: eklentiyi ve YouTube sekmesini yenile, popup'tan kapat ve aç.
 - Master switch kapanınca DeArrow küçük resimleri (`useDeArrowThumbnails`, varsayılanı kapalı) sayfa değişene ya da
   yenilenene kadar DeArrow'unki kalıyor. Geri yükleme, YouTube'un yeniden kullandığı `img`'ye yanlış resim koyabilir.
 - `.claude/launch.json`'daki `smoke` sunucusu `powershell.exe` istiyor; Mac'te `python3 -m http.server` gerekiyor.
