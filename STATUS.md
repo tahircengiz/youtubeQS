@@ -1,6 +1,6 @@
 # youtubeQS durum
 
-**Son güncelleme:** 2026-11-29 · **Sürüm:** v0.5.3 (`81782c4`), GitHub release taslak, yayın onayı bekliyor
+**Son güncelleme:** 2026-11-29 · **Sürüm:** v0.5.3 (`81782c4`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.5.3)
 · **Önceki:** v0.5.2 (`788cd6d`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.5.2); v0.5.3 = v0.5.2 + #23, #24
 
 ## Hedef
@@ -67,8 +67,8 @@ küçük resimlerinin geri yüklenmesi; v0.5.3.
   açıldı ama sekme o sırada arka planda dondurulmuştu: iki değişiklik dönüşte art arda uygulandı, ara durum kayda
   girmedi, sonunda 12/12 DeArrow doğruydu (ara durum harness'ta ölçülü). Ana sayfadaki 36 videonun hiçbirinde DeArrow
   resmi yoktu
-- ◐ v0.5.3: manifest [#25](https://github.com/tahircengiz/youtubeQS/pull/25) (`81782c4`), etiket `v0.5.3`; GitHub release
-  Türkçe notlu taslak ("v0.5.3 — Eklenti anahtarı ve DeArrow küçük resimleri"), yayın kullanıcı onayını bekliyor
+- ✔ v0.5.3: manifest [#25](https://github.com/tahircengiz/youtubeQS/pull/25) (`81782c4`), etiket `v0.5.3`, GitHub release yayında
+  (2026-11-29, Latest)
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
 **Testler:** `node --test 'tools/unit/*.test.mjs'` 206/206 · `tools/smoke/smoke-test.html` 364/364 (tarayıcıda) · CI yeşil.
