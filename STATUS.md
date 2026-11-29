@@ -41,9 +41,11 @@ bunları v0.5.1 olarak yayınlamak.
   [#19](https://github.com/tahircengiz/youtubeQS/pull/19) (`12c415b`); yalnız mock'la denendi
 - ✔ İzleme geçmişi sayfası (`/feed/history`) izlenen-video filtresinden muaf (K14):
   [#20](https://github.com/tahircengiz/youtubeQS/pull/20) (`c97602e`); yalnız content-script harness'ında denendi
+- ✔ "%90+ izlenmişleri gizle" kapatılınca ya da soluk göstermeye geçilince gizlenen kartlar yenilemesiz geri geliyor
+  (K15): [#21](https://github.com/tahircengiz/youtubeQS/pull/21) (`042fe65`); yalnız content-script harness'ında denendi
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
-**Testler:** `node --test 'tools/unit/*.test.mjs'` 206/206 · `tools/smoke/smoke-test.html` 344/344 (tarayıcıda) · CI yeşil.
+**Testler:** `node --test 'tools/unit/*.test.mjs'` 206/206 · `tools/smoke/smoke-test.html` 347/347 (tarayıcıda) · CI yeşil.
 
 ## Gerçek YouTube denemesi (2026-11-29)
 
@@ -119,6 +121,12 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
   `applyWatchedClass` sınıfları temizledikten sonra bu yolda döner; diğer sayfalarda davranış aynı, options ipucu bunu
   söylüyor. Ayrı toggle ya da değişiklik yapmamak yerine kullanıcı bunu seçti: geçmişteki her video izlenmiş, filtre
   orada yalnız sayfayı boşaltıyordu.
+- K15: Ayar değişince (`reapplyAllFiltersOnAll`) izlenen-video sınıfını (gizli ya da soluk) taşıyan her kart, görünür
+  küçük resim linklerinden önce yeniden değerlendirilir; yüzde kartın kendi ilerleme çubuğundan okunur
+  ([#21](https://github.com/tahircengiz/youtubeQS/pull/21)). Gizli kart `display: none` olduğu için linki 0×0 ve
+  `isThumbnailLink` onu hep atlıyordu; viewport'tan uzak soluk kartlar da aynı yoldan güncellenir. `scanCards`,
+  `isThumbnailLink` ve top-3 değişmedi; skor filtresindeki gibi ayrı bir küme tutmak yerine sınıf seçicisi seçildi:
+  sınıf zaten durumu taşıyor, küme ile DOM'un ayrışma riski yok.
 
 ## Açık riskler
 
@@ -136,8 +144,6 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 
 ## Takip (henüz dokunulmadı)
 
-- İzlenen filtresi (ayrı oturumda ele alınıyor): "%90+ gizle" kapatılınca gizlenmiş kartlar sayfa yenilenene kadar
-  gizli kalıyor; tarama (`isThumbnailLink`) `display: none` kartları görmüyor. #20 sırasında harness'ta denendi.
 - Options (düşük öncelik): içe aktarılan JSON'daki `themeMode` (başlıktaki açık/koyu düğmesi) sayfa yeniden açılana kadar
   uygulanmıyor.
 - Fikirler (öncelik sırasıyla): cache'i 10 MB sınırına karşı korumak (`unlimitedStorage`, türe göre ayrı anahtar);
