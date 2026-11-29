@@ -62,6 +62,17 @@ describe("analyzeDescription", () => {
     }
   });
 
+  test("Turkish CTA phrases with İ, capitalized or all caps", () => {
+    for (const text of [
+      "takip edin",
+      "TAKİP EDİN",
+      "BEĞENMEYİ UNUTMAYIN",
+      "BEĞENİP PAYLAŞIN",
+    ]) {
+      assert.equal(analyzeDescription(text).ctaMentions, 1, text);
+    }
+  });
+
   test("each pattern counts once, however often it appears", () => {
     const r = analyzeDescription("subscribe subscribe subscribe");
     assert.equal(r.ctaMentions, 1);
