@@ -310,3 +310,75 @@ describe("createAutosave", () => {
     assert.equal(autosave.hasUnsaved(), true);
   });
 });
+
+// staleKeys: what an outside write (popup, player toolbar, another options
+// tab) changed that the form does not show yet.
+describe("createAutosave staleKeys", () => {
+  // The form shows enabled, score and weights; carried and themeMode are kept
+  // in storage only (carried from the saved state, like subtitlePosition).
+  const stored = (patch = {}) => ({ carried: "x", themeMode: "auto", enabled: true, score: 40, weights: { a: 0.5, b: 0.5 }, ...patch });
+
+  test("a form setting changed elsewhere is stale", () => {
+    const { autosave } = setup();
+    assert.deepEqual(autosave.staleKeys(stored(), stored({ enabled: false, score: 70 })).sort(), ["enabled", "score"]);
+  });
+
+  test("this page's own write is not stale", async () => {
+    const { timers, form, autosave } = setup();
+    form.score = 55;
+    autosave.schedule();
+    await timers.advance(1000);
+    assert.deepEqual(autosave.staleKeys(stored(), stored({ score: 55 })), []);
+  });
+
+  test("a change the form already shows is not stale", () => {
+    const { form, autosave } = setup();
+    form.enabled = false;
+    assert.deepEqual(autosave.staleKeys(stored(), stored({ enabled: false })), []);
+  });
+
+  test("a setting the form does not show is not stale", () => {
+    const { autosave } = setup();
+    assert.deepEqual(autosave.staleKeys(stored(), stored({ carried: "moved" })), []);
+  });
+
+  test("ignored keys are not stale", () => {
+    // Like collectSettings, the snapshot reads themeMode from the page.
+    const autosave = createAutosave({
+      snapshot: (base) => ({ ...base, themeMode: "auto" }),
+      save: async () => {},
+      ignore: ["themeMode"],
+    });
+    autosave.reset({});
+    assert.deepEqual(autosave.staleKeys({ themeMode: "auto" }, { themeMode: "dark" }), []);
+  });
+
+  test("a first write (no old value) compares every key", () => {
+    const { autosave } = setup();
+    assert.deepEqual(autosave.staleKeys(undefined, stored({ enabled: false })), ["enabled"]);
+  });
+
+  test("default keys a write adds to the item are not stale", async () => {
+    // Like ytPaletteCustom: the default is null and the form fills in seed
+    // colors. The first write stores every default key the item lacked.
+    const timers = fakeTimers();
+    const form = { score: 40 };
+    const defaults = { score: 40, custom: null };
+    const autosave = createAutosave({
+      snapshot: (base) => ({ ...defaults, ...base, ...form, custom: base.custom ?? { seed: true } }),
+      save: async () => {},
+      defaults,
+      timers,
+    });
+    autosave.reset({});
+    form.score = 55;
+    autosave.schedule();
+    await timers.advance(1000);
+    assert.deepEqual(autosave.staleKeys({ themeMode: "auto" }, { ...defaults, themeMode: "auto", score: 55 }), []);
+  });
+
+  test("nothing is stale before reset", () => {
+    const autosave = createAutosave({ snapshot: (base) => ({ ...base, a: 1 }), save: async () => {} });
+    assert.deepEqual(autosave.staleKeys({}, { a: 2 }), []);
+  });
+});
