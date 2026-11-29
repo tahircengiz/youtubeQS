@@ -29,11 +29,12 @@ bunları v0.5.1 olarak yayınlamak.
 - ✔ v0.5.1: manifest [#9](https://github.com/tahircengiz/youtubeQS/pull/9) (`95fa345`), etiket `v0.5.1`, GitHub release yayında (2026-11-29, Latest)
 - ✔ Options altyazı önizlemesi tek çerçeveli yüzey oldu; tasarım denetimindeki iç içe kart ve sıkışık padding
   bulguları kapandı: [#15](https://github.com/tahircengiz/youtubeQS/pull/15) (`76d94d1`)
-- ◐ Otomatik (ASR) altyazı overlay'de en fazla 2 satırlık sayfa olarak gösteriliyor, satırlar birikmiyor:
-  [#17](https://github.com/tahircengiz/youtubeQS/pull/17) açık, CI yeşil, merge onayı bekliyor
+- ✔ Otomatik (ASR) altyazı overlay'de en fazla 2 satırlık sayfa olarak gösteriliyor, satırlar birikmiyor:
+  [#17](https://github.com/tahircengiz/youtubeQS/pull/17) (`8f0679c`). Canlı YouTube DOM'unda 0–90 sn: overlay en çok
+  356 px'ten 65 px'e indi
 - ◻ İsteğe bağlı: release'e `extension/` zip eki
 
-**Testler:** `node --test 'tools/unit/*.test.mjs'` 189/189 · `tools/smoke/smoke-test.html` 342/342 (tarayıcıda) · CI yeşil.
+**Testler:** `node --test 'tools/unit/*.test.mjs'` 198/198 · `tools/smoke/smoke-test.html` 342/342 (tarayıcıda) · CI yeşil.
 
 ## Gerçek YouTube denemesi (2026-11-29)
 
@@ -105,6 +106,8 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 - [Düşük] "Unsafe attempt to load URL" kayıtları geri gelebilir; önlem K10.
 - [Düşük] #15'in önizleme değişikliği yalnız `chrome.*` mock'uyla ve ekran görüntüsüyle doğrulandı; yüklü eklentide
   açılmadı.
+- [Düşük] #17 yüklü eklentide denenmedi; "sonra" ölçümü yeni kodun sayfaya kopyasıyla yapıldı. Önlem: eklenti yeniden
+  yüklenince aynı ASR videosunda (`YV0ciLmD1l0`) overlay yüksekliğini ölçmek.
 
 ## Takip (henüz dokunulmadı)
 
