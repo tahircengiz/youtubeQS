@@ -516,6 +516,119 @@
     else if (action === "pos-bot") setSubtitlePosition("bot");
   }, true);
 
+  // ===== Watch-panel score report ("Skor yüksek / Skor düşük") =====
+  // mirrors MESSAGES / STORAGE_KEYS.scoreReports in shared/constants.js
+  const SCORE_REPORT_KEY = "yqs_score_reports";
+  const MSG_SCORE_REPORT_SAVE = "SCORE_REPORT_SAVE";
+  const MSG_SCORE_REPORT_REMOVE = "SCORE_REPORT_REMOVE";
+
+  // The SW is the only writer. No optimistic UI: the panel changes state only
+  // after the SW answers ok; any failure shows the error and keeps the state.
+  function sendScoreReportMessage(panel, msg, onOk) {
+    if (panel.__yqsReportPending) return;
+    panel.querySelector(".yqs-wp-report-error")?.remove();
+    const done = () => {
+      panel.__yqsReportPending = false;
+      panel.querySelectorAll("[data-yqs-report-action]").forEach((b) => { b.disabled = false; });
+    };
+    const fail = () => {
+      done();
+      const box = panel.querySelector(".yqs-wp-report");
+      if (!box || box.querySelector(".yqs-wp-report-error")) return;
+      const err = document.createElement("span");
+      err.className = "yqs-wp-report-error";
+      err.setAttribute("role", "alert");
+      err.textContent = "Kaydedilemedi, tekrar dene";
+      box.appendChild(err);
+    };
+    if (!isExtensionContextValid()) { fail(); return; }
+    panel.__yqsReportPending = true;
+    panel.querySelectorAll("[data-yqs-report-action]").forEach((b) => { b.disabled = true; });
+    try {
+      chrome.runtime.sendMessage(msg, (resp) => {
+        const lastErr = chrome.runtime.lastError;
+        if (lastErr && isContextInvalidatedError(lastErr)) markExtensionContextDead(lastErr.message);
+        if (lastErr || !resp || !resp.ok) { fail(); return; }
+        done();
+        onOk(resp);
+      });
+    } catch (err) {
+      if (isContextInvalidatedError(err)) markExtensionContextDead(err.message);
+      fail();
+    }
+  }
+
+  function rerenderScoreReport(panel) {
+    if (panel.isConnected && panel.__yqsData) renderWatchPanel(panel.dataset.videoId, panel.__yqsData);
+  }
+
+  function saveScoreReport(panel, direction, note) {
+    const data = panel.__yqsData;
+    if (!data || typeof data.score !== "number") return;
+    const snapshot = {
+      score: data.score,
+      tier: data.tier,
+      confidence: data.confidence,
+      confidenceTier: data.confidenceTier,
+      title: data.title,
+      channelId: data.channelId,
+      channelTitle: data.channelTitle,
+      details: data.details,
+    };
+    sendScoreReportMessage(panel, {
+      type: MSG_SCORE_REPORT_SAVE,
+      report: { videoId: panel.dataset.videoId, direction, note: note || "", snapshot },
+    }, (resp) => {
+      if (!resp.report) return;
+      panel.__yqsReport = resp.report;
+      rerenderScoreReport(panel);
+      const input = panel.querySelector(".yqs-wp-report-note");
+      if (input) {
+        input.focus({ preventScroll: true });
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+    });
+  }
+
+  function removeScoreReport(panel) {
+    sendScoreReportMessage(panel, { type: MSG_SCORE_REPORT_REMOVE, videoId: panel.dataset.videoId }, () => {
+      panel.__yqsReport = null;
+      rerenderScoreReport(panel);
+    });
+  }
+
+  function saveScoreReportNote(panel) {
+    const report = panel.__yqsReport;
+    if (!report) return;
+    const input = panel.querySelector(".yqs-wp-report-note");
+    saveScoreReport(panel, report.direction, input ? input.value : "");
+  }
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest?.("[data-yqs-report-action]");
+    if (!btn) return;
+    const panel = btn.closest("." + WATCH_PANEL_CLASS);
+    if (!panel) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const action = btn.getAttribute("data-yqs-report-action");
+    if (action === "too_high" || action === "too_low") saveScoreReport(panel, action, "");
+    else if (action === "save-note") saveScoreReportNote(panel);
+    else if (action === "undo") removeScoreReport(panel);
+  }, true);
+
+  // Keys typed into the note stop here (capture on document), so neither
+  // YouTube's hotkeys nor the extension's Alt shortcuts see them.
+  document.addEventListener("keydown", (e) => {
+    const input = e.target;
+    if (!input?.classList?.contains("yqs-wp-report-note")) return;
+    e.stopPropagation();
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault();
+    const panel = input.closest("." + WATCH_PANEL_CLASS);
+    if (panel) saveScoreReportNote(panel);
+  }, true);
+
   // ===== Extension-context guard =====
   // When the user reloads the extension in chrome://extensions, every existing
   // content script (this file) keeps running but its chrome.runtime/storage
@@ -1472,6 +1585,20 @@
       </div>
     `;
     container.insertBefore(panel, title.nextSibling);
+    // undefined = not read yet (no report row); null = read, not marked.
+    panel.__yqsReport = undefined;
+    if (isExtensionContextValid()) {
+      try {
+        chrome.storage.local.get(SCORE_REPORT_KEY, (res) => {
+          if (chrome.runtime.lastError) return;
+          // A late read for a panel that was replaced or changed video is dropped.
+          if (!panel.isConnected || panel.dataset.videoId !== videoId) return;
+          const items = res?.[SCORE_REPORT_KEY]?.items;
+          panel.__yqsReport = (Array.isArray(items) && items.find((r) => r && r.videoId === videoId)) || null;
+          if (panel.__yqsData) renderWatchPanel(videoId, panel.__yqsData);
+        });
+      } catch {}
+    }
     syncWatchPanelWidth();
     setTimeout(syncWatchPanelWidth, 500);
     setTimeout(syncWatchPanelWidth, 1500);
@@ -1479,7 +1606,7 @@
     return panel;
   }
 
-  function buildWatchPanelHTML(data) {
+  function buildWatchPanelHTML(data, report) {
     const tier = data.tier || "gray";
     const confTier = data.confidenceTier || "low";
     const scoreText = data.score !== null && data.score !== undefined ? String(data.score)
@@ -1694,9 +1821,44 @@
       ${chaptersHTML}
       ${subtitleHTML}
       ${penaltyHTML}
+      ${buildScoreReportHTML(data, report)}
       <div class="yqs-wp-meta-row">${meta.join("")}</div>
     `;
   }
+
+  // Score report row. report: undefined = storage not read yet (no row),
+  // null = not marked, object = the stored report. Only for a numeric score.
+  function buildScoreReportHTML(data, report) {
+    if (typeof data?.score !== "number" || report === undefined) return "";
+    if (report && (report.direction === "too_high" || report.direction === "too_low")) {
+      const label = report.direction === "too_high" ? "skor yüksek" : "skor düşük";
+      return `
+      <div class="yqs-wp-report" data-state="marked">
+        <span class="yqs-wp-report-status" role="status">${REPORT_FLAG_SVG}İşaretlendi: ${label}</span>
+        <button class="yqs-wp-sub-btn" data-yqs-report-action="undo" type="button" title="İşareti kaldır">Geri al</button>
+        <span class="yqs-wp-report-note-group">
+          <input class="yqs-wp-report-note" type="text" maxlength="200" value="${escapeHtml(report.note || "")}"
+            placeholder="Not (isteğe bağlı)" aria-label="Skor işareti notu" autocomplete="off" spellcheck="false">
+          <button class="yqs-wp-sub-btn" data-yqs-report-action="save-note" type="button" title="Notu kaydet">Kaydet</button>
+        </span>
+      </div>
+    `;
+    }
+    return `
+      <div class="yqs-wp-report" data-state="unmarked">
+        <span class="yqs-wp-report-label">${REPORT_FLAG_SVG}Skor yanlış mı?</span>
+        <span class="yqs-wp-sub-group">
+          <button class="yqs-wp-sub-btn" data-yqs-report-action="too_high" type="button" title="Bu video için skor fazla yüksek">${REPORT_UP_SVG}Skor yüksek</button>
+          <button class="yqs-wp-sub-btn" data-yqs-report-action="too_low" type="button" title="Bu video için skor fazla düşük">${REPORT_DOWN_SVG}Skor düşük</button>
+        </span>
+      </div>
+    `;
+  }
+
+  const REPORT_SVG_ATTRS = 'class="yqs-wp-report-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+  const REPORT_FLAG_SVG = `<svg ${REPORT_SVG_ATTRS}><path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/></svg>`;
+  const REPORT_UP_SVG = `<svg ${REPORT_SVG_ATTRS}><path d="M6 15l6-6 6 6"/></svg>`;
+  const REPORT_DOWN_SVG = `<svg ${REPORT_SVG_ATTRS}><path d="M6 9l6 6 6-6"/></svg>`;
 
   // Compact subtitle quick controls row shown in the watch panel. Toggle +
   // font-size step + position presets. Hidden entirely when subtitle feature
@@ -1805,7 +1967,7 @@
       return;
     }
     panel.setAttribute(BADGE_STATE_ATTR, "data");
-    panel.innerHTML = buildWatchPanelHTML(data);
+    panel.innerHTML = buildWatchPanelHTML(data, panel.__yqsReport);
   }
 
   let lastWatchId = null;
