@@ -13,10 +13,10 @@
 //
 // CSS named-color accent variants are W3C public-domain identifiers and
 // listed here for the dropdown in the Theme tab. Applying an accent on top
-// of a preset rebinds only --yt-spec-call-to-action (+ brand) — the rest
+// of a preset rebinds only --yt-sys-color-baseline--call-to-action — the rest
 // of the palette stays.
 //
-// YT_VAR_MAP defines which YouTube spec variables each palette slot drives.
+// YT_VAR_MAP defines which YouTube theme variables each palette slot drives.
 // Multiple YT vars can map to the same slot (e.g. surface drives both
 // raised-background and menu-background — they share a visual role).
 
@@ -233,44 +233,41 @@ export const ACCENT_NAMES = [
   "Silver", "Slate Gray",
 ];
 
-// YouTube exposes its design tokens via --yt-spec-* CSS variables on
-// :root and per-component shadow roots. Overriding them on :root is
-// enough for the main app surface and our own panel inherits via the
-// same variables.
+// YouTube exposes its color tokens as --yt-sys-color-baseline--* on html
+// and html[dark] (it dropped every --yt-spec-* token by 2026-12). Setting
+// them on :root with !important wins over both rules, and our own panel
+// (badge.css) reads the same variables. Elements YouTube marks [dark] or
+// [light] themselves (player overlays) keep their own values.
 //
 // Each slot maps to the YT vars it should drive. Keep this list short
 // — we only want to recolor, not redesign. If a future YT redesign
 // renames a var, the only fix is updating this map.
 export const YT_VAR_MAP = {
   bg: [
-    "--yt-spec-base-background",
-    "--yt-spec-general-background-a",
-    "--yt-spec-general-background-b",
+    "--yt-sys-color-baseline--base-background",
   ],
   surface: [
-    "--yt-spec-raised-background",
-    "--yt-spec-menu-background",
+    "--yt-sys-color-baseline--raised-background",
+    "--yt-sys-color-baseline--menu-background",
+    "--yt-sys-color-baseline--surface-container",
   ],
   raised: [
-    "--yt-spec-additive-background",
-    "--yt-spec-inverted-background",
+    "--yt-sys-color-baseline--additive-background",
+    "--yt-sys-color-baseline--inverted-background",
   ],
   text: [
-    "--yt-spec-text-primary",
-    "--yt-spec-text-primary-inverse",
+    "--yt-sys-color-baseline--text-primary",
+    "--yt-sys-color-baseline--text-primary-inverse",
   ],
   textSecondary: [
-    "--yt-spec-text-secondary",
+    "--yt-sys-color-baseline--text-secondary",
   ],
   accent: [
-    "--yt-spec-call-to-action",
-    "--yt-spec-call-to-action-inverse",
-    "--yt-spec-brand-background-primary",
-    "--yt-spec-themed-blue",
+    "--yt-sys-color-baseline--call-to-action",
+    "--yt-sys-color-baseline--call-to-action-inverse",
   ],
   border: [
-    "--yt-spec-10-percent-layer",
-    "--yt-spec-outline",
+    "--yt-sys-color-baseline--outline",
   ],
 };
 

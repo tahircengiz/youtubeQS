@@ -6,14 +6,15 @@
   const YQS_PALETTE_STYLE_ID = "yqs-yt-palette-override";
   const SAFE_CSS_COLOR_RE = /^(?:#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|0?\.\d+)\s*)?\)|[a-z]{3,20})$/i;
 
+  // Same map as YT_VAR_MAP in shared/themes.js (tools/unit/palette.test.mjs).
   const YT_VAR_MAP_CONTENT = {
-    bg:            ["--yt-spec-base-background", "--yt-spec-general-background-a", "--yt-spec-general-background-b"],
-    surface:       ["--yt-spec-raised-background", "--yt-spec-menu-background"],
-    raised:        ["--yt-spec-additive-background", "--yt-spec-inverted-background"],
-    text:          ["--yt-spec-text-primary", "--yt-spec-text-primary-inverse"],
-    textSecondary: ["--yt-spec-text-secondary"],
-    accent:        ["--yt-spec-call-to-action", "--yt-spec-call-to-action-inverse", "--yt-spec-brand-background-primary", "--yt-spec-themed-blue"],
-    border:        ["--yt-spec-10-percent-layer", "--yt-spec-outline"],
+    bg:            ["--yt-sys-color-baseline--base-background"],
+    surface:       ["--yt-sys-color-baseline--raised-background", "--yt-sys-color-baseline--menu-background", "--yt-sys-color-baseline--surface-container"],
+    raised:        ["--yt-sys-color-baseline--additive-background", "--yt-sys-color-baseline--inverted-background"],
+    text:          ["--yt-sys-color-baseline--text-primary", "--yt-sys-color-baseline--text-primary-inverse"],
+    textSecondary: ["--yt-sys-color-baseline--text-secondary"],
+    accent:        ["--yt-sys-color-baseline--call-to-action", "--yt-sys-color-baseline--call-to-action-inverse"],
+    border:        ["--yt-sys-color-baseline--outline"],
   };
 
   const PRESETS_CONTENT = {
