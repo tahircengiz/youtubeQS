@@ -20,7 +20,30 @@ Hedef: popup'taki "Güncelle" GitHub'daki son release'i native messaging host il
 - ◐ Güvenlik onay kapısı tablosuna satır eklendi (prj_HomeLab'da commit'lenmedi; dosyada başka oturumun değişiklikleri var)
 - ✔ Kapanış (`/delixcrew:close`): metrikler [metrics.md](docs/delix/metrics.md), drift kontrolü (aşağıda), README ilk kurulum notu
 - ✔ v0.9.0: [#46](https://github.com/tahircengiz/youtubeQS/pull/46) (`392f7bf`), etiket `v0.9.0`, release Latest (zip sha256 `da206a50…`). Gerçek kanalda doğrulandı: geçici profilde sahte 0.8.99 kuruldu, popup "0.8.99 · v0.9.0 hazır", Güncelle'den ~2 sn sonra diskte 0.9.0, Chrome'da 0.9.0 ve On, popup "0.9.0 · Güncel"
-- ◻ Günlük Chrome'a gerçek kurulum: ayrı karar (`/mac-change` + güvenlik onayı)
+- ◻ Günlük Chrome'a gerçek kurulum: ayrı oturum, aşağıdaki "Sıradaki oturum" bölümü
+
+### Sıradaki oturum: günlük Chrome'u kurulu kopyaya geçirmek (hazırlık 2026-12-19)
+
+Başlık önerisi: `youtubeqs | v0.9.0 günlük Chrome geçişi`.
+Başlangıç durumu (2026-12-19 salt-okunur kontrol): `~/Library/Application Support/youtubeQS` yok; günlük Chrome
+`NativeMessagingHosts`'ta youtubeQS kaydı yok; günlük Chrome eklentiyi ana checkout'tan yüklüyor (ID `odhgnbkg…`,
+2026-12-19 öncesi bilgi, oturumda doğrulanmalı).
+
+- **Protokol:** `/mac-change` (kullanıcı düzeyi dosyalar, sudo yok; sınıfı oturum belirler) ve global güvenlik onay
+  kapısı (günlük Chrome'a yerel kod çalıştıran native host kaydı: yetki genişletme). Kapı yalnız sohbette o işe özel
+  "evet" ile açılır; 2026-12-19'daki onay yalnız geçici test profilini kapsıyordu (K58).
+- **Adımlar:** (1) eski eklentide Ayarlar › Yedekleme & Restore › Dışa aktar (kullanıcı; dosya `~/Downloads`'a,
+  Bash'ten doğrula); (2) `tools/updater/install.sh` (argümansız: kök `~/Library/Application Support/youtubeQS`,
+  host manifest `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/`), son release v0.9.0'ı
+  doğrulayıp kurar ve yeni ID'yi basar; (3) `chrome://extensions` › Developer mode açık › Load unpacked ›
+  `…/youtubeQS/extension/current` (kullanıcı; Claude in Chrome `chrome://` ve `chrome-extension://` açamaz);
+  (4) yeni eklentide İçe aktar; (5) eski (checkout) eklentiyi kapat; (6) popup'ta "0.9.0 · Güncel" ve YouTube'da
+  badge'ler: kullanıcının ekran görüntüsü ya da computer-use ile Chrome penceresi.
+- **Geri alma:** `tools/updater/install.sh --uninstall`, kurulu eklentiyi kaldır, checkout eklentisini yeniden aç
+  (verisi duruyor); `~/Library/Application Support/youtubeQS/extension` elle silinir.
+- **Tuzaklar:** Developer mode kapalıysa güncelleme sonrası eklenti devre dışı kalır (K61); iki eklenti açıkken
+  badge'ler ikilenir; ID değişir, veri yalnız yedekle taşınır; geliştirme için checkout eklentisi kapalı kalır,
+  test gerektiğinde geçici profil kullanılır.
 
 Açık iş (kapanış drift kontrolü ve review notları; intake kaydı yok, burada tutuluyor):
 - [P1, yapıldı] İlk kurulum: son release (v0.8.1) güncelleyiciyi içermiyor; README'ye v0.9.0'a kadar `install.sh --from extension` notu eklendi. v0.9.0 release'i bunu kapatır.
