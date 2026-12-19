@@ -269,7 +269,10 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
   - Filtre çubuğu koyu temada 1,19:1 idi; sebebi YouTube'un `--yt-spec-*` token'larını kaldırması (badge.css 44 kullanım,
     fallback'e düşüyordu). [#38](https://github.com/tahircengiz/youtubeQS/pull/38) hepsini `--yt-sys-color-baseline--*`'e
     taşıdı (K35); ölçüm (headless, gerçek eklenti): feed bar iki temada ≥5,17, watch panel açıkta okunur, koyuda 10,02.
-    Durum: PR açık, merge bekliyor (2026-12-19).
+    Squash merge `0132dc2` (2026-12-19); yüklü eklentide koyu temada filtre çubuğu ve tam watch panel görüldü (en düşük
+    yazı 6,9:1).
+  - Watch panel "Daralt" düğmesi Engagement satırının skor sayısının üstüne biniyor (yerleşim; #38 öncesinden olduğu
+    varsayılıyor, doğrulanmadı).
   - YouTube palet özelliği (`palette.js`, `shared/themes.js`) hâlâ `--yt-spec-*` yazıyor; YouTube okumadığı için büyük
     olasılıkla etkisiz (ölçülmedi). `options.html` 621/655 aynı token'lardan söz ediyor.
   - Watch panel'de sabit açık renkli yazılar (`.yqs-wp-valley-suppressed`, `.yqs-wp-sub-size`) ve beyaz-alfa toggle/border
