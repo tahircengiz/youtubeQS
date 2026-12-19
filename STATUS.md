@@ -1,7 +1,33 @@
 # youtubeQS durum
 
-**Son güncelleme:** 2026-12-19 · **Sürüm:** v0.8.1 (`a96f1f6`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.8.1)
+**Son güncelleme:** 2026-12-19 (tek tıkla güncelleme review) · **Sürüm:** v0.8.1 (`a96f1f6`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.8.1)
 · **Önceki:** v0.8.0 (`e07ae1e`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.8.0); v0.8.1 = v0.8.0 + #36–#41 (kontrast ve tema), #42 (manifest)
+
+## Güncel iş: tek tıkla güncelleme (2026-12-19)
+
+Hedef: popup'taki "Güncelle" GitHub'daki son release'i native messaging host ile kurup eklentiyi yeniden yüklesin.
+[SPEC](docs/delix/SPEC.md) gate 1 onaylı (K39–K61); kartlar [T004](docs/delix/tasks/T004-native-updater-host.md),
+[T005](docs/delix/tasks/T005-sw-popup-update-flow.md), [T006](docs/delix/tasks/T006-backup-v2.md).
+
+- ✔ Spec ve grill (K39–K59), kartlar (`bbe62db`, main'de)
+- ✔ T004 native host + install.sh: [#43](https://github.com/tahircengiz/youtubeQS/pull/43) (`5c9a8c0`)
+- ✔ T005 SW + popup "Sürüm" satırı, `nativeMessaging` izni: [#44](https://github.com/tahircengiz/youtubeQS/pull/44) (`dbcb1c8`)
+- ✔ T006 tam yedek v2 (dışa/içe aktarma): [#45](https://github.com/tahircengiz/youtubeQS/pull/45) (`93f2d05`)
+- ✔ Geçici Chrome profilinde E2E: 0.7.99 → v0.8.1 tek tıkla kuruldu; göç provası (export → import) birebir
+- ◐ Review round 1: T005 ve T006 kabul; T004'te 1 Medium (K55 izin denetimi eksik alanlar), düzeltme turu
+- ◐ K60 (log `<kök>/updater/updater.log`) ve K61 (Developer mode şartı) spec'e, README "Tek tıkla güncelleme" bölümü (commit'lenmedi)
+- ◻ Gate 2: merge (kullanıcı; T004/T005 🔐)
+- ◻ Güvenlik onay kapısı tablosuna satır (`prj_HomeLab/docs/runbooks/guvenlik-onay-kapisi.md`)
+- ◻ Günlük Chrome'a gerçek kurulum: ayrı karar (`/mac-change` + güvenlik onayı)
+- ◻ v0.9.0 release (kapsam dışı)
+
+Açık riskler: [Orta] release/hesap ele geçirilirse mevcut izinler içinde kötü kod kurulabilir (K55 izin artışını
+reddeder) · [Orta] Developer mode kapalıysa reload edilen unpacked eklenti devre dışı kalır (K61) · [Düşük] geliştirme
+ve kurulu eklenti birlikte açıkken badge'ler ikilenir · [Düşük] ilk kurulum install.sh ile, updater ancak sonraki
+sürümden itibaren çalışır.
+
+Kayıt: [STATE.json](docs/delix/STATE.json); worktree'ler `.claude/worktrees/delix-T004|T005|T006|e2e`; E2E ekran
+görüntüleri oturum scratchpad'inde (`e2e/shots`).
 
 ## Hedef
 

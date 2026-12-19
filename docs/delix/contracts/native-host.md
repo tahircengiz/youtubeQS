@@ -58,8 +58,13 @@ swap'ı yine bitirir, yalnız log'a yazar. Chrome kaller origin'i `argv[1]` olar
    Sonra `staging/manifest.json` `version` = etiket (`v` olmadan), `name` = `youtubeQS`.
 9b. İzin denetimi (K55): `staging/` ve `current/` manifest'lerinde `permissions`, `optional_permissions`,
    `host_permissions`, `optional_host_permissions`, tüm `content_scripts[].matches` birleşimi küme olarak karşılaştırılır:
-   yeni kümede eskide olmayan değer varsa `permission_change`. `externally_connectable`, `web_accessible_resources`,
-   `content_security_policy`, `key` derin eşit değilse `permission_change`. İzin azalması serbesttir.
+   yeni kümede eskide olmayan değer varsa `permission_change`. Varsayılan ret: serbest liste (`manifest_version`, `name`,
+   `short_name`, `version`, `version_name`, `description`, `icons`, `action`, `background`, `options_page`,
+   `options_ui`, `default_locale`, `minimum_chrome_version`, `author`, `homepage_url`), yukarıdaki küme alanları ve
+   `content_scripts` dışındaki her üst düzey alan derin eşit değilse `permission_change` (ör. `externally_connectable`,
+   `web_accessible_resources`, `content_security_policy`, `key`, `chrome_settings_overrides`, `devtools_page`).
+   `content_scripts` girdileri `js`/`css` çıkarılınca eski girdilerin alt kümesi olmalı (`world`, `all_frames`,
+   kaldırılan `exclude_matches` yakalanır). İzin azalması serbesttir (T004 review round 1).
 10. Swap: `previous/` sil → `current/` → `previous/` → `staging/` → `current/`; ardından üst dizin `fsync`.
 11. Log satırı, cevap.
 

@@ -61,4 +61,18 @@
 `.delix/report.md` (≤ 1–2K tokens): `DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED` · commands + output · urllib/curl TLS probe result · PR number · assumptions · remaining work. Read only this card, SPEC §4 REQ-2..4, §8, §9 and `contracts/native-host.md`.
 
 ## Review findings (filled by the lead)
-- Round 1: …
+
+### Round 1 (5c9a8c0) · qa ACCEPT_WITH_NOTES · security 🔐 HUMAN_APPROVAL
+- [Medium, security] fix: K55 izin denetimi yalnız sayılı alanlara bakıyordu; `chrome_settings_overrides`,
+  `devtools_page`, `content_scripts[].world` vb. sessizce kurulurdu. Düzeltildi: varsayılan ret (`7475652`), sözleşme §9b.
+- [Low, security] not: install.sh `updater/.lock` almıyor; popup güncellemesiyle eşzamanlı çalışırsa staging çakışır.
+- [Low, security] not: `main` zipfile'ın `RuntimeError`/`NotImplementedError`'ını yakalamıyor; cevapsız çıkış (staging yine temizlenir).
+- [Low, security + P2 qa] not: `install.sh --from` copytree symlink'i izliyor ve kaynak modlarını koruyor (yerel girdi).
+- [P2, qa] not: önce dosya `a` sonra `a/b` girdisi `bad_zip` yerine `io` döner (staging dışına yazım yok).
+
+### Round 2 (7475652) · qa ACCEPT_WITH_NOTES · security 🔐 HUMAN_APPROVAL
+- Round 1 Medium kapandı (iki reviewer da doğruladı). Round 1 notları açık kalıyor.
+- [Low, security + P2 qa] not: `main` ayrıca `ValueError` (bozuk redirect portu) ve `TypeError` (string olmayan `digest`) yakalamıyor; cevapsız çıkış, `current/` değişmez.
+- [Low, security] not: `_string_set` liste olmayan ya da string olmayan izin öğelerini boş sayıyor; sömürülebilir genişleme bulunmadı.
+- [Low, security] not: install.sh boş `--root ""`/`--profile ""` değerlerini reddetmiyor (`--uninstall` ile `rm -rf "/updater"`, boş profil günlük Chrome'a düşer).
+

@@ -223,7 +223,7 @@ değişmez: Python testleri bir Node test sarmalayıcısıyla mevcut `test_comma
 günlük Chrome'a kalıcı kurulum bu spec'te yok ve ayrıca onay ister. Onay
 `prj_HomeLab/docs/runbooks/guvenlik-onay-kapisi.md` tablosuna yazılır.
 **Gizlilik:** host yalnız GitHub API'ye anonim istek atar; kullanıcı verisi göndermez. Log
-`~/Library/Logs/youtubeQS-updater.log` (yalnız zaman, komut, sürümler, hata kodu; cevap gövdesi ve imzalı URL yok;
+`<kök>/updater/updater.log` (K60; yalnız zaman, komut, sürümler, hata kodu; cevap gövdesi ve imzalı URL yok;
 1 MB'ta döner, bir eski dosya tutulur; K56).
 **Host sertleştirme (K56):** shebang `#!/usr/bin/python3 -I` (PYTHONPATH ve user site yok sayılır); `argv[1]` izinli
 origin değilse red; `install.sh` kurulum kökünü 0700, `host.py`'yi 0755, host manifest'ini 0644 yapar ve bunlardan biri
@@ -272,6 +272,7 @@ grup/herkes tarafından yazılabilirse kurmayı reddeder.
   tıklayınca, izin artışı reddi (K55), GitHub 2FA (kullanıcıda), imza ileride.
 - [Orta] Chrome unpacked ID'yi gerçek yoldan (symlink çözülmüş) türetir; önlem: `current/` gerçek dizin, symlink yok (K43).
 - [Düşük] Xcode Python'unun TLS güven deposu; önlem: implementasyonda doğrula, gerekirse sabit argümanlı `/usr/bin/curl` (K48).
+- [Orta] Chrome, Developer mode kapalıyken yeniden yüklenen unpacked eklentiyi devre dışı bırakır (`disable_reasons` 1<<24, E2E'de görüldü); önlem: README'de şart, günlük Chrome'da mod açık (K61).
 - [Düşük] Geliştirme ve kurulu eklenti aynı anda açıkken badge'ler ikilenir; önlem: README'de "geliştirme eklentisini kapat".
 
 ## 13. Open questions
@@ -305,3 +306,5 @@ grup/herkes tarafından yazılabilirse kurmayı reddeder.
 - K57 (lead, geri alınır): Gönderen kuralı `sender.url` eklenti kökünde olmalı; `!sender.tab` şartı yok (content script'i URL zaten dışlar; popup sekmede açılınca da çalışır, E2E bunu kullanabilir).
 - K58 (kullanıcı, geri alınır): Host bu spec'te yalnız geçici test profiline kurulur; günlük Chrome'a ve kalıcı Mac ayarına dokunulmaz. `install.sh` `--root` ve `--profile` alır; host kökü ve izinli origin'i kurulumda `updater/config.json`'a yazılır, host bunu kendi dizininden okur (ortam/argv'den değil). Günlük Chrome kurulumu ayrı karar.
 - K59 (kullanıcı, geri alınır): Saklanan `installed` çalışan eklentinin sürümünden farklıysa önbellek bayat sayılır (architect job B P2 add).
+- K60 (lead, geri alınır): Host log'u `~/Library/Logs` yerine host'un yanında, `<kök>/updater/updater.log`; test kurulumu kök dışında iz bırakmaz (E2E bulgusu).
+- K61 (lead, geri alınır): Tek tıkla güncelleme Chrome'da Developer mode açıkken çalışır; kapalıyken reload sonrası eklenti devre dışı kalır. README'de şart olarak yazılır, kodda önlem yok.

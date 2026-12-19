@@ -45,8 +45,9 @@ sequenceDiagram
   extension/staging/    geçici; her update başında silinir
   updater/host.py
   updater/.lock
+  updater/config.json   kök ve izinli origin (install.sh yazar)
+  updater/updater.log   K60
 ~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.youtubeqs.updater.json
-~/Library/Logs/youtubeQS-updater.log
 ```
 
 ## Kısa ADR'ler

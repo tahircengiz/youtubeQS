@@ -55,4 +55,8 @@
 `.delix/report.md`: status · commands + output · PR number · assumptions · remaining work (manual popup check is the lead's E2E). Read only this card, SPEC §4 REQ-1/2, §6.
 
 ## Review findings (filled by the lead)
-- Round 1: …
+
+### Round 1 (dbcb1c8) · qa ACCEPT_WITH_NOTES · security 🔐 HUMAN_APPROVAL
+- [P2, qa] not: SW'deki `forbidden_sender` dalının bağlantısı test edilmiyor; yalnız `isTrustedSender` birim testli.
+- [Low, security] not: içerik betiği `storage.local`'a yazabildiği için ele geçirilmiş bir youtube.com sayfası sahte
+  "hazır" satırı gösterebilir; tıklama yine host'un kendi doğrulamasından geçer. İleride `setAccessLevel(TRUSTED_CONTEXTS)`.

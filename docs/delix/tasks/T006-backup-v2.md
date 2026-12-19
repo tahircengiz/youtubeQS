@@ -49,4 +49,9 @@
 `.delix/report.md`: status · commands + output · PR number · assumptions · remaining work (manual import check in the lead's migration rehearsal). Read only this card, SPEC REQ-5, `contracts/backup-format.md`.
 
 ## Review findings (filled by the lead)
-- Round 1: …
+
+### Round 1 (93f2d05) · qa ACCEPT_WITH_NOTES · security CLEAN
+- [P2, qa] not: `options.html` yardım metni kartın Files listesinde yoktu; metin doğru, kapsam notu olarak kabul.
+- [P2, qa + Low, security] not: içe aktarma yazımları atomik değil; yarıda kalan sync kota hatası kısmi içe aktarma bırakır.
+- [Low, security] not: `extVersion` uzunluğu sınırsız; `restoreReports`'ta kesilebilir.
+- [Ön-mevcut] `sanitize-settings.js` `ytPalette in PRESETS` miras alınan adları geçiriyor (etkisiz görünüyor); `Object.hasOwn`'a geçilmeli.
