@@ -136,6 +136,12 @@ class InstallTests(unittest.TestCase):
         r = self.run_install("--uninstall", "--root", str(self.root), "--profile", str(self.profile))
         self.assertNotEqual(r.returncode, 0)
         self.assertTrue((foreign / "notes.txt").is_file())
+        # A generic config.json or host.py is not a youtubeQS fingerprint.
+        (foreign / "config.json").write_text(json.dumps({"install_root": "/elsewhere"}))
+        (foreign / "host.py").write_text("print('someone else')\n")
+        r = self.run_install("--uninstall", "--root", str(self.root), "--profile", str(self.profile))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertTrue((foreign / "notes.txt").is_file())
 
     def test_from_dir_refuses_symlink(self):
         outside = Path(self.tmp.name) / "secret.txt"

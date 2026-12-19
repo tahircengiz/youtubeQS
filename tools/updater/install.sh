@@ -49,7 +49,17 @@ fi
 NMH_FILE="$NMH_DIR/$HOST_NAME.json"
 
 if [ "$UNINSTALL" -eq 1 ]; then
-  if [ -d "$ROOT/updater" ] && [ ! -f "$ROOT/updater/host.py" ] && [ ! -f "$ROOT/updater/config.json" ]; then
+  # Delete only a directory this installer wrote: its config.json names this root.
+  if [ -d "$ROOT/updater" ] && ! python3 -I -c '
+import json, os, sys
+root, cfg = sys.argv[1], os.path.join(sys.argv[1], "updater", "config.json")
+try:
+    with open(cfg, encoding="utf-8") as f:
+        ok = json.load(f).get("install_root") == os.path.realpath(root)
+except (OSError, ValueError, AttributeError):
+    ok = False
+sys.exit(0 if ok else 1)
+' "$ROOT"; then
     echo "refusing: $ROOT/updater does not look like a youtubeQS updater directory" >&2
     exit 1
   fi
