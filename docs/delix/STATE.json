@@ -2,7 +2,7 @@
   "$comment": "docs/delix/STATE.json. Only the lead writes it; the implementer puts its PR number in .delix/report.md and the lead records status and pr.",
   "spec": "docs/delix/SPEC.md",
   "size": "M",
-  "updated": "2026-12-19T12:00:00Z",
+  "updated": "2026-12-19T12:40:00Z",
   "env_owner": null,
   "lead": null,
   "waves": [
@@ -19,11 +19,22 @@
       "file": "docs/delix/tasks/T001-score-reports-core.md",
       "role": "backend",
       "tier": 2,
-      "status": "open",
+      "status": "in_progress",
       "pr": null,
       "rounds": 0,
       "cost_usd": null,
-      "agents": [],
+      "agents": [
+        {
+          "role": "implementer",
+          "by": "main",
+          "round": 0,
+          "sha": null,
+          "verdict": null,
+          "at": "2026-12-19T12:40:00Z",
+          "branch": "worktree-delix-T001",
+          "session": "-p"
+        }
+      ],
       "merged": null,
       "session_id": null,
       "archived_at": null
@@ -32,11 +43,22 @@
       "file": "docs/delix/tasks/T002-watch-panel-report-ui.md",
       "role": "frontend",
       "tier": 2,
-      "status": "open",
+      "status": "in_progress",
       "pr": null,
       "rounds": 0,
       "cost_usd": null,
-      "agents": [],
+      "agents": [
+        {
+          "role": "implementer",
+          "by": "main",
+          "round": 0,
+          "sha": null,
+          "verdict": null,
+          "at": "2026-12-19T12:40:00Z",
+          "branch": "worktree-delix-T002",
+          "session": "-p"
+        }
+      ],
       "merged": null,
       "session_id": null,
       "archived_at": null
