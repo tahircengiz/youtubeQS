@@ -899,6 +899,37 @@
   max-width: 100%;
   box-sizing: border-box;
   transition: padding 0.18s ease;
+  /* Accent text colors, light theme (AA on the light tints below; checked in
+     tools/unit/tier-contrast.test.mjs). html[dark] keeps the light tints. */
+  --yqs-wp-green: #1a7f37;
+  --yqs-wp-green-strong: #116329;
+  --yqs-wp-orange: #8f4700;
+  --yqs-wp-purple: #6a2fb8;
+  --yqs-wp-amber: #7a5000;
+  --yqs-wp-red: #8e2a1b;
+  --yqs-wp-conf-high: #1a7f37;
+  --yqs-wp-conf-medium: #9a5000;
+  --yqs-wp-conf-low: #c62828;
+  --yqs-wp-cyan: #00667d;
+  --yqs-wp-cyan-arrow: #00667d;
+  --yqs-wp-cyan-caret: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M0 0 L5 6 L10 0 Z' fill='%2300667d'/></svg>");
+  --yqs-wp-error: #c62828;
+}
+
+html[dark] .yqs-watch-panel {
+  --yqs-wp-green: rgba(140, 220, 160, 0.95);
+  --yqs-wp-green-strong: rgba(180, 240, 200, 1);
+  --yqs-wp-orange: rgba(255, 200, 120, 1);
+  --yqs-wp-purple: #d6b8ff;
+  --yqs-wp-amber: #e5b532;
+  --yqs-wp-red: #ee8b6a;
+  --yqs-wp-conf-high: #4caf50;
+  --yqs-wp-conf-medium: #ff9800;
+  --yqs-wp-conf-low: #f44336;
+  --yqs-wp-cyan: #4ddcff;
+  --yqs-wp-cyan-arrow: rgba(77, 220, 255, 0.7);
+  --yqs-wp-cyan-caret: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M0 0 L5 6 L10 0 Z' fill='%234ddcff'/></svg>");
+  --yqs-wp-error: #ff6b5e;
 }
 
 /* Options → "Nerede gösterilsin" → "İzleme sayfası" off */
@@ -1080,9 +1111,9 @@ html[system-icons] .yqs-watch-panel {
   color: var(--yt-sys-color-baseline--text-secondary, rgba(255, 255, 255, 0.7));
 }
 
-.yqs-wp-summary-conf[data-tier="high"]   { color: #4caf50; }
-.yqs-wp-summary-conf[data-tier="medium"] { color: #ff9800; }
-.yqs-wp-summary-conf[data-tier="low"]    { color: #f44336; }
+.yqs-wp-summary-conf[data-tier="high"]   { color: var(--yqs-wp-conf-high); }
+.yqs-wp-summary-conf[data-tier="medium"] { color: var(--yqs-wp-conf-medium); }
+.yqs-wp-summary-conf[data-tier="low"]    { color: var(--yqs-wp-conf-low); }
 
 .yqs-wp-factors {
   flex: 1 1 320px;
@@ -1171,7 +1202,7 @@ html[system-icons] .yqs-watch-panel {
   border-radius: 6px;
   background: rgba(192, 57, 43, 0.12);
   border: 1px solid rgba(192, 57, 43, 0.3);
-  color: #ee8b6a;
+  color: var(--yqs-wp-red);
   font-size: 12px;
 }
 
@@ -1222,12 +1253,12 @@ html[system-icons] .yqs-watch-panel {
 
 .yqs-wp-section[data-tier="warn"] .yqs-wp-section-badge {
   background: rgba(212, 160, 23, 0.25);
-  color: #d4a017;
+  color: var(--yqs-wp-amber);
 }
 
 .yqs-wp-section[data-tier="danger"] .yqs-wp-section-badge {
   background: rgba(192, 57, 43, 0.25);
-  color: #ee8b6a;
+  color: var(--yqs-wp-red);
 }
 
 .yqs-wp-section-note {
@@ -1304,17 +1335,17 @@ a[data-yqs-top3="true"] {
 .yqs-wp-real-inline {
   font-size: 11px;
   font-weight: 500;
-  color: rgba(140, 220, 160, 0.95);
+  color: var(--yqs-wp-green);
   margin-left: 4px;
 }
 
 .yqs-wp-real-time {
   margin-top: 4px;
-  color: rgba(140, 220, 160, 0.95);
+  color: var(--yqs-wp-green);
   font-size: 12px;
 }
 .yqs-wp-real-time strong {
-  color: rgba(180, 240, 200, 1);
+  color: var(--yqs-wp-green-strong);
 }
 
 /* ===== Auto-chapters from Most Replayed peaks ===== */
@@ -1375,7 +1406,7 @@ a[data-yqs-top3="true"] {
 .yqs-wp-chapter-time {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: rgba(255, 200, 120, 1);
+  color: var(--yqs-wp-orange);
   letter-spacing: 0.2px;
 }
 
@@ -1568,7 +1599,7 @@ a[data-yqs-top3="true"] {
 }
 
 .yqs-wp-valley-arrow {
-  color: rgba(77, 220, 255, 0.7);
+  color: var(--yqs-wp-cyan-arrow);
   font-weight: 700;
   font-size: 13px;
 }
@@ -1577,7 +1608,7 @@ a[data-yqs-top3="true"] {
   appearance: none;
   -webkit-appearance: none;
   background: rgba(77, 220, 255, 0.10);
-  color: #4ddcff;
+  color: var(--yqs-wp-cyan);
   border: 1px solid rgba(77, 220, 255, 0.35);
   border-radius: 6px;
   padding: 3px 22px 3px 8px;
@@ -1585,7 +1616,7 @@ a[data-yqs-top3="true"] {
   font-weight: 700;
   font-family: inherit;
   cursor: pointer;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M0 0 L5 6 L10 0 Z' fill='%234ddcff'/></svg>");
+  background-image: var(--yqs-wp-cyan-caret);
   background-repeat: no-repeat;
   background-position: right 6px center;
 }
@@ -1822,7 +1853,7 @@ a[data-yqs-top3="true"] {
   border-radius: 5px;
   border: 1px solid rgba(199, 157, 255, 0.30);
   background: rgba(199, 157, 255, 0.10);
-  color: #d6b8ff;
+  color: var(--yqs-wp-purple);
   font-family: inherit;
   font-size: 11.5px;
   font-weight: 700;
@@ -1922,7 +1953,7 @@ a[data-yqs-top3="true"] {
 .yqs-wp-report-error {
   flex-basis: 100%;
   font-weight: 700;
-  color: #f44336;
+  color: var(--yqs-wp-error);
 }
 
 /* ===== Player left-controls seek buttons (⏪5s / 5s⏩) ===== */
