@@ -182,7 +182,10 @@
     const sizePx = Math.max(10, Math.min(20, Number(settings.badgeTextSize ?? 12)));
     try {
       root.style.setProperty("--yqs-badge-bg-opacity", String(op));
-      root.style.setProperty("--yqs-badge-text-color", color);
+      // Default white stays unset so badge.css can pick a per-tier default
+      // (dark text on the yellow tier, where white fails WCAG AA).
+      if (color.toLowerCase() === "#ffffff") root.style.removeProperty("--yqs-badge-text-color");
+      else root.style.setProperty("--yqs-badge-text-color", color);
       root.style.setProperty("--yqs-badge-text-size", sizePx + "px");
     } catch {}
   }
