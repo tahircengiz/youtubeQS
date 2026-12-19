@@ -14,6 +14,7 @@ import {
 } from "./cache.js";
 import { getQuota } from "./quota-tracker.js";
 import { recordTimeSaved, getTimeSaved } from "./time-saved.js";
+import { saveReport, deleteReport } from "./score-reports-store.js";
 import { computeScore, tierFor, parseDurationSeconds } from "./score-calculator.js";
 
 chrome.runtime.onInstalled.addListener((details) => {
@@ -148,6 +149,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       getTimeSaved()
         .then((stats) => sendResponse({ ok: true, stats }))
         .catch((err) => sendResponse({ ok: false, error: err.message }));
+      return true;
+
+    case MESSAGES.SCORE_REPORT_SAVE:
+      if (sender?.id !== chrome.runtime.id) {
+        sendResponse({ ok: false, error: "INVALID_REPORT" });
+        return false;
+      }
+      saveReport(message.report, {
+        now: new Date(),
+        extVersion: chrome.runtime.getManifest().version,
+      }).then(sendResponse);
+      return true;
+
+    case MESSAGES.SCORE_REPORT_REMOVE:
+      if (sender?.id !== chrome.runtime.id) {
+        sendResponse({ ok: false, error: "INVALID_REPORT" });
+        return false;
+      }
+      deleteReport(message.videoId).then(sendResponse);
       return true;
 
     default:
