@@ -1,159 +1,307 @@
-# SPEC — "Skor yanlış" işaretleme (skor itirazları)
+# SPEC — Tek tıkla güncelleme (native messaging updater)
 
-> Size: **M** · Tier: 2 · Date: 2026-12-19 · Status: **approved (gate 1, 2026-12-19)** · **closed (2026-12-19)**: T001 #32, T002 #33, T003 #34
-> Source: grill kararları K18–K21 (kullanıcı), K22–K28 (lead varsayımı ve architect düzeltmeleri), K29 (kullanıcı, gate 1). Proje K numaraları STATUS.md'deki K17'nin devamıdır.
+> Size: **L** · Tier: **3** · Date: 2026-12-19 · Status: **approved (gate 1, 2026-12-19)**
+> Ekler: [design.md](design.md) · [contracts/native-host.md](contracts/native-host.md) · [contracts/backup-format.md](contracts/backup-format.md)
+> Kaynak: grill K39–K42 (kullanıcı, 2026-12-19), K43–K52 (lead varsayımı). Proje K numaraları K38'in devamıdır.
+> Önceki spec (skor itirazları, kapalı): [archive/2026-12-19-score-reports-SPEC.md](archive/2026-12-19-score-reports-SPEC.md)
 
-## 1. Goal
-Kullanıcı, izleme sayfasındaki panelden skorunu yanlış bulduğu videoyu "skor yüksek" ya da "skor düşük" diye
-işaretler; o anki skor ve faktör dökümü yerelde saklanır. İşaretler options sayfasında listelenir, silinir ve JSON
-olarak indirilir. Başarı: sonraki skor kalibrasyonu (#30 gibi) tahmin yerine bu JSON'daki gerçek örneklerle yapılabilir.
+## 1. Goal and context
 
-## 2. Out of scope
-- Küçük resim badge'inden ya da tooltip'inden işaretleme (K18).
-- İçe aktarma (import), "tümünü sil", arama/filtre, sıralama seçenekleri.
-- Kayıtları sync'e, ayar yedeğine ya da herhangi bir dış servise göndermek.
-- İşaretlere göre skoru otomatik düzeltmek; istatistik sayfasında gösterim.
-- Shorts ve skoru olmayan videolar.
+Kullanıcı popup'ta "Güncelle"ye tıklayınca eklenti GitHub'daki son release'i (`youtubeQS-vX.Y.Z.zip`) doğrulanmış
+biçimde kendi kurulum dizinine alır ve kendini yeniden yükler; zip indirme, açma, `chrome://extensions`'ta yenileme yok.
+Unpacked eklenti kendi dosyalarını yazamaz; işi sabit tek bir operasyon yapan yerel bir **native messaging host** yapar
+(yol A). Eklenti bunun için geliştirme checkout'undan ayrı, sabit bir kurulum dizininden yüklenir; bu ID değiştirir, bu
+yüzden tek seferlik veri taşıma (tam JSON yedeği) da kapsamdadır.
 
-## 3. Requirements (testable)
+## 2. Scope / out of scope
 
-### Requirement: REQ-1 Panelden işaretleme
-The system SHALL izleme paneli bir skor (sayı) gösterdiğinde panelde "Skor yüksek" ve "Skor düşük" düğmelerini göstermek;
-birine tıklanınca o anki skor anlık görüntüsüyle bir kayıt oluşturmak.
-#### Scenario: İşaretleme
-- WHEN skoru 72 olan videonun panelinde "Skor yüksek"e tıklanır
-- THEN `yqs_score_reports` içinde o videoId için `direction: "too_high"`, `score: 72` ve faktör dökümünü taşıyan tek kayıt olur
-- AND panel "İşaretlendi: skor yüksek · Geri al" durumuna geçer ve not alanı açılır
-#### Scenario: Skor yok
-- WHEN panel "Skor hesaplanamadı" gösterir (skor null, hata ya da unscorable)
-- THEN işaretleme düğmeleri görünmez
-#### Scenario: SPA geçişi
-- WHEN A videosu işaretliyken SPA ile B videosuna geçilir, sonra A'ya dönülür
-- THEN B'nin panelinde iki düğme, A'nın panelinde "İşaretlendi" görünür; panelin `videoId`'sine uymayan geç gelen kayıt okuması atılır
-- AND kayıt durumu panel çizimine girdi olarak verilir (`buildWatchPanelHTML(data, report)`), skor cevabı sonradan gelse de işaretli durumu silmez
+**Kapsam:** native host (Python, stdlib) + kurulum betiği; manifest'e `nativeMessaging`; service worker'da güncelleme
+akışı; popup'ta sürüm satırı ve "Güncelle"; options'ta tam yedek dışa/içe aktarma (v2); Mac'e kurulum, göç ve uçtan uca
+deneme (lead, geçici Chrome profilinde; K58).
 
-### Requirement: REQ-2 İsteğe bağlı not
-The system SHALL işaretten sonra tek satırlık, en fazla 200 karakterlik not alanı sunmak; not boş bırakılabilir, Enter ya
-da "Kaydet" ile mevcut kayda yazılır. Not, aynı videoId ve aynı yönle `SCORE_REPORT_SAVE` olarak gönderilir; bu
-durumda yalnız `note` ve `updatedAt` değişir, `createdAt` ve ilk anlık görüntü korunur.
-#### Scenario: Not ekleme
-- WHEN işaretli videoda nota "intro 4 dk boş" yazılıp Enter'a basılır
-- THEN kaydın `note` alanı bu metin olur, `createdAt` değişmez, `updatedAt` güncellenir
-#### Scenario: Uzun not
-- WHEN 250 karakterlik not gönderilir
-- THEN kayda `note.trim().slice(0, 200)` yazılır
+**Out of scope:**
+- Host'un kendini güncellemesi (host değişince kurulum betiği yeniden çalıştırılır).
+- Popup'tan geri alma (rollback) düğmesi; `previous/` dizini yalnız elle geri dönüş içindir.
+- Pre-release / draft / belirli sürüme (downgrade) kurulum; yalnız `releases/latest`.
+- İmzalı checksum (minisign/sigstore); güven GitHub TLS + asset `digest` + sürüm eşleşmesidir (K46).
+- Paketli CRX + `update_url` + Chrome policy (yol C), git pull (yol B), manifest `key` ile ID sabitleme (K42).
+- Windows/Linux host'u; options sayfasında güncelleme düğmesi; arka planda otomatik kurulum.
+- Release sürecinin kendisi (v0.9.0 etiketi ve release ayrı iş).
 
-### Requirement: REQ-3 Kalıcılık, geri alma, tekrar işaret
-The system SHALL video başına en fazla bir kayıt tutmak; işaretli video yeniden açıldığında paneli işaretli durumda
-göstermek; "Geri al" kaydı silmek.
-#### Scenario: Yenileme sonrası
-- WHEN işaretli video sayfası yenilenir
-- THEN panel yine "İşaretlendi: …" durumunu ve kayıtlı notu gösterir
-#### Scenario: Geri al
-- WHEN "Geri al"a tıklanır
-- THEN kayıt silinir ve panel iki düğmeli duruma döner
-#### Scenario: Üzerine yazma
-- WHEN aynı video için farklı yönde kayıt kaydedilir (ör. geri alınıp "Skor düşük" seçilir ya da başka sekmeden)
-- THEN listede o videoId için tek kayıt vardır; son yönü, yeni anlık görüntüyü ve yeni `createdAt`'i taşır
+## 3. Users and flows
 
-### Requirement: REQ-4 Kayıt sınırı
-The system SHALL en çok 500 kayıt tutmak; 501. kayıt eklenince `createdAt`'i en eski olan kaydı düşürmek (not
-düzenlemek kaydı korumaya almaz).
-#### Scenario: Sınır
-- WHEN 500 kayıt varken yeni bir video işaretlenir
-- THEN kayıt sayısı 500 kalır, yeni kayıt vardır, en eski kayıt yoktur
+- **İlk kurulum (bir kez, elle):** eski eklentide options → "Dışa aktar" (tam yedek) · `tools/updater/install.sh` · Chrome'da
+  "Load unpacked" → kurulum dizini · yeni eklentide options → "İçe aktar" · eski (geliştirme) eklentisini kapat.
+- **Güncelleme (her sürüm):** popup açılır → "v0.9.1 hazır · Güncelle" → tıkla → birkaç saniye "Kuruluyor…" → eklenti
+  yeniden yüklenir; popup kapanır, bir sonraki açılışta yeni sürüm görünür.
+- **Geliştirme:** checkout eski ID'siyle ayrı yüklenebilir; host'a izni olmadığı için popup "Güncelleyici bu kurulum
+  için değil" der (REQ-1 `host_forbidden`).
 
-### Requirement: REQ-5 Options listesi ve silme
-The system SHALL options "Skor" sekmesinde "Skor itirazları" kartında kayıtları `createdAt` azalan sırada listelemek: başlık
-(izleme linki), kanal, skor (tier rengiyle), yön, not, tarih ve kaldır düğmesi; kayıt yoksa boş durum metni.
-#### Scenario: Silme
-- WHEN bir satırın kaldır düğmesine tıklanır
-- THEN kayıt depodan silinir ve satır listeden kalkar
-#### Scenario: Canlı güncelleme
-- WHEN options açıkken bir YouTube sekmesinde video işaretlenir
-- THEN liste yenilemeden yeni satırı gösterir (K12 deseni: `chrome.storage.onChanged`)
+## 4. Requirements
 
-### Requirement: REQ-6 JSON dışa aktarma
-The system SHALL karttaki "JSON indir" düğmesiyle tüm kayıtları `youtubeQS-score-reports-<ts>.json` dosyası olarak
-indirmek; kayıt yokken düğme pasif olmak.
-#### Scenario: İndirme
-- WHEN 3 kayıt varken "JSON indir"e tıklanır
-- THEN dosya `{ _exportedAt, extVersion, count: 3, reports: [...] }` biçimindedir ve API anahtarı ya da ayar içermez
+### Requirement: REQ-1 Sürüm denetimi
+The system SHALL popup açıldığında, son başarılı denetim 6 saatten eskiyse host'a `check` göndermek, sonucu
+`storage.local` içinde `yqs_update_check` anahtarında saklamak ve popup'ta kurulu/son sürümü göstermek.
 
-### Requirement: REQ-7 Doğrulama ve tek yazıcı
-The system SHALL depoya yalnız service worker'dan yazmak; gelen kaydı `sanitizeReport` ile doğrulamak ve geçersizini
-reddetmek.
-#### Scenario: Geçersiz girdi
-- WHEN videoId 11 karakterlik `[A-Za-z0-9_-]` değildir ya da direction `too_high`/`too_low` değildir
-- THEN SW `{ ok: false, error: "INVALID_REPORT" }` döner ve depo değişmez
-#### Scenario: Eşzamanlı yazma
-- WHEN iki sekme aynı anda farklı videoları işaretler
-- THEN iki kayıt da depoda olur (yazmalar sıraya alınır, kayıp güncelleme yok)
+#### Scenario: Yeni sürüm var
+- WHEN kurulu 0.8.0, GitHub `latest` v0.9.0
+- THEN popup "Sürüm 0.8.0 · v0.9.0 hazır" ve etkin "Güncelle" düğmesi gösterir
 
-## 4. Interface contracts
-| Kind | Name | Signature / shape | Consumer |
-|---|---|---|---|
-| module (yeni, saf) | `extension/src/shared/score-reports.js` | `REPORT_CAP = 500`, `NOTE_MAX = 200`, `DETAILS_MAX_BYTES = 16384`; `sanitizeReport(input, { now, extVersion }) -> Report \| null`; `upsertReport(items, report, cap = REPORT_CAP) -> Report[]` (yeni dizi, `createdAt` azalan; aynı videoId + aynı yön: `createdAt` ve anlık görüntü korunur, `note`/`updatedAt` güncellenir; farklı yön: tam değiştirme); `removeReport(items, videoId) -> Report[]`; `buildReportRows(items) -> Row[]` (options satır modeli: başlık, link, kanal, skor, tier, yön etiketi, not, tarih metni); `buildExport(items, { now, extVersion }) -> object`; `exportFileName(now) -> string` | store, options, unit test |
-| module (yeni) | `extension/src/background/score-reports-store.js` | `saveReport(input, { now, extVersion }) -> Promise<{ ok, report } \| { ok: false, error }>`; `deleteReport(videoId) -> Promise<{ ok } \| { ok: false, error }>`; modül düzeyinde `writeQueue` (desen: `time-saved.js` `recordTimeSaved`) | SW switch yalnız buna yönlendirir; unit test (`chrome.storage.local` mock) |
-| storage key | `STORAGE_KEYS.scoreReports = "yqs_score_reports"` (local) | `{ v: 1, items: Report[] }` | yalnız store yazar; content script ve options `chrome.storage.local.get` ile doğrudan okur, options `onChanged` dinler |
-| message | `SCORE_REPORT_SAVE` | `{ type, report: { videoId, direction, note, snapshot } }` → `{ ok: true, report }` \| `{ ok: false, error }` | content script |
-| message | `SCORE_REPORT_REMOVE` | `{ type, videoId }` → `{ ok: true }` \| `{ ok: false, error }` | content script, options |
-| type | `Report` | `{ videoId, title, channelId, channelTitle, direction: "too_high"\|"too_low", note, score, tier, confidence, confidenceTier, details: { factors, usedFactors, missing, effectiveWeights, penalties, clickbait, heatmap, confidenceInfo, durationSec, ageDays, categoryId }, extVersion, createdAt, updatedAt }` (ISO tarih) | hepsi |
+#### Scenario: Güncel
+- WHEN kurulu sürüm = `latest`
+- THEN popup "Sürüm 0.8.0 · Güncel" gösterir, düğme yoktur
 
-`snapshot` = content script'in paneli çizdiği skor girdisi (`score, tier, confidence, confidenceTier, title, channelId,
-channelTitle, details`); `sanitizeReport` yalnız yukarıdaki alanları alır. `details` düz JSON olarak kopyalanır ve
-yalnız listedeki üst düzey anahtarlar kalır (`sponsorSummary`, `dearrow` atılır); iç sayılar dokunulmadan kalır
-(`durationSec: 3600` korunur). Serileştirilmiş `details` 16 KB'ı aşarsa kayıt `INVALID_REPORT` olur. Yalnız `score` ve
-`confidence` 0–100'e sıkıştırılır; metinler kısaltılır (başlık ≤ 300, kanal adı ve kanal ID'si ≤ 120). Sayısal olmayan
-`score` reddedilir, sayısal olmayan `confidence` `null`, bilinmeyen `tier` `"gray"` olur (K30).
+#### Scenario: Önbellek
+- WHEN son başarılı denetim 2 saat önce yapıldı
+- THEN host çağrılmaz, saklanan sonuç gösterilir
 
-Design system: [options.css `:root` token'ları](../../extension/src/options/options.css) ve options.html'deki SVG sprite
-(`yqs-i-*`); panelde mevcut `yqs-wp-*` sınıfları ve [badge.css](../../extension/src/content/badge.css). Yeni ikon SVG, emoji değil.
+#### Scenario: Sürüm uyuşmazlığı (K59)
+- WHEN saklanan sonuç taze ama `installed` ≠ `chrome.runtime.getManifest().version` (ör. `install.sh --from` ile elle kuruldu)
+- THEN önbellek bayat sayılır ve host'a yeniden `check` gönderilir
 
-## 5. Data and migration
-Yeni local anahtar `yqs_score_reports`; migration yok. `unlimitedStorage` izni zaten var, manifest değişmez. Geri alma:
-özelliği kaldıran sürümde anahtar okunmaz; veri silinmez, gerekirse elle silinir.
+#### Scenario: Host yok
+- WHEN native çağrı Chrome'un "Specified native messaging host not found." hatasıyla düşer
+- THEN SW `{ok:false, error:"host_missing"}` döner; popup "Güncelleyici kurulu değil (README › Tek tıkla güncelleme)"
+  gösterir, düğme yoktur, hata önbelleğe yazılmaz
 
-## 6. Security note
-- Korumalı yol yok (`manifest.json`, CI workflow'u, sır dokunulmuyor) · Tier 2.
-- Not ve başlık kullanıcı/API metnidir: panelde ve options'ta `escapeHtml` ya da `textContent` ile basılır (eklenti sayfasında XSS yok).
-- SW mesajları yalnız eklentinin kendisinden kabul edilir (`sender.id === chrome.runtime.id`), girdi `sanitizeReport`'tan geçer.
-- Dış sisteme yazma yok. Tek yerel anahtar, tek yazıcı (SW), yazmalar promise kuyruğuyla sıralı; `storage.set` hatasında
-  `{ ok: false, error: "STORAGE_FAILED" }` döner, panel hata metni gösterir ve işaretsiz kalır (K25).
-- Dışa aktarma yalnız kayıtları içerir; API anahtarı ve ayarlar yok.
+#### Scenario: Host izinsiz (geliştirme checkout'u)
+- WHEN native çağrı "Access to the specified native messaging host is forbidden." hatasıyla düşer
+- THEN SW `host_forbidden` döner; popup "Güncelleyici bu kurulum için değil" gösterir, düğme yoktur, önbelleğe yazılmaz
 
-## 7. Acceptance criteria (DoD)
-- [x] Saf mantık (REQ-2/3/4/6/7 ve REQ-5 satır modeli): `tools/unit/score-reports.test.mjs`; en az: not trim+slice,
-  `createdAt` korunur, farklı yön tam değiştirir, 501. kayıt en eski `createdAt`'i düşürür, `durationSec: 3600` korunur,
-  `sponsorSummary`/`dearrow` atılır, 16 KB üstü `details` reddedilir, geçersiz videoId/direction reddedilir, export biçimi.
-- [x] Store (REQ-7): `tools/unit/score-reports-store.test.mjs`, `chrome.storage.local` mock'uyla: iki paralel kayıt ikisi de
-  kalır; `set` reddi `STORAGE_FAILED` döner ve depo değişmez; geçersiz girdi `INVALID_REPORT` döner ve depo değişmez.
-- [x] Panel (REQ-1/3): mevcut TEST 28 harness'ında (`tools/smoke/content-script-harness.html`) senaryolar: skorlu panelde iki
-  düğme, skorsuzda yok; işaretle sonra "İşaretlendi"; A işaretli, B'ye SPA geçişinde iki düğme, A'ya dönüşte "İşaretlendi".
-- [x] Options DOM bağlantısı (REQ-5/6: kaldır, canlı güncelleme, pasif düğme) için smoke harness'ı kurulmaz; aşağıdaki elle
-  doğrulamada denenir. Verification command: `node --test 'tools/unit/*.test.mjs' && node tools/smoke/run-smoke.mjs` → 0 failed
-- [x] Gerçek YouTube'da yüklü eklentide (eklenti yenilendikten sonra): bir video işaretlenir, not eklenir, sayfa yenilenir
-  (durum korunur), options'ta görünür, JSON indirilir, silinir; ekran görüntüsüyle
-- [x] Tier 2: `qa` ACCEPT ve `security` CLEAN
-- [x] PR gövdesinde "## How I tested"
+#### Scenario: Diğer denetim hatası
+- WHEN host `{ok:false, error:"network"}` döner
+- THEN popup "Sürüm 0.8.0 · Denetlenemedi: GitHub'a ulaşılamadı (network)" gösterir; hata önbelleğe yazılmaz
 
-## 8. Open questions
-- Yok.
+#### Scenario: Yetkisiz gönderen
+- WHEN `UPDATE_CHECK` ya da `UPDATE_INSTALL`, URL'si eklenti kökünde olmayan bir gönderenden (content script:
+  `sender.url` = youtube.com sayfası) gelir
+- THEN SW host'u çağırmaz ve `{ok:false, error:"forbidden_sender"}` döner
 
-## 9. Decisions
-- K18 (kullanıcı, geri alınır): İşaretleme yalnız izleme panelinde; badge tıklanamaz ve kart linkinin içinde.
-- K19 (kullanıcı, geri alınır): Kullanıcıdan yön + isteğe bağlı ≤ 200 karakter not alınır; kayıt tıklamada oluşur, not sonradan eklenir.
-- K20 (kullanıcı, geri alınır): Liste options "Skor" sekmesinde yeni kartta; Kanallar kartının liste/kaldır düzeni ve ayar dışa aktarmanın dosya indirme kodu yeniden kullanılır.
-- K21 (kullanıcı, geri alınır): `chrome.storage.local`, video başına 1 kayıt (üzerine yazar), en çok 500, en eski düşer.
-- K22 (lead, geri alınır): Depoya tek yazıcı service worker; content script ve options mesajla yazar. Saf mantık `shared/score-reports.js`'te, unit test edilebilir (AX/DX).
-- K23 (lead, geri alınır): Anlık görüntü content script'ten gelir (kullanıcının gördüğü skor), SW yeniden hesaplamaz; SW yalnız doğrular ve kırpar.
-- K24 (lead, geri alınır): İşaretli durumda yön değiştirmek için önce "Geri al"; ayrı "yönü değiştir" düğmesi yok (daha az UI durumu).
-- K25 (lead, geri alınır): Yazma hatasında iyimser UI yok; panel SW cevabını bekler.
-- K26 (lead, geri alınır): Kayda `extVersion` ve `effectiveWeights` girer; farklı sürümlerin ve ağırlıkların kayıtları kalibrasyonda ayrılabilir.
-- K27 (lead, geri alınır): Depo erişimi store modülünde (`score-reports-store.js`, `writeQueue`); SW switch ince kalır, yazma yolu unit test edilir (architect bulgusu 3).
-- K28 (lead, geri alınır): Options için yeni smoke harness'ı yok; satır modeli ve export saf fonksiyonla unit test edilir, DOM bağlantısı elle doğrulanır (architect bulgusu 4; Kanallar kartının `channel-rows.js` deseni).
-- K29 (kullanıcı, geri alınır): Okuma mesajı yok (`SCORE_REPORT_GET`, `SCORE_REPORTS_LIST` çıkarıldı); okuyucular depoyu doğrudan okur, SW yalnız SAVE/REMOVE işler. Tek yazıcı kuralı (K22) korunur (architect P2).
-- K30 (lead, dispatch, geri alınır): Architect job B'nin 5 P2 `fix` bulgusu kartlarda çözüldü: sayısal olmayan `snapshot.score` reddedilir (`INVALID_REPORT`); yabancı `sender.id` `{ ok: false, error: "INVALID_REPORT" }` alır; 120 karakter sınırı `channelTitle` ve `channelId` için; panel daraltılınca işaret satırı görünür kalır; options tier rengi `stats.css:259-263` paletinden birebir kopyalanır.
-- K31 (lead, dispatch, geri alınır): T003'ün yüklü eklentide elle denetimi implementer'dan merge sonrası lead adımına taşındı (arka plan `-p` oturumunda yüklü eklenti yok); 2026-12-19'da gerçek Chrome'da yapıldı.
-- K32 (lead, review, geri alınır): T002 security Low kabul edildi, düzeltilmedi: panel düğme olayları `e.isTrusted` bakmıyor ve `videoId`'yi `panel.dataset`'ten okuyor; YouTube sayfa betiği yerel kayıt oluşturup silebilir. Etki yalnız yerel, SW girdiyi doğruluyor, mevcut panel düğmeleri de aynı desende.
-- K33 (lead, review, geri alınır): T003 qa P2 kabul edildi, düzeltilmedi: options sayacı ve dışa aktarma düğmesi `items.length`, satırlar `buildReportRows` (falsy kayıtları atar) kullanıyor; SW yalnız temizlenmiş kayıt yazdığı için uyumsuzluk erişilemez.
+### Requirement: REQ-2 Güncelleme ve yeniden yükleme
+The system SHALL "Güncelle"ye tıklanınca isteği service worker'a iletmek; service worker host'a `update`'i
+`chrome.runtime.connectNative` portu üzerinden gönderip (tek istek, tek cevap, sonra `disconnect`) `ok: true` cevabında
+`yqs_update_check`'i silip `chrome.runtime.reload()` çağırmak. Host, stdout kapansa bile başladığı swap'ı bitirir.
+
+#### Scenario: Başarılı
+- WHEN kurulu 0.7.99, `latest` v0.8.0 ve kullanıcı "Güncelle"ye tıklar
+- THEN kurulum dizinindeki `manifest.json` sürümü 0.8.0 olur ve eklenti yeniden yüklenir; elle adım yoktur
+
+#### Scenario: Popup kapansa da biter
+- WHEN kullanıcı "Güncelle"den hemen sonra popup'ı kapatır
+- THEN açık `connectNative` portu SW'yi canlı tutar (Chrome 105+), güncelleme tamamlanır ve eklenti yeniden yüklenir
+  (E2E'de denenir)
+
+#### Scenario: Hata
+- WHEN host `ok: false` döner (ör. `digest_mismatch`)
+- THEN eklenti yeniden yüklenmez, popup hata kodunu Türkçe metinle gösterir, kurulu dosyalar değişmez
+
+### Requirement: REQ-3 Host doğrulaması
+The system SHALL host'ta yalnız sabit depo `tahircengiz/youtubeQS`'un `releases/latest` kaydını kabul etmek ve kurmadan
+önce [contracts/native-host.md](contracts/native-host.md) §Doğrulama adımlarının hepsini geçirmek.
+
+#### Scenario: Digest uyuşmazlığı
+- WHEN indirilen zip'in sha256'sı asset `digest` alanıyla eşleşmez
+- THEN host `digest_mismatch` döner, `current/` dokunulmadan kalır
+
+#### Scenario: Zip-slip
+- WHEN zip içinde `../x`, mutlak yol, ters bölü, NUL/kontrol karakteri, symlink ya da başka özel girdi, NFC + casefold
+  sonrası çift ad ya da 2.000'den fazla girdi vardır
+- THEN host `bad_zip` döner, hiçbir dosya `staging/` dışına ve `current/` altına yazılmaz
+
+#### Scenario: Zip bombası
+- WHEN girdilerin gerçekte açılan baytı (bildirilen `file_size` değil) 50 MB'ı aşar
+- THEN host açmayı keser, `too_large` döner, `current/` değişmez
+
+#### Scenario: Sürüm eşleşmesi
+- WHEN etiket v0.9.0 ama zip'teki `manifest.json` sürümü 0.8.9
+- THEN host `version_mismatch` döner
+
+#### Scenario: İzin artışı
+- WHEN yeni sürümün manifest'i `permissions`, `optional_permissions`, `host_permissions`, `optional_host_permissions`
+  ya da `content_scripts[].matches` kümesine kurulu sürümde olmayan bir değer ekler, ya da `externally_connectable`,
+  `web_accessible_resources`, `content_security_policy`, `key` alanlarından birini değiştirir
+- THEN host `permission_change` döner, `current/` değişmez; popup "Bu sürüm yeni izin istiyor; kurulum betiğiyle kur
+  (permission_change)" gösterir; `install.sh --from` izin farkını basar ve onay sorar (K55)
+
+#### Scenario: Yanlış origin
+- WHEN host `argv[1]` olarak izinli origin dışında bir değerle başlatılır
+- THEN host `forbidden_origin` döner, ağa çıkmaz (K56)
+
+#### Scenario: Yeni değil
+- WHEN `latest` kurulu sürümden yeni değil
+- THEN `update` `not_newer` döner, dosya değişmez
+
+### Requirement: REQ-4 Atomik değişim ve kurtarma
+The system SHALL yeni sürümü `staging/` altına açıp doğruladıktan sonra `current/` → `previous/`, `staging/` →
+`current/` adlandırmasıyla değiştirmek; her komut önce kilidi almayı denemek ve yalnız kilit elindeyken, `current/` yok
+ve `previous/` varsa onu geri almak.
+
+#### Scenario: Yarıda kesilme
+- WHEN host iki rename arasında öldürülür (`current/` yok, `previous/` var)
+- THEN bir sonraki `check` ya da `update` önce `previous/` → `current/` yapar ve normal devam eder
+
+#### Scenario: Eşzamanlı istek
+- WHEN ikinci bir `update` ilk sürerken gelir
+- THEN ikinci `busy` döner
+
+#### Scenario: Swap sırasında denetim
+- WHEN `update` iki rename arasındayken (`current/` yok) bir `check` gelir
+- THEN `check` kilidi alamaz, kurtarma yapmaz, dosyalara dokunmaz ve `busy` döner; `update` swap'ı bozulmadan bitirir
+
+### Requirement: REQ-5 Tam yedek (v2)
+The system SHALL options "Yedekleme & Restore" dışa aktarımına ayarlar, kanal listeleri, skor itirazları ve kazanılan
+süre istatistiğini [contracts/backup-format.md](contracts/backup-format.md) v2 biçiminde yazmak; içe aktarımda v1 ve v2'yi
+kabul etmek.
+
+#### Scenario: Dışa → içe
+- WHEN eski kurulumda dışa aktarılan v2 dosya yeni (boş) kurulumda içe aktarılır
+- THEN `getSettings()`, `getChannelLists()`, `yqs_score_reports` (zaman damgaları dahil), `yqs_time_saved` eski
+  kurulumla aynı değerleri verir (süre istatistiğinde `byMonth` en çok 24 ay)
+
+#### Scenario: v1 dosya
+- WHEN v0.8.0'ın ürettiği v1 dosya içe aktarılır
+- THEN bugünkü davranış korunur (yalnız fark: uygulamadan önce `confirm()`): ayarlar ve `settings` içindeki kanal
+  listeleri yüklenir; itirazlar ve süre istatistiği değişmez
+
+#### Scenario: Kötü niyetli dosya
+- WHEN dosya 20 MB'tan büyüktür ya da `channelLists` içinde `__proto__` / bilinmeyen anahtar vardır
+- THEN 20 MB üstü okunmadan reddedilir; bilinmeyen anahtarlar yok sayılır, `Object.prototype` değişmez
+
+#### Scenario: API key
+- WHEN "API anahtarını dahil et" işaretsiz dışa aktarılır
+- THEN dosyada `apiKey` yoktur ve içe aktarım mevcut anahtarı silmez
+- AND dosyada mevcut anahtardan farklı bir `apiKey` varsa `confirm()` metni bunu ayrıca söyler
+
+## 5. Architecture
+
+Ayrıntı ve akış çizimi: [design.md](design.md). Özet: popup → (runtime message) → service worker → (native messaging:
+`check` için `sendNativeMessage`, `update` için `connectNative`) → `com.youtubeqs.updater` (Python) → GitHub API (HTTPS)
+→ `staging/` → swap → SW `chrome.runtime.reload()`. Native çağrıyı popup değil SW yapar (K45), böylece popup kapansa da
+iş biter.
+Design system: popup'ın mevcut CSS değişkenleri (`extension/src/popup/popup.html` `--accent` vb.) ve
+`extension/src/shared/themes.js`; yeni bileşen yok, sürüm satırı mevcut `.status` satır desenini kullanır.
+
+## 6. Interface contracts
+
+| Arayüz | Yer | Sözleşme |
+|---|---|---|
+| Native host protokolü | `com.youtubeqs.updater` | [contracts/native-host.md](contracts/native-host.md) |
+| Popup → SW | `chrome.runtime.sendMessage` | `{type: MESSAGES.UPDATE_CHECK}` → `{ok:true, ...UpdateState}` ya da `{ok:false, error}`; `{type: MESSAGES.UPDATE_INSTALL}` → `{ok:false, error}` (başarıda cevap yerine reload) |
+| `error` kodları | SW | host kodları ([native-host](contracts/native-host.md)) + `host_missing`, `host_forbidden`, `forbidden_sender` |
+| Gönderen kuralı | SW | yalnız `sender.id === chrome.runtime.id` ve `sender.url` `chrome.runtime.getURL("")` ile başlıyorsa (K57) |
+| `UpdateState` | `storage.local.yqs_update_check` | `{checkedAt: ms, installed: "x.y.z", latest: "x.y.z", newer: bool}`; yalnız `ok:true` saklanır |
+| Yedek dosyası | options dışa/içe aktarma | [contracts/backup-format.md](contracts/backup-format.md) |
+
+## 7. Data model and migration
+
+- Yeni anahtar: `storage.local.yqs_update_check` (önbellek; yedeğe girmez).
+- ID göçü (tek seferlik, elle): eski ID `odhgnbkgpcaklmfofffgnlnmckkgndel` (checkout yolu) → yeni ID (kurulum dizini
+  yolundan türev; `install.sh` hesaplar ve basar, lead Chrome'da doğrular). Veri taşıma = REQ-5 tam yedek.
+- Eski kurulumun verisi silinmez; geliştirme eklentisi olarak kalır (kapatılır, kaldırılmaz).
+
+## 8. Security and privacy
+
+**Varlıklar:** Mac kullanıcı hesabında kod çalıştırma (host + eklenti kodu), eklenti verisi (API key dahil).
+**Saldırgan / yüzey:**
+1. Kötü niyetli web sayfası / ele geçirilmiş youtube.com renderer'ı → content script `connectNative` çağıramaz; SW'ye
+   `UPDATE_*` mesajı atabilir, bu yüzden SW gönderen kuralını uygular (yalnız eklenti sayfaları, §6, K57).
+   `allowed_origins` yalnız yeni ID (K44).
+2. Ele geçirilmiş eklenti sayfası (XSS) → host parametre almaz (`cmd` dışında alan yok sayılır); yapabileceği en kötü şey
+   sabit depodaki son release'i kurmaktır.
+3. GitHub hesabı/release ele geçirilmesi → kötü zip kurulabilir (tedarik zinciri). Önlem: yalnız sahibin release'i,
+   TLS, `digest`, sürüm eşleşmesi; imza kapsam dışı (K46, risk §12).
+4. Ağda araya girme → TLS doğrulaması kapatılamaz; indirme yönlendirmesi yalnız `github.com`,
+   `objects.githubusercontent.com`, `release-assets.githubusercontent.com` (K47).
+5. Kötü zip → zip-slip, symlink, çift ad, girdi sayısı, gerçek açılan bayt sınırı; elle, girdi girdi açma
+   (`extractall` yok), `realpath` ile `staging/` içinde kalma denetimi, dosyalar 0644 / dizinler 0755 (REQ-3,
+   [native-host](contracts/native-host.md) §Doğrulama 8).
+6. Kötü yedek dosyası (içe aktarma) → boyut sınırı, anahtar allowlist'i (`Object.hasOwn`), mevcut normalizer'lar,
+   `textContent` ile gösterim (REQ-5, [backup-format](contracts/backup-format.md)).
+**Korumalı yollar 🔐:** `extension/manifest.json` (`nativeMessaging` izni). `delix.json` ve `.github/workflows/**`
+değişmez: Python testleri bir Node test sarmalayıcısıyla mevcut `test_command`'a girer (K49).
+**🔐 Global güvenlik onay kapısı:** kullanıcı (2026-12-19) host'u yalnız geçici test profiline kurmayı seçti (K58);
+günlük Chrome'a kalıcı kurulum bu spec'te yok ve ayrıca onay ister. Onay
+`prj_HomeLab/docs/runbooks/guvenlik-onay-kapisi.md` tablosuna yazılır.
+**Gizlilik:** host yalnız GitHub API'ye anonim istek atar; kullanıcı verisi göndermez. Log
+`~/Library/Logs/youtubeQS-updater.log` (yalnız zaman, komut, sürümler, hata kodu; cevap gövdesi ve imzalı URL yok;
+1 MB'ta döner, bir eski dosya tutulur; K56).
+**Host sertleştirme (K56):** shebang `#!/usr/bin/python3 -I` (PYTHONPATH ve user site yok sayılır); `argv[1]` izinli
+origin değilse red; `install.sh` kurulum kökünü 0700, `host.py`'yi 0755, host manifest'ini 0644 yapar ve bunlardan biri
+grup/herkes tarafından yazılabilirse kurmayı reddeder.
+
+## 9. Operations
+
+- **Kurulum:** `tools/updater/install.sh [--from <dir|zip>] [--root <dir>] [--profile <chrome-user-data-dir>]`
+  (varsayılan: GitHub latest, kök `~/Library/Application Support/youtubeQS`, host manifest Chrome'un kullanıcı
+  `NativeMessagingHosts` dizini). `--profile` verilirse host manifest `<profile>/NativeMessagingHosts/`'a yazılır (Chrome
+  kullanıcı düzeyi native host dizini = user data dir altında; 2026-12-19 probuyla doğrulandı). Günlük Chrome'a kalıcı
+  kurulum ayrı iş ve `/mac-change` (R1) + güvenlik onayı ister.
+- **Kaldırma:** `tools/updater/install.sh --uninstall [--root] [--profile]` host manifest'ini ve `updater/` dizinini
+  siler; `extension/` dizinine ve eklenti verisine dokunmaz.
+- **Geri alma (sürüm):** `previous/` → `current/` elle rename + `chrome://extensions` yenile (README'de tek satır).
+- **İzleme:** log dosyası; popup hata metni.
+
+## 10. Acceptance criteria (DoD) and test strategy
+
+- Unit (Node `node --test`): sürüm karşılaştırma, önbellek tazeliği, host cevabı ve iki Chrome hata metni → durum
+  eşlemesi, gönderen kuralı, yedek v2 oluşturma/ayrıştırma (v1 uyumu, apiKey, `__proto__`, zaman damgası korunumu).
+- Unit (Python `unittest`, Node sarmalayıcıyla): doğrulama adımları (digest, zip-slip, symlink, boyut, sürüm
+  eşleşmesi, yönlendirme host'u, çift ad, girdi sayısı, gerçek bayt sınırı), swap + kurtarma, kilit, swap sırasında
+  `check`, stdout kapalıyken swap'ın bitmesi, protokol çerçeveleme; ağ yerel fixture ile, gerçek GitHub yok.
+- E2E (lead, K58; hedef sürüm GitHub'daki gerçek son release, 2026-12-19'da v0.8.0, zip kökünde `manifest.json` ve
+  asset `digest` doğrulandı): scratchpad'de geçici Chrome profili (`--user-data-dir`, `--enable-unsafe-extension-debugging`,
+  CDP `Extensions.loadUnpacked`); `install.sh --from <dal build'i, sürüm 0.7.99> --root <scratch> --profile <scratch>` →
+  popup "v0.8.0 hazır" → Güncelle → popup kapatılır → `chrome://extensions` 0.8.0 gösterir; popup ve
+  `chrome://extensions` ekran görüntüleri (K41). Test sonrası profil ve kök silinir; günlük Chrome'a dokunulmaz.
+- Göç provası (geçici profilde): checkout eklentisi yüklenip örnek veri girilir, dışa aktarılır → kurulu eklentiye içe
+  aktarılır → ayarlar, kanal listesi sayısı, itiraz sayısı aynı.
+- `test_command` yeşil, gitleaks temiz, PR'lar açık.
+
+## 11. Wave plan draft
+
+- Dalga 1 (paralel, sözleşmeler sabit, dosyalar ayrık): **T004** `tools/updater/**` + `tools/unit/updater-host.test.mjs`
+  (devops, Tier 3) · **T005** `extension/manifest.json`, `service-worker.js`, `shared/constants.js`, `shared/updater.js`,
+  `popup/*` + kendi testi (frontend, Tier 3; host yokken popup ve smoke testi hata vermez) · **T006**
+  `options/backup.js`, `options/options.js`, gerekirse `options.html` + kendi testi (frontend, Tier 2; `constants.js`'e
+  dokunmaz, K53).
+- Dalga 2: **T007** (lead, kod değil) geçici profilde E2E ve göç provası, ekran görüntüleri, README bölümü.
+
+## 12. Risks
+
+- [Orta] Release/hesap ele geçirilirse mevcut izinler içinde kötü kod kurulabilir; önlem: kurulum yalnız kullanıcı
+  tıklayınca, izin artışı reddi (K55), GitHub 2FA (kullanıcıda), imza ileride.
+- [Orta] Chrome unpacked ID'yi gerçek yoldan (symlink çözülmüş) türetir; önlem: `current/` gerçek dizin, symlink yok (K43).
+- [Düşük] Xcode Python'unun TLS güven deposu; önlem: implementasyonda doğrula, gerekirse sabit argümanlı `/usr/bin/curl` (K48).
+- [Düşük] Geliştirme ve kurulu eklenti aynı anda açıkken badge'ler ikilenir; önlem: README'de "geliştirme eklentisini kapat".
+
+## 13. Open questions
+
+- (P2, security review) İndirme sertleştirmesi: API cevabını 1 MB ile sınırlamak; asset'i akışla, `size` alanına
+  güvenmeden 10 MB'ta kesmek; `browser_download_url`'i `https://github.com/tahircengiz/youtubeQS/releases/download/<tag>/<ad>`
+  kalıbına sabitlemek; yönlendirmeyi bağlanmadan önce özel handler ile en çok 5 adım denetlemek; curl yedeğinde `-L` yerine
+  `--proto =https --max-redirs 0` ile elle izlemek; log'a URL'yi query'siz yazmak. T004 implementer'ı ucuz olanları
+  benimseyebilir; review bunlar için bloklamaz.
+
+## 14. Decisions
+
+- K39 (kullanıcı, geri alınır): Göç için tam yedek: ayarlar + kanal listeleri + skor itirazları + süre istatistiği; önbellek ve kota hariç.
+- K40 (kullanıcı, geri alınır): Denetim popup açılışında, 6 saat önbellekli; düğme yalnız yeni sürüm varsa.
+- K41 (kullanıcı, geri alınır): E2E "sonraki sürüm" = sahte düşük yerel sürüm (0.7.99 → gerçek v0.8.0); GitHub'a yayın yok.
+- K42 (kullanıcı, geri alınır): Manifest `key` yok; ID kurulum dizini yolundan türer.
+- K43 (lead, geri alınır): Varsayılan kurulum kökü `~/Library/Application Support/youtubeQS/` → `extension/current` (Chrome'un yüklediği), `extension/previous`, `extension/staging`, `updater/host.py`; symlink yok. Kök `--root` ile değişebilir (K58).
+- K44 (lead, geri alınır): Host adı `com.youtubeqs.updater`; `allowed_origins` yalnız yeni ID; host manifest `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/`.
+- K45 (lead, geri alınır): Native çağrıyı service worker yapar; `check` için `sendNativeMessage`, `update` için `connectNative` (port SW'yi canlı tutar, architect review); popup yalnız mesaj atar.
+- K46 (lead, geri alınır): Güven modeli TLS + asset `digest` (sha256) + etiket ↔ manifest sürüm eşleşmesi; imza kapsam dışı.
+- K47 (lead, geri alınır): Host'ta sabitler: depo, asset adı kalıbı `youtubeQS-v<semver>.zip`, izinli indirme host'ları, zip ≤ 10 MB, açılmış ≤ 50 MB; parametre yok, test için yalnız modül düzeyinde enjekte edilebilir.
+- K48 (lead, geri alınır): Host Python 3 stdlib, `/usr/bin/python3` shebang; TLS urllib ile, Xcode Python sistem güven deposunu kullanmıyorsa `/usr/bin/curl` (sabit argüman, `-k` yok).
+- K49 (lead, geri alınır): Python testleri `tools/unit/updater-host.test.mjs` sarmalayıcısıyla mevcut `test_command` ve CI'da koşar; korumalı `delix.json`/CI değişmez. Bedel: test çıktısı iki katman (DX biraz düşer, protected path değişikliği yok).
+- K50 (lead, geri alınır): `check` kurulu sürümü host'ta `current/manifest.json`'dan okur, eklentinin bildirdiğine güvenmez.
+- K51 (lead, geri alınır): Yedek v2 içe aktarımı dosyada olan her bölümü değiştirir (birleştirmez); onay iletişim kutusu sorar.
+- K52 (lead, geri alınır): Native hata metinleri popup'ta Türkçe, kod adı parantez içinde (ör. "İndirilen dosya doğrulanamadı (digest_mismatch)").
+- K53 (lead, geri alınır): İçe aktarım `storage.local`'a (itirazlar, süre istatistiği) options sayfasından doğrudan yazar; SW kuyruğu atlanır. Bedel: içe aktarma anında SW aynı anahtara yazarsa son yazan kazanır (tek seferlik göçte kabul); kazanç: T006, T005'in dosyalarına dokunmaz.
+- K54 (lead, geri alınır): Kilit kurtarmadan önce alınır; `check` kilidi alamazsa salt okur ve `busy` döner (iki review'ın ortak P1'i).
+- K55 (kullanıcı, geri alınır): Güncelleyici izin artışı ya da güvenlikle ilgili manifest alanı değişikliği olan sürümü kurmaz (`permission_change`); o sürüm `install.sh --from` ile, izin farkı gösterilip onaylanarak kurulur (security review P1 add).
+- K56 (kullanıcı, geri alınır): Host sertleştirmesi: `python3 -I`, `argv[1]` origin denetimi, dosya izinleri ve reddetme kuralı, log içeriği ve dönüşü (security review P2 add).
+- K57 (lead, geri alınır): Gönderen kuralı `sender.url` eklenti kökünde olmalı; `!sender.tab` şartı yok (content script'i URL zaten dışlar; popup sekmede açılınca da çalışır, E2E bunu kullanabilir).
+- K58 (kullanıcı, geri alınır): Host bu spec'te yalnız geçici test profiline kurulur; günlük Chrome'a ve kalıcı Mac ayarına dokunulmaz. `install.sh` `--root` ve `--profile` alır; host kökü ve izinli origin'i kurulumda `updater/config.json`'a yazılır, host bunu kendi dizininden okur (ortam/argv'den değil). Günlük Chrome kurulumu ayrı karar.
+- K59 (kullanıcı, geri alınır): Saklanan `installed` çalışan eklentinin sürümünden farklıysa önbellek bayat sayılır (architect job B P2 add).

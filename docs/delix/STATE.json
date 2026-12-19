@@ -1,17 +1,15 @@
 {
   "$comment": "docs/delix/STATE.json. Only the lead writes it; the implementer puts its PR number in .delix/report.md and the lead records status and pr.",
   "spec": "docs/delix/SPEC.md",
-  "size": "M",
-  "updated": "2026-12-19T13:50:00Z",
+  "size": "L",
+  "updated": "2026-12-19T18:00:00Z",
   "env_owner": null,
   "lead": null,
   "waves": [
     [
-      "T001",
-      "T002"
-    ],
-    [
-      "T003"
+      "T004",
+      "T005",
+      "T006"
     ]
   ],
   "cards": {
@@ -144,6 +142,42 @@
         "head": "7ba395c3bc3f9d6aa6d99caba51e5aab7f851be7",
         "at": "2026-12-19T13:50:00Z"
       },
+      "session_id": null,
+      "archived_at": null
+    },
+    "T004": {
+      "file": "docs/delix/tasks/T004-native-updater-host.md",
+      "role": "devops",
+      "tier": 3,
+      "status": "open",
+      "pr": null,
+      "rounds": 0,
+      "cost_usd": null,
+      "agents": [],
+      "session_id": null,
+      "archived_at": null
+    },
+    "T005": {
+      "file": "docs/delix/tasks/T005-sw-popup-update-flow.md",
+      "role": "frontend",
+      "tier": 3,
+      "status": "open",
+      "pr": null,
+      "rounds": 0,
+      "cost_usd": null,
+      "agents": [],
+      "session_id": null,
+      "archived_at": null
+    },
+    "T006": {
+      "file": "docs/delix/tasks/T006-backup-v2.md",
+      "role": "frontend",
+      "tier": 2,
+      "status": "open",
+      "pr": null,
+      "rounds": 0,
+      "cost_usd": null,
+      "agents": [],
       "session_id": null,
       "archived_at": null
     }
