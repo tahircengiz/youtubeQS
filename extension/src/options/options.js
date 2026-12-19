@@ -16,7 +16,8 @@ import { PRESETS, PRESET_ORDER, ACCENT_NAMES, DEFAULT_CUSTOM_COLORS } from "../s
 import { buildChannelRows } from "./channel-rows.js";
 import { buildReportRows, buildExport, exportFileName } from "../shared/score-reports.js";
 import { createAutosave, mergeChanged } from "./autosave.js";
-import { sanitizeImportedSettings } from "../shared/sanitize-settings.js";
+import { normalizeTimeSaved } from "../background/time-saved.js";
+import { MAX_BACKUP_BYTES, buildBackup, backupFileName, parseBackup, confirmMessage } from "./backup.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -627,10 +628,7 @@ function onToggleApiKeyVisibility() {
   }
 }
 
-// ===== Export / Import settings =====
-
-const EXPORT_FORMAT = "youtubeQS-settings";
-const EXPORT_VERSION = 1;
+// ===== Export / Import (full backup v2, see backup.js) =====
 
 function ioStatus(msg, kind) {
   const el = $("ioStatus");
@@ -640,23 +638,26 @@ function ioStatus(msg, kind) {
 
 async function onExportSettings() {
   try {
-    const settings = await getSettings();
     const includeApiKey = $("includeApiKey").checked;
-    const payload = { ...settings };
-    if (!includeApiKey) delete payload.apiKey;
-
-    const file = {
-      _format: EXPORT_FORMAT,
-      _version: EXPORT_VERSION,
-      _exportedAt: new Date().toISOString(),
-      settings: payload,
-    };
+    const [settings, channelLists, local] = await Promise.all([
+      getSettings(),
+      getChannelLists(),
+      chrome.storage.local.get([STORAGE_KEYS.scoreReports, STORAGE_KEYS.timeSaved]),
+    ]);
+    const now = new Date();
+    const file = buildBackup({
+      settings,
+      channelLists,
+      scoreReports: local[STORAGE_KEYS.scoreReports] || { v: 1, items: [] },
+      timeSaved: normalizeTimeSaved(local[STORAGE_KEYS.timeSaved]),
+      includeApiKey,
+      now,
+    });
     const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
     a.href = url;
-    a.download = `youtubeQS-settings-${ts}.json`;
+    a.download = backupFileName(now);
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -676,29 +677,36 @@ async function onImportFileChosen(event) {
   if (!file) return;
   event.target.value = ""; // reset so same file can be re-picked later
   try {
+    if (file.size > MAX_BACKUP_BYTES) {
+      throw new Error("Dosya çok büyük (en çok 20 MB)");
+    }
     const text = await file.text();
     const data = JSON.parse(text);
-    if (data?._format !== EXPORT_FORMAT) {
-      throw new Error("Geçersiz format: youtubeQS export dosyası değil");
-    }
-    if (typeof data._version !== "number" || data._version > EXPORT_VERSION) {
-      throw new Error(`Desteklenmeyen versiyon: ${data._version}`);
-    }
-    if (!data.settings || typeof data.settings !== "object") {
-      throw new Error("settings alanı eksik veya geçersiz");
-    }
     // Write a waiting form change first so it cannot land after the import.
     await autosave.flush();
-    // Sanitize imported values and merge with current + defaults.
+    // Validate and sanitize every section against the current settings.
     const current = await getSettings();
-    const { settings: next, channelLists } = sanitizeImportedSettings(data.settings, current);
+    const parsed = parseBackup(data, current);
+    if (!confirm(confirmMessage(parsed))) {
+      ioStatus("İçe aktarma iptal edildi.", "");
+      return;
+    }
 
-    await saveSettings(next);
-    // saveSettings leaves the channel lists out; store the file's lists (a
-    // list the file does not carry keeps its current value).
-    await saveChannelLists(channelLists);
+    if (parsed.settings) await saveSettings(parsed.settings);
+    // saveSettings leaves the channel lists out. v1: a list the file does not
+    // carry keeps its current value; v2: the section replaces both lists.
+    if (parsed.channelLists) await saveChannelLists(parsed.channelLists);
+    // One-time migration writes these directly; the SW queue is bypassed (K53).
+    const local = {};
+    if (parsed.scoreReports) local[STORAGE_KEYS.scoreReports] = parsed.scoreReports;
+    if (parsed.timeSaved) local[STORAGE_KEYS.timeSaved] = parsed.timeSaved;
+    if (Object.keys(local).length > 0) await chrome.storage.local.set(local);
     await reloadForm();
-    ioStatus(`✓ İçeri aktarıldı (${data._exportedAt ? "kaynak tarih: " + new Date(data._exportedAt).toLocaleString() : "tarihsiz"})`, "ok");
+    const source = typeof data._exportedAt === "string" && !Number.isNaN(new Date(data._exportedAt).getTime())
+      ? "kaynak tarih: " + new Date(data._exportedAt).toLocaleString()
+      : "tarihsiz";
+    const skipped = parsed.skipped.length > 0 ? ` · atlanan bölüm: ${parsed.skipped.join(", ")}` : "";
+    ioStatus(`✓ İçeri aktarıldı (${source})${skipped}`, parsed.skipped.length > 0 ? "err" : "ok");
   } catch (err) {
     ioStatus("Hata: " + err.message, "err");
   }
