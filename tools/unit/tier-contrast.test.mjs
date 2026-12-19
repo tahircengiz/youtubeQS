@@ -266,3 +266,66 @@ describe("badge.css watch panel parts follow YouTube's theme", () => {
     });
   }
 });
+
+// ---- content/badge.css: watch panel accent texts ----
+// Accent colors (real watch time, chapter times, subtitle/report buttons,
+// section badges, penalty, confidence, speed selects, report error) are
+// --yqs-wp-* variables: light shades on .yqs-watch-panel, the original light
+// tints under html[dark]. Each text is checked on the backgrounds it sits on
+// (hover backgrounds where they are darker or more tinted).
+describe("badge.css watch panel accent texts reach AA on both themes", () => {
+  const css = readFileSync(new URL(`../../${BADGE_CSS}`, import.meta.url), "utf8");
+  const exactRule = (selector) => {
+    const m = css.match(new RegExp(`(?:^|\\n)${esc(selector)}\\s*\\{([^}]*)\\}`));
+    return m ? m[1] : "";
+  };
+  const panelVars = (body) => Object.fromEntries([...body.matchAll(/(--yqs-wp-[\w-]+)\s*:\s*([^;]+)/g)].map((m) => [m[1], m[2].trim()]));
+  const VARS = { light: panelVars(exactRule(".yqs-watch-panel")), dark: { ...panelVars(exactRule(".yqs-watch-panel")), ...panelVars(exactRule("html[dark] .yqs-watch-panel")) } };
+  const resolve = (value, theme) => {
+    const v = value && value.match(/var\(\s*(--yqs-wp-[\w-]+)/);
+    return v ? VARS[theme][v[1]] : value;
+  };
+  const bgValue = (sel) => {
+    const body = ruleBody(css, sel);
+    return declValue(body, "background") ?? declValue(body, "background-color");
+  };
+  const CHECKS = [
+    [".yqs-wp-real-time", ['.yqs-wp-section[data-tier="warn"]']],
+    [".yqs-wp-real-time strong", ['.yqs-wp-section[data-tier="warn"]']],
+    [".yqs-wp-real-inline", []],
+    [".yqs-wp-chapter-time", [".yqs-wp-chapters", ".yqs-wp-chapter:hover"]],
+    [".yqs-wp-sub-btn", [".yqs-wp-subtitle", ".yqs-wp-sub-btn:hover"]],
+    ['.yqs-wp-section[data-tier="warn"] .yqs-wp-section-badge', ['.yqs-wp-section[data-tier="warn"]', '.yqs-wp-section[data-tier="warn"] .yqs-wp-section-badge']],
+    ['.yqs-wp-section[data-tier="danger"] .yqs-wp-section-badge', ['.yqs-wp-section[data-tier="danger"]', '.yqs-wp-section[data-tier="danger"] .yqs-wp-section-badge']],
+    [".yqs-wp-penalty", [".yqs-wp-penalty"]],
+    ['.yqs-wp-summary-conf[data-tier="high"]', []],
+    ['.yqs-wp-summary-conf[data-tier="medium"]', []],
+    ['.yqs-wp-summary-conf[data-tier="low"]', []],
+    [".yqs-wp-valley-rate", ['.yqs-wp-section[data-tier="warn"]', ".yqs-wp-valley-rate:hover"]],
+    [".yqs-wp-valley-arrow", ['.yqs-wp-section[data-tier="warn"]']],
+    [".yqs-wp-report-error", [".yqs-wp-report"]],
+  ];
+
+  for (const theme of ["light", "dark"]) {
+    test(`${theme} theme`, () => {
+      const sys = YT_SYS[theme];
+      const page = sys["base-background"];
+      const panelValue = declValue(ruleBody(css, ".yqs-watch-panel"), "background");
+      const failures = [];
+      for (const [sel, layers] of CHECKS) {
+        const raw = declValue(ruleBody(css, sel), "color");
+        const fgColor = color(resolve(raw, theme), sys);
+        assert.ok(fgColor, `${sel}: text color not found (${raw})`);
+        let bg = flatten(color(panelValue, sys), page);
+        for (const layer of layers) {
+          const v = resolve(bgValue(layer), theme);
+          if (v) bg = flatten(color(v, sys), bg);
+        }
+        const fg = flatten(fgColor, bg);
+        const ratio = contrast(fg, bg);
+        if (ratio < MIN_RATIO) failures.push(`${sel}: ${fg} on ${bg} is ${ratio.toFixed(2)}:1`);
+      }
+      assert.deepEqual(failures, [], `needs ${MIN_RATIO}:1`);
+    });
+  }
+});
