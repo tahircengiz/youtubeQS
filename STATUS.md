@@ -251,7 +251,11 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 - İleri fikirler: Shorts için opsiyonel ayrı skor eğrisi; çoklu dil desteği (`_locales/tr`, `_locales/en`); "skor yanlış"
   işaretleme; release oluşturulduğunda otomatik zip ekleyen GitHub Actions workflow'u.
 - Skor itirazları açık işler (2026-12-19 kapanış, hepsi düşük öncelik):
-  - Tier rozetlerinde beyaz yazı kontrastı 4,5:1 altında (yeşil 4,35, turuncu 3,02, gri 2,85); aynı palet stats sayfasında.
+  - Tier pill kontrastı (stats `.score-pill`, options `.report-score`): PR #36'da düzeltildi (yeşil `#178227` 4,93,
+    turuncu `#ad5c00` 4,87, gri `#707070` 4,95; `tools/unit/tier-contrast.test.mjs`); merge bekliyor (2026-12-19).
+  - `badge.css` thumbnail/playlist/kanal/tooltip/watch rozetlerinde beyaz yazı gradyanın açık ucunda 1,7–4,0:1
+    (ör. sarı `#ecbf2c` 1,74, turuncu `#f08c18` 2,48); ayrı palet, PR #36 kapsamı dışında. `COLORS`
+    (`shared/constants.js`) hiçbir yerden import edilmiyor (ölü export).
   - Panel düğmeleri `e.isTrusted` bakmıyor; YouTube sayfa betiği yerel kayıt oluşturup silebilir (security Low, K32).
   - Options sayacı `items.length`, satırlar `rows.length` (bozuk kayıtta uyumsuz; erişilemez, K33); `deleteReport` kayıt
     yokken de yazıyor.
