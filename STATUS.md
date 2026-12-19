@@ -235,6 +235,10 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 - K18–K33 (skor itirazları): [docs/delix/SPEC.md §9](docs/delix/SPEC.md) ve dispatch kararları; özet: yalnız izleme
   paneli (K18), yön + isteğe bağlı not (K19), liste options Skor sekmesinde (K20), local, video başına 1 kayıt, en çok 500
   (K21), tek yazıcı SW (K22), okuma mesajı yok (K29).
+- K34: Rozet sayı rengi ayarı varsayılan beyazdayken content script `--yqs-badge-text-color`'ı yazmaz
+  ([#37](https://github.com/tahircengiz/youtubeQS/pull/37)); `badge.css` tier'a göre varsayılanı seçer (sarıda `#1a1a1a`,
+  diğerlerinde beyaz). Özel renk her tier'da geçerli; bilerek saf beyaz seçen de sarıda koyu yazı görür (ayırt
+  edilemez). Sarı, beyaz yazıyla AA için hardala inip turuncuya karışacağı için koyu yazı seçildi.
 
 ## Açık riskler
 
@@ -253,9 +257,15 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 - Skor itirazları açık işler (2026-12-19 kapanış, hepsi düşük öncelik):
   - Tier pill kontrastı (stats `.score-pill`, options `.report-score`): PR #36'da düzeltildi (yeşil `#178227` 4,93,
     turuncu `#ad5c00` 4,87, gri `#707070` 4,95; `tools/unit/tier-contrast.test.mjs`); squash merge `c605610` (2026-12-19); yüklü eklentide kullanıcı gördü.
-  - `badge.css` thumbnail/playlist/kanal/tooltip/watch rozetlerinde beyaz yazı gradyanın açık ucunda 1,7–4,0:1
-    (ör. sarı `#ecbf2c` 1,74, turuncu `#f08c18` 2,48); ayrı palet, PR #36 kapsamı dışında. `COLORS`
-    (`shared/constants.js`) hiçbir yerden import edilmiyor (ölü export).
+  - `badge.css` tier rozet kontrastı (7 bileşen): [#37](https://github.com/tahircengiz/youtubeQS/pull/37) ile düzeltildi
+    (K34); gradyanın en kötü noktası yeşil 5,67, sarı 5,34 (koyu yazı), turuncu 5,45, kırmızı 5,35; test
+    `tier-contrast.test.mjs`. Squash merge `e269cc2` (2026-12-19); yüklü eklentide koyu temada görüldü, açık tema
+    yalnız headless gerçek YouTube'da. `COLORS` (`shared/constants.js`) hiçbir yerden import edilmiyor (ölü export).
+  - Rozet opacity varyantları (#37 kapsamı dışı): `badgeBgOpacity` ayarı ve orta/düşük güvende tüm rozete 0,92/0,78
+    opacity yazıyı da soldurur; kontrast thumbnail'a bağlı, sabit oranla ölçülemez. Seçenek: güven solgunluğunu yalnız
+    `::before` katmanına taşımak.
+  - Kanal sayfası youtubeQS filtre çubuğu (`.yqs-feed-bar`) koyu temada çok soluk göründü (2026-12-19, yüklü eklenti);
+    ölçülmedi, main'de önceden de böyle olduğu varsayılıyor (#37 dokunmadı).
   - Panel düğmeleri `e.isTrusted` bakmıyor; YouTube sayfa betiği yerel kayıt oluşturup silebilir (security Low, K32).
   - Options sayacı `items.length`, satırlar `rows.length` (bozuk kayıtta uyumsuz; erişilemez, K33); `deleteReport` kayıt
     yokken de yazıyor.
