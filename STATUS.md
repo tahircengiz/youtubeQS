@@ -1,6 +1,6 @@
 # youtubeQS durum
 
-**Son güncelleme:** 2026-11-29 · **Sürüm:** v0.7.1 (`0bff702`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.7.1)
+**Son güncelleme:** 2026-12-19 · **Sürüm:** v0.7.1 (main ileride: skor itirazları, #32–#34) (`0bff702`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.7.1)
 · **Önceki:** v0.7.0 (`359b2da`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.7.0); v0.7.1 = v0.7.0 + #30, #31
 
 ## Hedef
@@ -9,7 +9,8 @@ v0.4.0 sonrasında öncelikli üç iş (sayfa bazlı gösterim toggle'ları, kan
 ardından v0.5.0 sürümü ve options sayfasının cilası. v0.5.0 sonrası: gerçek YouTube'da bulunan hataları düzeltmek ve
 bunları v0.5.1 olarak yayınlamak. v0.5.1 sonrası: options cilası (otomatik kayıt, canlı form), altyazı ve izlenen-video
 düzeltmeleri; v0.5.2 olarak yayınlandı. v0.5.2 sonrası: master switch'in content script'te uygulanması ve DeArrow
-küçük resimlerinin geri yüklenmesi; v0.5.3.
+küçük resimlerinin geri yüklenmesi; v0.5.3. v0.7.1 sonrası: "Skor yanlış" işaretleme (skor itirazları), delix akışıyla
+([SPEC](docs/delix/SPEC.md)); henüz sürümde değil.
 
 ## Adımlar
 
@@ -98,6 +99,17 @@ küçük resimlerinin geri yüklenmesi; v0.5.3.
   release yayında (`youtubeQS-v0.7.1.zip` ekiyle birlikte, 2026-11-29, Latest).
 
 **Testler:** `node --test 'tools/unit/*.test.mjs'` 251/251 · `node tools/smoke/run-smoke.mjs` 380/380 (headless Chrome + CI) · CI yeşil.
+
+- ✔ Skor itirazları çekirdeği: saf mantık (`shared/score-reports.js`), tek yazıcı store (`background/score-reports-store.js`),
+  SW `SCORE_REPORT_SAVE`/`REMOVE`: [#32](https://github.com/tahircengiz/youtubeQS/pull/32) (`82f47f2`)
+- ✔ İzleme panelinde "Skor yüksek / Skor düşük", not, "Geri al": [#33](https://github.com/tahircengiz/youtubeQS/pull/33) (`ed4a151`)
+- ✔ Options > Skor "Skor itirazları" kartı (liste, kaldır, JSON indir, canlı güncelleme):
+  [#34](https://github.com/tahircengiz/youtubeQS/pull/34) (`85e4963`)
+- ✔ Gerçek YouTube denemesi (2026-12-19, Mac Chrome, eklenti yeniden yüklendikten sonra): skor 82'lik videoda işaretleme ve
+  not; nota `kfm` yazınca video duraklatılmış, sesli ve tam ekransız kaldı; yenileme sonrası durum ve not korundu; SPA ile
+  B videosu işaretsiz açıldı, "skor düşük" kaydedildi, A'ya dönüşte A işaretli; options kartında 2 satır ve silme
+  (kullanıcı); indirilen JSON'da 4 anahtar, `count: 2`, `apiKey`/`sponsorSummary` yok; silinen B videosu yeniden açılınca
+  işaretsiz. Metrikler: [docs/delix/metrics.md](docs/delix/metrics.md)
 
 ## v0.5.2 öncesi Chrome turu (2026-11-29)
 
@@ -217,6 +229,10 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
   değiştirildi" işareti kalktı, yeniden uygulamayı engelliyordu; yüklenemeyen resim aynı video için yeniden denenmez.
   Yalnız master switch ve ayarda geri yüklemek yerine bu seçildi: resim rozetin arkasındaki skordan geliyor.
 
+- K18–K33 (skor itirazları): [docs/delix/SPEC.md §9](docs/delix/SPEC.md) ve dispatch kararları; özet: yalnız izleme
+  paneli (K18), yön + isteğe bağlı not (K19), liste options Skor sekmesinde (K20), local, video başına 1 kayıt, en çok 500
+  (K21), tek yazıcı SW (K22), okuma mesajı yok (K29).
+
 ## Açık riskler
 
 - [Orta] v0.5.0'dan v0.4.0'a dönülürse kanal listeleri görünmez. Önlem: dönmeden önce options'tan JSON dışa aktar.
@@ -231,3 +247,11 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
 
 - İleri fikirler: Shorts için opsiyonel ayrı skor eğrisi; çoklu dil desteği (`_locales/tr`, `_locales/en`); "skor yanlış"
   işaretleme; release oluşturulduğunda otomatik zip ekleyen GitHub Actions workflow'u.
+- Skor itirazları açık işler (2026-12-19 kapanış, hepsi düşük öncelik):
+  - Tier rozetlerinde beyaz yazı kontrastı 4,5:1 altında (yeşil 4,35, turuncu 3,02, gri 2,85); aynı palet stats sayfasında.
+  - Panel düğmeleri `e.isTrusted` bakmıyor; YouTube sayfa betiği yerel kayıt oluşturup silebilir (security Low, K32).
+  - Options sayacı `items.length`, satırlar `rows.length` (bozuk kayıtta uyumsuz; erişilemez, K33); `deleteReport` kayıt
+    yokken de yazıyor.
+  - Otomatik testte eksik kenarlar: yenileme sonrası notun görünmesi, geç gelen okuma/skor sırası, `score: null` panel.
+  - Depo okuması başarısız olursa panel satırı hiç görünmüyor, kullanıcıya hata yok.
+

@@ -1,6 +1,6 @@
 # SPEC — "Skor yanlış" işaretleme (skor itirazları)
 
-> Size: **M** · Tier: 2 · Date: 2026-12-19 · Status: **approved (gate 1, 2026-12-19)**
+> Size: **M** · Tier: 2 · Date: 2026-12-19 · Status: **approved (gate 1, 2026-12-19)** · **closed (2026-12-19)**: T001 #32, T002 #33, T003 #34
 > Source: grill kararları K18–K21 (kullanıcı), K22–K28 (lead varsayımı ve architect düzeltmeleri), K29 (kullanıcı, gate 1). Proje K numaraları STATUS.md'deki K17'nin devamıdır.
 
 ## 1. Goal
@@ -104,7 +104,8 @@ reddetmek.
 channelTitle, details`); `sanitizeReport` yalnız yukarıdaki alanları alır. `details` düz JSON olarak kopyalanır ve
 yalnız listedeki üst düzey anahtarlar kalır (`sponsorSummary`, `dearrow` atılır); iç sayılar dokunulmadan kalır
 (`durationSec: 3600` korunur). Serileştirilmiş `details` 16 KB'ı aşarsa kayıt `INVALID_REPORT` olur. Yalnız `score` ve
-`confidence` 0–100'e sıkıştırılır; metinler kısaltılır (başlık ≤ 300, kanal ≤ 120).
+`confidence` 0–100'e sıkıştırılır; metinler kısaltılır (başlık ≤ 300, kanal adı ve kanal ID'si ≤ 120). Sayısal olmayan
+`score` reddedilir, sayısal olmayan `confidence` `null`, bilinmeyen `tier` `"gray"` olur (K30).
 
 Design system: [options.css `:root` token'ları](../../extension/src/options/options.css) ve options.html'deki SVG sprite
 (`yqs-i-*`); panelde mevcut `yqs-wp-*` sınıfları ve [badge.css](../../extension/src/content/badge.css). Yeni ikon SVG, emoji değil.
@@ -122,19 +123,19 @@ Yeni local anahtar `yqs_score_reports`; migration yok. `unlimitedStorage` izni z
 - Dışa aktarma yalnız kayıtları içerir; API anahtarı ve ayarlar yok.
 
 ## 7. Acceptance criteria (DoD)
-- [ ] Saf mantık (REQ-2/3/4/6/7 ve REQ-5 satır modeli): `tools/unit/score-reports.test.mjs`; en az: not trim+slice,
+- [x] Saf mantık (REQ-2/3/4/6/7 ve REQ-5 satır modeli): `tools/unit/score-reports.test.mjs`; en az: not trim+slice,
   `createdAt` korunur, farklı yön tam değiştirir, 501. kayıt en eski `createdAt`'i düşürür, `durationSec: 3600` korunur,
   `sponsorSummary`/`dearrow` atılır, 16 KB üstü `details` reddedilir, geçersiz videoId/direction reddedilir, export biçimi.
-- [ ] Store (REQ-7): `tools/unit/score-reports-store.test.mjs`, `chrome.storage.local` mock'uyla: iki paralel kayıt ikisi de
+- [x] Store (REQ-7): `tools/unit/score-reports-store.test.mjs`, `chrome.storage.local` mock'uyla: iki paralel kayıt ikisi de
   kalır; `set` reddi `STORAGE_FAILED` döner ve depo değişmez; geçersiz girdi `INVALID_REPORT` döner ve depo değişmez.
-- [ ] Panel (REQ-1/3): mevcut TEST 28 harness'ında (`tools/smoke/content-script-harness.html`) senaryolar: skorlu panelde iki
+- [x] Panel (REQ-1/3): mevcut TEST 28 harness'ında (`tools/smoke/content-script-harness.html`) senaryolar: skorlu panelde iki
   düğme, skorsuzda yok; işaretle sonra "İşaretlendi"; A işaretli, B'ye SPA geçişinde iki düğme, A'ya dönüşte "İşaretlendi".
-- [ ] Options DOM bağlantısı (REQ-5/6: kaldır, canlı güncelleme, pasif düğme) için smoke harness'ı kurulmaz; aşağıdaki elle
+- [x] Options DOM bağlantısı (REQ-5/6: kaldır, canlı güncelleme, pasif düğme) için smoke harness'ı kurulmaz; aşağıdaki elle
   doğrulamada denenir. Verification command: `node --test 'tools/unit/*.test.mjs' && node tools/smoke/run-smoke.mjs` → 0 failed
-- [ ] Gerçek YouTube'da yüklü eklentide (eklenti yenilendikten sonra): bir video işaretlenir, not eklenir, sayfa yenilenir
+- [x] Gerçek YouTube'da yüklü eklentide (eklenti yenilendikten sonra): bir video işaretlenir, not eklenir, sayfa yenilenir
   (durum korunur), options'ta görünür, JSON indirilir, silinir; ekran görüntüsüyle
-- [ ] Tier 2: `qa` ACCEPT ve `security` CLEAN
-- [ ] PR gövdesinde "## How I tested"
+- [x] Tier 2: `qa` ACCEPT ve `security` CLEAN
+- [x] PR gövdesinde "## How I tested"
 
 ## 8. Open questions
 - Yok.
