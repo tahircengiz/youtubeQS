@@ -3,7 +3,7 @@
 **Son güncelleme:** 2026-12-19 (tek tıkla güncelleme review) · **Sürüm:** v0.8.1 (`a96f1f6`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.8.1)
 · **Önceki:** v0.8.0 (`e07ae1e`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.8.0); v0.8.1 = v0.8.0 + #36–#41 (kontrast ve tema), #42 (manifest)
 
-## Güncel iş: tek tıkla güncelleme (2026-12-19)
+## Son iş: tek tıkla güncelleme (2026-12-19, kapandı)
 
 Hedef: popup'taki "Güncelle" GitHub'daki son release'i native messaging host ile kurup eklentiyi yeniden yüklesin.
 [SPEC](docs/delix/SPEC.md) gate 1 onaylı (K39–K61); kartlar [T004](docs/delix/tasks/T004-native-updater-host.md),
@@ -18,9 +18,20 @@ Hedef: popup'taki "Güncelle" GitHub'daki son release'i native messaging host il
 - ✔ K60/K61 spec'te, README "Tek tıkla güncelleme" bölümü (`90f0f0b`, `4dd8c4c`)
 - ✔ Gate 2: #43 `8da1bb3`, #44 `1adf2fb`, #45 `6b8ad29` merge edildi; birleşik main node 357/0, smoke 393/0, Python OK
 - ◐ Güvenlik onay kapısı tablosuna satır eklendi (prj_HomeLab'da commit'lenmedi; dosyada başka oturumun değişiklikleri var)
-- ◻ Kapanış: `/delixcrew:close` (worktree temizliği, drift, CHANGELOG)
+- ✔ Kapanış (`/delixcrew:close`): metrikler [metrics.md](docs/delix/metrics.md), drift kontrolü (aşağıda), README ilk kurulum notu
 - ◻ Günlük Chrome'a gerçek kurulum: ayrı karar (`/mac-change` + güvenlik onayı)
 - ◻ v0.9.0 release (kapsam dışı)
+
+Açık iş (kapanış drift kontrolü ve review notları; intake kaydı yok, burada tutuluyor):
+- [P1, yapıldı] İlk kurulum: son release (v0.8.1) güncelleyiciyi içermiyor; README'ye v0.9.0'a kadar `install.sh --from extension` notu eklendi. v0.9.0 release'i bunu kapatır.
+- [P2] `install.sh` son release yolunda etiket ↔ manifest sürümünü karşılaştırmıyor (sözleşme §Doğrulama 9; host karşılaştırıyor).
+- [P2] `install.sh` izin denetimi: ikinci denetim dosyalar yazıldıktan sonra; `config.json` denetlenmiyor; `updater/` chmod'suz; boş `--root ""`/`--profile ""` reddedilmiyor; `.lock` alınmıyor; `--from` symlink izliyor ve modları korumuyor.
+- [P2] Host: `main` `ValueError`/`TypeError`/`RuntimeError`/`NotImplementedError`'ı yakalamıyor (cevapsız çıkış); hata log satırında komut yok; `_string_set` string olmayan izin öğelerini yok sayıyor.
+- [P2] SW: eşlenmeyen native hata `io` ("Dosya sistemi hatası") gösteriyor; `bad_response` spec §6'da yok.
+- [P2] Yedek: v1 içe aktarmada onay metni itiraz/istatistikten söz ediyor (v1 onlara dokunmaz); düşen rapor sayısı söylenmiyor; yazımlar atomik değil; `extVersion` uzunluğu sınırsız.
+- [P2] Sözleşme metni koddan geride: indirme sertleştirmesi (§13 açık soru, kodda var), SIGTERM/SIGHUP, rapor geri yüklemede `sanitizeReport` kullanımı ve `videoId` tekilleştirmesi.
+- [Ön-mevcut] `sanitize-settings.js` `ytPalette in PRESETS` miras alınan adları geçiriyor; `Object.hasOwn`.
+- [Low] Ele geçirilmiş youtube.com sayfası `storage.local`'a sahte "hazır" durumu yazabilir (kozmetik); `setAccessLevel(TRUSTED_CONTEXTS)`.
 
 Açık riskler: [Orta] release/hesap ele geçirilirse mevcut izinler içinde kötü kod kurulabilir (K55 izin artışını
 reddeder) · [Orta] Developer mode kapalıysa reload edilen unpacked eklenti devre dışı kalır (K61) · [Düşük] geliştirme

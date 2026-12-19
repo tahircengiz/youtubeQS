@@ -93,7 +93,9 @@ değil, ayrı bir kurulum dizininden yüklenmesi ve küçük bir yerel yardımc�
 1. Mevcut eklentide **Ayarlar › Yedekleme & Restore › Dışa aktar** (ayarlar, kanal listeleri, skor itirazları ve
    istatistik tek dosyada).
 2. `tools/updater/install.sh` çalıştır. Son release'i doğrulayıp `~/Library/Application Support/youtubeQS/extension/current`
-   dizinine kurar, yardımcıyı ve Chrome host manifest'ini yazar, eklenti ID'sini basar.
+   dizinine kurar, yardımcıyı ve Chrome host manifest'ini yazar, eklenti ID'sini basar. Güncelleyiciyi içeren ilk
+   sürüm (v0.9.0) yayımlanana kadar son release'te bu kod yok; o zamana kadar checkout'tan kur:
+   `tools/updater/install.sh --from extension`.
 3. `chrome://extensions` › **Developer mode açık** › **Load unpacked** › basılan `extension/current` dizini.
    Developer mode kapalıyken Chrome, güncelleme sonrası yeniden yüklenen eklentiyi devre dışı bırakır.
 4. Yeni eklentide **İçe aktar** ile 1. adımdaki dosyayı yükle; eski (geliştirme) eklentisini kapat, yoksa badge'ler
