@@ -14,6 +14,7 @@ import {
 } from "../shared/constants.js";
 import { PRESETS, PRESET_ORDER, ACCENT_NAMES, DEFAULT_CUSTOM_COLORS } from "../shared/themes.js";
 import { buildChannelRows } from "./channel-rows.js";
+import { buildReportRows, buildExport, exportFileName } from "../shared/score-reports.js";
 import { createAutosave, mergeChanged } from "./autosave.js";
 import { sanitizeImportedSettings } from "../shared/sanitize-settings.js";
 
@@ -914,6 +915,175 @@ function initChannelsCard() {
   refreshChannelLists();
 }
 
+// ===== Score reports card =====
+// Lists the "Skor yanlış" reports the service worker keeps in local storage.
+// This page only reads them; removal goes through the SW (single writer).
+const reportState = { items: [] };
+let reportRefreshToken = 0;
+let reportRefreshTimer = null;
+
+function reportEmptyItem() {
+  const li = document.createElement("li");
+  li.className = "report-empty";
+  const title = document.createElement("strong");
+  title.textContent = "Henüz skor itirazı yok";
+  const text = document.createElement("span");
+  text.textContent = "İzleme sayfasındaki panelden bir videoyu \"Skor yüksek\" ya da \"Skor düşük\" diye işaretle.";
+  li.append(svgIcon("check"), title, text);
+  return li;
+}
+
+function reportRowItem(row) {
+  const li = document.createElement("li");
+  li.className = "report-row";
+
+  const body = document.createElement("div");
+  body.className = "report-body";
+
+  const link = document.createElement("a");
+  link.className = "report-link";
+  link.href = row.url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.title = `YouTube'da aç: ${row.videoId}`;
+  const titleText = document.createElement("span");
+  titleText.className = "report-title";
+  titleText.textContent = row.title;
+  link.append(titleText, svgIcon("external"));
+
+  const meta = document.createElement("div");
+  meta.className = "report-meta";
+  const score = document.createElement("span");
+  score.className = "report-score";
+  score.dataset.tier = row.tier;
+  score.textContent = String(row.score);
+  const direction = document.createElement("span");
+  direction.className = "report-direction";
+  direction.dataset.direction = row.direction;
+  direction.textContent = row.directionLabel;
+  meta.append(score, direction);
+  if (row.channel) {
+    const channel = document.createElement("span");
+    channel.className = "report-channel";
+    channel.textContent = row.channel;
+    meta.appendChild(channel);
+  }
+  const date = document.createElement("span");
+  date.className = "report-date";
+  date.textContent = row.dateText;
+  meta.appendChild(date);
+
+  body.append(link, meta);
+  if (row.note) {
+    const note = document.createElement("p");
+    note.className = "report-note";
+    note.textContent = row.note;
+    body.appendChild(note);
+  }
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "ghost report-remove";
+  btn.dataset.videoId = row.videoId;
+  btn.setAttribute("aria-label", `Skor itirazını kaldır: ${row.title}`);
+  btn.append(svgIcon("x"), document.createTextNode("Kaldır"));
+
+  li.append(body, btn);
+  return li;
+}
+
+function renderReports() {
+  const items = reportState.items;
+  const rows = buildReportRows(items);
+  const list = $("reportList");
+  const scrollTop = list.scrollTop;
+  list.replaceChildren(...(rows.length > 0 ? rows.map(reportRowItem) : [reportEmptyItem()]));
+  list.scrollTop = scrollTop;
+  const count = $("reportCount");
+  count.textContent = String(items.length);
+  count.title = `${items.length} kayıt`;
+  $("reportsExport").disabled = items.length === 0;
+}
+
+function reportStatus(msg, kind) {
+  const el = $("reportStatus");
+  el.className = "status" + (kind ? " " + kind : "");
+  el.replaceChildren(svgIcon(kind === "err" ? "alert" : "check"), document.createTextNode(msg));
+}
+
+async function refreshReports() {
+  const token = ++reportRefreshToken;
+  try {
+    const local = await chrome.storage.local.get(STORAGE_KEYS.scoreReports);
+    if (token !== reportRefreshToken) return;
+    const v = local[STORAGE_KEYS.scoreReports];
+    reportState.items = Array.isArray(v?.items) ? v.items : [];
+    renderReports();
+  } catch (err) {
+    reportStatus("Skor itirazları okunamadı: " + err.message, "err");
+  }
+}
+
+function scheduleReportRefresh() {
+  clearTimeout(reportRefreshTimer);
+  reportRefreshTimer = setTimeout(refreshReports, 60);
+}
+
+async function onReportListClick(event) {
+  const btn = event.target.closest(".report-remove");
+  if (!btn || btn.disabled) return;
+  const videoId = btn.dataset.videoId;
+  const list = $("reportList");
+  const position = [...list.querySelectorAll(".report-remove")].indexOf(btn);
+  btn.disabled = true;
+  let res;
+  try {
+    res = await chrome.runtime.sendMessage({ type: MESSAGES.SCORE_REPORT_REMOVE, videoId });
+  } catch (err) {
+    res = { ok: false, error: err.message };
+  }
+  if (res?.ok) {
+    reportState.items = reportState.items.filter((r) => r && r.videoId !== videoId);
+    renderReports();
+    reportStatus("Kayıt silindi", "ok");
+    // Keep keyboard focus in the list after the row goes away.
+    const buttons = list.querySelectorAll(".report-remove");
+    const next = buttons[Math.min(position, buttons.length - 1)];
+    (next || $("reportsExport")).focus();
+  } else {
+    btn.disabled = false;
+    reportStatus("Silinemedi: " + (res?.error || "bilinmeyen hata"), "err");
+  }
+}
+
+function onReportsExport() {
+  try {
+    const now = new Date();
+    const file = buildExport(reportState.items, { now, extVersion: chrome.runtime.getManifest().version });
+    const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = exportFileName(now);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    reportStatus(`${a.download} indirildi (${file.count} kayıt)`, "ok");
+  } catch (err) {
+    reportStatus("Hata: " + err.message, "err");
+  }
+}
+
+function initReportsCard() {
+  $("reportList").addEventListener("click", onReportListClick);
+  $("reportsExport").addEventListener("click", onReportsExport);
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes[STORAGE_KEYS.scoreReports]) scheduleReportRefresh();
+  });
+  refreshReports();
+}
+
 // ===== Theme toggle (light / dark / auto) =====
 // Mirrors the head-inline bootstrap, but also wires up the segmented control
 // in the header. Persists choice in localStorage so the inline bootstrap
@@ -1514,6 +1684,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initPhase3Controls();
   bindLiveLabels();
   initChannelsCard();
+  initReportsCard();
   // Upgrade native color inputs into the curated picker. Subtitle: text/bg/edge.
   // Badge: number color. (badgeTextColor stays native — not subtitle-related;
   // can be migrated later if we want consistency.)
