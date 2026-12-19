@@ -1044,7 +1044,7 @@ input[type="range"]::-moz-range-thumb {
   color: var(--text-2);
 }
 
-/* Tier palette copied from stats.css .score-pill (same as COLORS in shared/constants.js). */
+/* Tier palette copied from stats.css .score-pill; contrast >= 4.5:1 checked by tools/unit/tier-contrast.test.mjs. */
 .report-score {
   display: inline-block;
   padding: 2px 8px;
@@ -1056,11 +1056,11 @@ input[type="range"]::-moz-range-thumb {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.report-score[data-tier="green"]  { background: #1a8c2c; }
+.report-score[data-tier="green"]  { background: #178227; }
 .report-score[data-tier="yellow"] { background: #d4a017; color: #1d1d1f; }
-.report-score[data-tier="orange"] { background: #e07a00; }
+.report-score[data-tier="orange"] { background: #ad5c00; }
 .report-score[data-tier="red"]    { background: #c0392b; }
-.report-score[data-tier="gray"]   { background: #999; }
+.report-score[data-tier="gray"]   { background: #707070; }
 
 .report-direction {
   font-weight: 600;

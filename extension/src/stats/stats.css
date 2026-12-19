@@ -256,11 +256,11 @@ h2 .hint {
   text-align: center;
 }
 
-.score-pill[data-tier="green"]  { background: #1a8c2c; }
+.score-pill[data-tier="green"]  { background: #178227; }
 .score-pill[data-tier="yellow"] { background: #d4a017; color: #1d1d1f; }
-.score-pill[data-tier="orange"] { background: #e07a00; }
+.score-pill[data-tier="orange"] { background: #ad5c00; }
 .score-pill[data-tier="red"]    { background: #c0392b; }
-.score-pill[data-tier="gray"]   { background: #999; }
+.score-pill[data-tier="gray"]   { background: #707070; }
 
 /* Cache row */
 
