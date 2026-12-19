@@ -104,4 +104,4 @@ At the end, write `.delix/report.md` (≤ 1–2K tokens): status `DONE | DONE_WI
 Read only this card and SPEC §3–§6.
 
 ## Review findings (filled by the lead)
-- Round 1: …
+- Round 1 (qa ACCEPT, security CLEAN, `23a2c44`): [P2] `score-reports-store.js:50` `deleteReport` writes even when the videoId is absent (harmless, no fix). Security Low notes for T002/T003: `details`, `title`, `channelTitle`, `note` are stored as-is; render only via `textContent`/`escapeHtml`.
