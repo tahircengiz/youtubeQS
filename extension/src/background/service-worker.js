@@ -16,6 +16,7 @@ import { getQuota } from "./quota-tracker.js";
 import { recordTimeSaved, getTimeSaved } from "./time-saved.js";
 import { saveReport, deleteReport } from "./score-reports-store.js";
 import { computeScore, tierFor, parseDurationSeconds } from "./score-calculator.js";
+import { NATIVE_HOST, isTrustedSender, runCheck, runInstall } from "../shared/updater.js";
 
 chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === "install") {
@@ -168,6 +169,36 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return false;
       }
       deleteReport(message.videoId).then(sendResponse);
+      return true;
+
+    case MESSAGES.UPDATE_CHECK:
+      if (!isTrustedSender(sender, chrome.runtime.id, chrome.runtime.getURL(""))) {
+        sendResponse({ ok: false, error: "forbidden_sender" });
+        return false;
+      }
+      runCheck({
+        storageGet: async () => (await chrome.storage.local.get(STORAGE_KEYS.updateCheck))[STORAGE_KEYS.updateCheck],
+        storageSet: (state) => chrome.storage.local.set({ [STORAGE_KEYS.updateCheck]: state }),
+        sendNative: (msg) => chrome.runtime.sendNativeMessage(NATIVE_HOST, msg),
+        now: Date.now(),
+        runningVersion: chrome.runtime.getManifest().version,
+      }).then(sendResponse, () => sendResponse({ ok: false, error: "io" }));
+      return true;
+
+    case MESSAGES.UPDATE_INSTALL:
+      if (!isTrustedSender(sender, chrome.runtime.id, chrome.runtime.getURL(""))) {
+        sendResponse({ ok: false, error: "forbidden_sender" });
+        return false;
+      }
+      // Success reloads the extension, so only failures get a reply.
+      runInstall({
+        connect: () => chrome.runtime.connectNative(NATIVE_HOST),
+        lastErrorMessage: () => chrome.runtime.lastError?.message,
+        storageRemove: () => chrome.storage.local.remove(STORAGE_KEYS.updateCheck),
+        reload: () => chrome.runtime.reload(),
+      }).then((result) => {
+        if (!result.ok) sendResponse(result);
+      }, () => sendResponse({ ok: false, error: "io" }));
       return true;
 
     default:

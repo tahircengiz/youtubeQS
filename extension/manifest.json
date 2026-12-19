@@ -5,7 +5,8 @@
   "description": "youtubeQS — herkese açık metriklerle YouTube videolarını puanlayan kalite skoru eklentisi. Renk kodlu badge, kanal analizi, clickbait + SponsorBlock entegrasyonu.",
   "permissions": [
     "storage",
-    "unlimitedStorage"
+    "unlimitedStorage",
+    "nativeMessaging"
   ],
   "host_permissions": [
     "https://www.youtube.com/*",
