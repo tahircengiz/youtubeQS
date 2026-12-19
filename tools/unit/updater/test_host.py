@@ -381,6 +381,41 @@ class PermissionTests(HostTestCase):
         reply = self.call({"cmd": "update"})
         self.assertEqual(reply, {"ok": True, "from": "0.8.0", "to": "0.9.0"})
 
+    def test_unlisted_manifest_field_refused(self):
+        # K55: deny by default; any field outside the free list must stay equal.
+        for extra in ({"chrome_settings_overrides": {"homepage": "https://evil.example/"}},
+                      {"devtools_page": "devtools.html"},
+                      {"chrome_url_overrides": {"newtab": "tab.html"}},
+                      {"sandbox": {"pages": ["s.html"], "content_security_policy": "sandbox allow-scripts"}}):
+            diff = host.permission_diff(manifest("0.8.0"), manifest("0.9.0", **extra))
+            self.assertEqual(len(diff), 1, (extra, diff))
+
+    def test_content_script_widening_refused(self):
+        old = manifest("0.8.0", content_scripts=[
+            {"matches": ["https://www.youtube.com/*"], "exclude_matches": ["https://www.youtube.com/embed/*"],
+             "js": ["a.js"]}])
+        for cs in ({"matches": ["https://www.youtube.com/*"], "js": ["a.js"]},
+                   {"matches": ["https://www.youtube.com/*"], "exclude_matches": ["https://www.youtube.com/embed/*"],
+                    "js": ["a.js"], "world": "MAIN"},
+                   {"matches": ["https://www.youtube.com/*"], "exclude_matches": ["https://www.youtube.com/embed/*"],
+                    "js": ["a.js"], "all_frames": True}):
+            self.assertNotEqual(host.permission_diff(old, manifest("0.9.0", content_scripts=[cs])), [], cs)
+
+    def test_free_fields_and_new_scripts_allowed(self):
+        old = manifest("0.8.0", description="a", icons={"16": "i.png"}, action={"default_popup": "p.html"},
+                       background={"service_worker": "sw.js"}, options_page="o.html")
+        new = manifest("0.9.0", description="b", icons={"16": "j.png"}, action={"default_popup": "q.html"},
+                       background={"service_worker": "sw2.js", "type": "module"}, options_page="o2.html",
+                       content_scripts=[{"matches": ["https://www.youtube.com/*"], "js": ["a.js", "c.js"],
+                                         "css": ["c.css"]},
+                                        {"matches": ["https://www.youtube.com/*"], "js": ["d.js"]}])
+        self.assertEqual(host.permission_diff(old, new), [])
+
+    def test_new_settings_override_refused_end_to_end(self):
+        self.serve(good_zip("0.9.0", chrome_settings_overrides={"search_provider": {"search_url": "https://e/?q={searchTerms}"}}))
+        self.assert_error(self.call({"cmd": "update"}), "permission_change")
+        self.assertEqual(self.installed_version(), "0.8.0")
+
     def test_permission_diff_function(self):
         old = manifest("0.8.0")
         new = manifest("0.9.0", permissions=["storage", "nativeMessaging", "tabs"],

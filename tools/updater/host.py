@@ -54,7 +54,11 @@ REDIRECT_CODES = (301, 302, 303, 307, 308)
 
 # Manifest fields whose values may only shrink across an automatic update (K55).
 SET_FIELDS = ("permissions", "optional_permissions", "host_permissions", "optional_host_permissions")
-EQUAL_FIELDS = ("externally_connectable", "web_accessible_resources", "content_security_policy", "key")
+# K55, deny by default: a top-level manifest field outside this list (and outside SET_FIELDS / content_scripts)
+# must stay deep-equal, or the update is refused as permission_change.
+FREE_FIELDS = frozenset(("manifest_version", "name", "short_name", "version", "version_name", "description",
+                         "icons", "action", "background", "options_page", "options_ui", "default_locale",
+                         "minimum_chrome_version", "author", "homepage_url"))
 
 
 class HostError(Exception):
@@ -375,6 +379,26 @@ def _matches(m):
     return out
 
 
+def _script_entries(m):
+    """content_scripts entries without js/css, as canonical JSON strings (string lists sorted)."""
+    out = set()
+    scripts = m.get("content_scripts")
+    if isinstance(scripts, list):
+        for cs in scripts:
+            if not isinstance(cs, dict):
+                out.add(json.dumps(cs, sort_keys=True))
+                continue
+            entry = {}
+            for k, v in cs.items():
+                if k in ("js", "css"):
+                    continue
+                if isinstance(v, list) and all(isinstance(x, str) for x in v):
+                    v = sorted(v)
+                entry[k] = v
+            out.add(json.dumps(entry, sort_keys=True))
+    return out
+
+
 def permission_diff(old, new):
     """List the ways new widens access compared to old (empty list = allowed)."""
     diff = []
@@ -383,7 +407,11 @@ def permission_diff(old, new):
             diff.append("%s: +%s" % (field, added))
     for added in sorted(_matches(new) - _matches(old)):
         diff.append("content_scripts.matches: +%s" % added)
-    for field in EQUAL_FIELDS:
+    old_entries = _script_entries(old)
+    for entry in sorted(_script_entries(new) - old_entries):
+        diff.append("content_scripts: +%s" % entry)
+    skip = FREE_FIELDS | set(SET_FIELDS) | {"content_scripts"}
+    for field in sorted((set(old) | set(new)) - skip):
         if old.get(field) != new.get(field):
             diff.append("%s: changed" % field)
     return diff
