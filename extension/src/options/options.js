@@ -17,7 +17,7 @@ import { buildChannelRows } from "./channel-rows.js";
 import { buildReportRows, buildExport, exportFileName } from "../shared/score-reports.js";
 import { createAutosave, mergeChanged } from "./autosave.js";
 import { normalizeTimeSaved } from "../background/time-saved.js";
-import { MAX_BACKUP_BYTES, buildBackup, backupFileName, parseBackup, confirmMessage } from "./backup.js";
+import { MAX_BACKUP_BYTES, buildBackup, backupFileName, parseBackup, confirmMessage, applyBackup } from "./backup.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -692,22 +692,22 @@ async function onImportFileChosen(event) {
       return;
     }
 
-    if (parsed.settings) await saveSettings(parsed.settings);
-    // saveSettings leaves the channel lists out. v1: a list the file does not
-    // carry keeps its current value; v2: the section replaces both lists.
-    if (parsed.channelLists) await saveChannelLists(parsed.channelLists);
-    // One-time migration writes these directly; the SW queue is bypassed (K53).
-    const local = {};
-    if (parsed.scoreReports) local[STORAGE_KEYS.scoreReports] = parsed.scoreReports;
-    if (parsed.timeSaved) local[STORAGE_KEYS.timeSaved] = parsed.timeSaved;
-    if (Object.keys(local).length > 0) await chrome.storage.local.set(local);
+    await applyBackup(parsed, {
+      saveSettings,
+      saveChannelLists,
+      setLocal: (items) => chrome.storage.local.set(items),
+    });
     await reloadForm();
     const source = typeof data._exportedAt === "string" && !Number.isNaN(new Date(data._exportedAt).getTime())
       ? "kaynak tarih: " + new Date(data._exportedAt).toLocaleString()
       : "tarihsiz";
     const skipped = parsed.skipped.length > 0 ? ` · atlanan bölüm: ${parsed.skipped.join(", ")}` : "";
-    ioStatus(`✓ İçeri aktarıldı (${source})${skipped}`, parsed.skipped.length > 0 ? "err" : "ok");
+    const dropped = parsed.droppedReports > 0 ? ` · ${parsed.droppedReports} itiraz kaydı atlandı` : "";
+    const warn = parsed.skipped.length > 0 || parsed.droppedReports > 0;
+    ioStatus(`✓ İçeri aktarıldı (${source})${skipped}${dropped}`, warn ? "err" : "ok");
   } catch (err) {
+    // A partial import changed stored data: show what is stored now.
+    if (err.partial) await reloadForm().catch(() => {});
     ioStatus("Hata: " + err.message, "err");
   }
 }

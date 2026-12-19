@@ -35,12 +35,16 @@ Options "Yedekleme & Restore". Dosya adı `youtubeQS-backup-<ISO zaman>.json`.
     anahtar yok sayılır); kimlikler mevcut kanal kimliği kalıbından geçer. Bölümde olmayan ya da dizi olmayan liste
     adı `[]` olur (bölüm bütün olarak değiştirir, K51). İçe aktarılan nesneler spread ya da `for…in`
     ile birleştirilmez.
-  - `scoreReports`: yeni geri yükleme doğrulayıcısı (`sanitizeReport` değil; o zaman damgalarını ve `extVersion`'ı
-    yeniden yazar): öğe şeması, `VIDEO_ID_RE`, not uzunluğu, `DETAILS_MAX_BYTES`, ISO tarih denetimi, `REPORT_CAP` (500);
-    `createdAt`/`updatedAt`/`extVersion` korunur.
+  - `scoreReports`: `restoreReports`; her öğe `sanitizeReport`'tan `now = createdAt` ile geçer, ardından `updatedAt`
+    geri yazılır (öğe şeması, `VIDEO_ID_RE`, not uzunluğu, `DETAILS_MAX_BYTES`). `createdAt` ve `updatedAt` tam
+    `toISOString` biçiminde olmalı; `extVersion` korunur, en çok 32 karakter. Aynı `videoId`'den en yenisi kalır,
+    `REPORT_CAP` (500). Geçersiz öğe sessizce değil sayılarak düşer: durum satırı "N itiraz kaydı atlandı" der.
   - `timeSaved`: `normalizeTimeSaved`, ardından `byMonth` en yeni 24 ay.
 - Yazma yolu: options sayfası `storage.sync` (ayarlar, listeler) ve `storage.local` (`yqs_score_reports`,
-  `yqs_time_saved`) anahtarlarına doğrudan yazar (K53).
+  `yqs_time_saved`) anahtarlarına doğrudan yazar (K53), bu sırayla (`applyBackup`). İki alan birlikte atomik
+  yazılamaz: bir yazım ilk bölümden sonra hata verirse durum satırı hatayı, "içe aktarma yarıda kaldı" ve yazılan
+  bölümleri söyler, form saklanan değerlerle yeniden yüklenir.
 - İçe aktarılan her metin `textContent` ile gösterilir.
-- Uygulamadan önce `confirm()`: "Bu dosya mevcut ayarların, kanal listelerinin, itirazların ve istatistiğin yerine
-  geçecek." Dosyada mevcut anahtardan farklı bir `apiKey` varsa metne "API anahtarı da değişecek." eklenir.
+- Uygulamadan önce `confirm()`: v2 "Bu dosya mevcut ayarların, kanal listelerinin, itirazların ve istatistiğin yerine
+  geçecek."; v1 "Bu dosya mevcut ayarların ve dosyadaki kanal listelerinin yerine geçecek." Dosyada mevcut
+  anahtardan farklı bir `apiKey` varsa metne "API anahtarı da değişecek." eklenir.

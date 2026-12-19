@@ -10,6 +10,7 @@ import {
   restoreReports,
   restoreTimeSaved,
   confirmMessage,
+  applyBackup,
 } from "../../extension/src/options/backup.js";
 import { DEFAULT_SETTINGS } from "../../extension/src/shared/constants.js";
 import { sanitizeReport } from "../../extension/src/shared/score-reports.js";
@@ -231,5 +232,68 @@ describe("confirmMessage", () => {
     const base = "Bu dosya mevcut ayarların, kanal listelerinin, itirazların ve istatistiğin yerine geçecek.";
     assert.equal(confirmMessage({ apiKeyChanges: false }), base);
     assert.equal(confirmMessage({ apiKeyChanges: true }), base + " API anahtarı da değişecek.");
+  });
+});
+
+// --- STATUS "Açık iş" yedek P2'leri ---
+
+describe("confirmMessage v1", () => {
+  test("a v1 file names only settings and the lists it carries", () => {
+    const msg = confirmMessage({ version: 1, apiKeyChanges: false });
+    assert.match(msg, /ayarların/);
+    assert.doesNotMatch(msg, /itiraz|istatistik/);
+    assert.match(confirmMessage({ version: 1, apiKeyChanges: true }), /API anahtarı da değişecek\.$/);
+  });
+});
+
+describe("dropped report count", () => {
+  test("parseBackup counts reports it did not restore", () => {
+    const data = exported();
+    data.scoreReports.items.push({ ...REPORTS.items[0], videoId: "bad" });
+    data.scoreReports.items.push(REPORTS.items[1]); // duplicate videoId
+    assert.equal(parseBackup(data, settings()).droppedReports, 2);
+    assert.equal(parseBackup(exported(), settings()).droppedReports, 0);
+  });
+});
+
+describe("extVersion length", () => {
+  test("a long extVersion is cut to 32 characters", () => {
+    const items = [report("aaaaaaaaaaa", "2026-12-08T00:00:00.000Z", undefined, { extVersion: "9".repeat(5000) })];
+    assert.equal(restoreReports({ v: 1, items }).items[0].extVersion.length, 32);
+  });
+});
+
+describe("applyBackup", () => {
+  const parsed = () => parseBackup(exported(), settings());
+  function io(failAt) {
+    const calls = [];
+    const step = (name) => async (value) => {
+      if (name === failAt) throw new Error("QUOTA_BYTES quota exceeded");
+      calls.push([name, value]);
+    };
+    return { calls, saveSettings: step("settings"), saveChannelLists: step("channelLists"), setLocal: step("local") };
+  }
+  test("writes every section in order and lists them", async () => {
+    const fake = io();
+    const written = await applyBackup(parsed(), fake);
+    assert.deepEqual(written, ["settings", "channelLists", "scoreReports", "timeSaved"]);
+    assert.deepEqual(fake.calls.map((c) => c[0]), ["settings", "channelLists", "local"]);
+    assert.deepEqual(Object.keys(fake.calls[2][1]).sort(), ["yqs_score_reports", "yqs_time_saved"]);
+  });
+  test("a failure after a write says the import is partial and what was written", async () => {
+    await assert.rejects(applyBackup(parsed(), io("channelLists")), (err) => {
+      assert.equal(err.partial, true);
+      assert.match(err.message, /QUOTA_BYTES/);
+      assert.match(err.message, /yarıda kaldı/);
+      assert.match(err.message, /ayarlar/);
+      return true;
+    });
+  });
+  test("a failure before any write is the plain error", async () => {
+    await assert.rejects(applyBackup(parsed(), io("settings")), (err) => {
+      assert.ok(!err.partial);
+      assert.equal(err.message, "QUOTA_BYTES quota exceeded");
+      return true;
+    });
   });
 });
