@@ -892,7 +892,7 @@
   margin-bottom: 12px;
   padding: 14px 16px;
   background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--yt-sys-color-baseline--outline, rgba(255, 255, 255, 0.08));
   border-radius: 12px;
   font-family: "Roboto", "Helvetica Neue", Arial, sans-serif;
   width: 100%;
@@ -916,9 +916,9 @@
   right: 12px;
   height: 28px;
   padding: 0 12px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid var(--yt-sys-color-baseline--outline, rgba(255, 255, 255, 0.18));
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--yt-sys-color-baseline--additive-background, rgba(255, 255, 255, 0.06));
   color: var(--yt-sys-color-baseline--text-primary, #fff);
   cursor: pointer;
   display: inline-flex;
@@ -936,8 +936,8 @@
 }
 
 .yqs-wp-toggle:hover {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.32);
+  background: var(--yt-sys-color-baseline--outline, rgba(255, 255, 255, 0.14));
+  border-color: var(--yt-sys-color-baseline--text-disabled, rgba(255, 255, 255, 0.32));
   transform: translateY(-1px);
 }
 
@@ -987,7 +987,6 @@
 html[dark] .yqs-watch-panel,
 html[system-icons] .yqs-watch-panel {
   background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.08);
 }
 
 .yqs-watch-panel[data-yqs-state="loading"] {
@@ -999,6 +998,9 @@ html[system-icons] .yqs-watch-panel {
   gap: 20px;
   align-items: flex-start;
   flex-wrap: wrap;
+  /* Keeps the score row clear of the absolutely placed .yqs-wp-toggle
+     ("Genişlet" is its widest label, about 92 px, 12 px from the edge). */
+  padding-right: 96px;
 }
 
 .yqs-wp-header {
@@ -1600,15 +1602,15 @@ a[data-yqs-top3="true"] {
 
 /* Suppressed valley row (music/concert content). Muted, no cyan accent. */
 .yqs-wp-valley-suppressed {
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--yt-sys-color-baseline--additive-background, rgba(255, 255, 255, 0.03));
   border-top-style: solid;
-  border-top-color: rgba(255, 255, 255, 0.06);
+  border-top-color: var(--yt-sys-color-baseline--outline, rgba(255, 255, 255, 0.06));
   padding: 6px 8px;
   border-radius: 6px;
 }
 
 .yqs-wp-valley-suppressed .yqs-wp-valley-label {
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--yt-sys-color-baseline--text-secondary, rgba(255, 255, 255, 0.78));
   cursor: default;
 }
 
@@ -1842,7 +1844,7 @@ a[data-yqs-top3="true"] {
 .yqs-wp-sub-size {
   font-variant-numeric: tabular-nums;
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--yt-sys-color-baseline--text-secondary, rgba(255, 255, 255, 0.65));
   min-width: 34px;
   text-align: center;
 }

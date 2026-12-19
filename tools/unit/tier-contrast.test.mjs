@@ -144,10 +144,11 @@ describe("badge.css tier badges meet WCAG AA text contrast", () => {
 // 2026-12-19); a var() on them falls back, and `inherit` resolved to black on
 // the dark theme. Surfaces drawn on the page itself must read the
 // --yt-sys-color-baseline--* tokens. Values below were read from youtube.com
-// (ytd-app computed style, signed out) in both themes on 2026-12-19.
+// (ytd-app computed style, signed out) in both themes on 2026-12-19;
+// text-disabled and outline from the html element the same day.
 const YT_SYS = {
-  light: { "text-primary": "#0f0f0f", "text-secondary": "#606060", "base-background": "#ffffff", "additive-background": [0, 0, 0, 0.05] },
-  dark: { "text-primary": "#f1f1f1", "text-secondary": "#aaaaaa", "base-background": "#0f0f0f", "additive-background": [255, 255, 255, 0.1] },
+  light: { "text-primary": "#0f0f0f", "text-secondary": "#606060", "text-disabled": "#909090", "base-background": "#ffffff", "additive-background": [0, 0, 0, 0.05], outline: [0, 0, 0, 0.1] },
+  dark: { "text-primary": "#f1f1f1", "text-secondary": "#aaaaaa", "text-disabled": "#717171", "base-background": "#0f0f0f", "additive-background": [255, 255, 255, 0.1], outline: [255, 255, 255, 0.2] },
 };
 const SYS_PREFIX = "--yt-sys-color-baseline--";
 
@@ -200,6 +201,67 @@ describe("badge.css page-surface text uses YouTube's current theme tokens", () =
           const ratio = contrast(color, bg);
           assert.ok(ratio >= MIN_RATIO, `${theme} ${sel}: ${color} on ${bg} is ${ratio.toFixed(2)}:1, needs ${MIN_RATIO}:1`);
         }
+      }
+    });
+  }
+});
+
+// ---- content/badge.css: watch panel parts drawn straight on the page ----
+// The panel sits on YouTube's page background. Fixed white text or white-alpha
+// edges vanish on the light theme, so these read the theme tokens too.
+const color = (value, sys) => {
+  const tok = sysToken(value);
+  if (tok) return sys[tok];
+  const rgba = value && value.match(/rgba?\(([^)]+)\)/);
+  if (rgba) { const [r, g, b, a = 1] = rgba[1].split(",").map(Number); return [r, g, b, a]; }
+  const hex = value && value.match(/#[0-9a-fA-F]{3,6}\b/);
+  return hex ? hex[0] : null;
+};
+const flatten = (c, under) => (Array.isArray(c) ? over(c, under) : c.length === 4 ? "#" + [...c.slice(1)].map((x) => x + x).join("") : c);
+
+describe("badge.css watch panel parts follow YouTube's theme", () => {
+  const css = readFileSync(new URL(`../../${BADGE_CSS}`, import.meta.url), "utf8");
+  // Background of the panel itself, on the page (dark keeps its own fill rule).
+  const panelBg = (sys) => flatten(color(declValue(ruleBody(css, ".yqs-watch-panel"), "background"), sys), sys["base-background"]);
+
+  for (const theme of ["light", "dark"]) {
+    const sys = YT_SYS[theme];
+    test(`small panel texts reach AA on the ${theme} theme`, () => {
+      // [text rule, rules whose backgrounds lie between the panel and the text]
+      for (const [sel, layers] of [
+        [".yqs-wp-sub-size", [".yqs-wp-subtitle"]],
+        [".yqs-wp-valley-suppressed .yqs-wp-valley-label", [".yqs-wp-section[data-tier=\"warn\"]", ".yqs-wp-valley-suppressed"]],
+        [".yqs-wp-toggle", [".yqs-wp-toggle"]],
+      ]) {
+        const fgValue = declValue(ruleBody(css, sel), "color");
+        assert.ok(sysToken(fgValue) && sys[sysToken(fgValue)], `${sel}: color must read a known ${SYS_PREFIX}* token, is ${fgValue}`);
+        let bg = panelBg(sys);
+        for (const layer of layers) {
+          const v = declValue(ruleBody(css, layer), "background");
+          if (v) bg = flatten(color(v, sys), bg);
+        }
+        const ratio = contrast(sys[sysToken(fgValue)], bg);
+        assert.ok(ratio >= MIN_RATIO, `${theme} ${sel}: ${sys[sysToken(fgValue)]} on ${bg} is ${ratio.toFixed(2)}:1, needs ${MIN_RATIO}:1`);
+      }
+    });
+
+    test(`toggle and panel edges stay visible on the ${theme} theme`, () => {
+      const MIN_EDGE = 1.1;
+      const page = sys["base-background"];
+      for (const [sel, prop, under] of [
+        [".yqs-watch-panel", "border-color", page],
+        [".yqs-wp-toggle", "border-color", page],
+        [".yqs-wp-toggle", "background", page],
+        [".yqs-wp-toggle:hover", "background", page],
+        [".yqs-wp-valley-suppressed", "background", page],
+        [".yqs-wp-valley-suppressed", "border-top-color", page],
+      ]) {
+        const body = ruleBody(css, sel);
+        const value = declValue(body, prop) ?? (prop === "border-color" ? declValue(body, "border") : null);
+        const c = color(value, sys);
+        assert.ok(c, `${sel}: ${prop} not found`);
+        const ratio = contrast(flatten(c, under), under);
+        assert.ok(ratio >= MIN_EDGE, `${theme} ${sel} ${prop}: ${value} is ${ratio.toFixed(2)}:1 against the page, needs ${MIN_EDGE}:1`);
       }
     });
   }
