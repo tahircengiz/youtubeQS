@@ -1,7 +1,7 @@
 # youtubeQS durum
 
-**Son güncelleme:** 2026-12-19 (v0.9.0) · **Sürüm:** v0.9.0 (`392f7bf`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.9.0)
-· **Önceki:** v0.8.1 (`a96f1f6`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.8.1); v0.9.0 = v0.8.1 + #43–#45 (tek tıkla güncelleme, tam yedek), #46 (manifest)
+**Son güncelleme:** 2026-12-19 (v0.9.1) · **Sürüm:** v0.9.1 (`c1fd227`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.9.1)
+· **Önceki:** v0.9.0 (`392f7bf`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.9.0); v0.9.1 = v0.9.0 + #47 (install.sh), #48 (yedek içe aktarma), #49 (manifest)
 
 ## Son iş: tek tıkla güncelleme (2026-12-19, kapandı)
 
@@ -20,6 +20,7 @@ Hedef: popup'taki "Güncelle" GitHub'daki son release'i native messaging host il
 - ◐ Güvenlik onay kapısı tablosuna satır eklendi (prj_HomeLab'da commit'lenmedi; dosyada başka oturumun değişiklikleri var)
 - ✔ Kapanış (`/delixcrew:close`): metrikler [metrics.md](docs/delix/metrics.md), drift kontrolü (aşağıda), README ilk kurulum notu
 - ✔ v0.9.0: [#46](https://github.com/tahircengiz/youtubeQS/pull/46) (`392f7bf`), etiket `v0.9.0`, release Latest (zip sha256 `da206a50…`). Gerçek kanalda doğrulandı: geçici profilde sahte 0.8.99 kuruldu, popup "0.8.99 · v0.9.0 hazır", Güncelle'den ~2 sn sonra diskte 0.9.0, Chrome'da 0.9.0 ve On, popup "0.9.0 · Güncel"
+- ✔ v0.9.1: [#49](https://github.com/tahircengiz/youtubeQS/pull/49) (`c1fd227`), etiket `v0.9.1`, release Latest (zip sha256 `0b5ec2d0…`). Release'ten release'e ilk tek tıkla güncelleme: test profilinde 0.9.0 → v0.9.1, popup "0.9.0 · v0.9.1 hazır", ~1,5 sn sonra diskte 0.9.1, Chrome'da 0.9.1 ve On, popup "0.9.1 · Güncel" (denetim önbelleği elle silindi; kullanıcı yeni sürümü en geç 6 saatte görür)
 - ◻ Günlük Chrome'a gerçek kurulum: ayrı oturum, aşağıdaki "Sıradaki oturum" bölümü
 
 ### Sıradaki oturum: günlük Chrome'u kurulu kopyaya geçirmek (hazırlık 2026-12-19)
@@ -34,7 +35,7 @@ Başlangıç durumu (2026-12-19 salt-okunur kontrol): `~/Library/Application Sup
   "evet" ile açılır; 2026-12-19'daki onay yalnız geçici test profilini kapsıyordu (K58).
 - **Adımlar:** (1) eski eklentide Ayarlar › Yedekleme & Restore › Dışa aktar (kullanıcı; dosya `~/Downloads`'a,
   Bash'ten doğrula); (2) `tools/updater/install.sh` (argümansız: kök `~/Library/Application Support/youtubeQS`,
-  host manifest `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/`), son release v0.9.0'ı
+  host manifest `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/`), son release'i (v0.9.1)
   doğrulayıp kurar ve yeni ID'yi basar; (3) `chrome://extensions` › Developer mode açık › Load unpacked ›
   `…/youtubeQS/extension/current` (kullanıcı; Claude in Chrome `chrome://` ve `chrome-extension://` açamaz);
   (4) yeni eklentide İçe aktar; (5) eski (checkout) eklentiyi kapat; (6) popup'ta "0.9.0 · Güncel" ve YouTube'da
