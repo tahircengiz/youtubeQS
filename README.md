@@ -52,7 +52,7 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 - **Hazır skorlama profilleri, başlık/konu kara listesi ve klavye kısayolları** — 4 tek tık ağırlık profili (*Dengeli*, *Eğitim & Derin*, *Indie / Keşif*, *Anti-Clickbait*), Türkçe `İ/I/ı/i` duyarlı anahtar kelime + YouTube konu filtresi ve `Alt+S / Alt+V / Alt+K / Alt+Q` kısayolları.
 - **Keşif ve akış araçları** — opsiyonel **DeArrow başlık değiştirme** (feed + watch `<h1>`, hover'da orijinal başlık), Arama & Kanal sayfalarında **hızlı sıralama & filtre çubuğu**, `/playlist` sayfalarında **Playlist kalite özeti** ve `/watch` ile kanal başlıklarında **kanal kalite kartı**.
 
-### main'de (henüz sürümde değil)
+### v0.8.0 ile gelenler
 
 - **Skor itirazları ("Skor yanlış" işaretleme)** — izleme panelinde skor yanlış görünen videoyu "Skor yüksek" ya da "Skor düşük" diye işaretle, istersen kısa bir not ekle (≤ 200 karakter); "Geri al" kaydı siler. Kayıt o anki skoru ve faktör dökümünü yalnız bu cihazda (`chrome.storage.local`, en çok 500 video) saklar. Options > Skor sekmesindeki "Skor itirazları" kartı kayıtları listeler, tek tek siler ve `youtubeQS-score-reports-<tarih>.json` olarak indirir; dosyada API anahtarı ya da ayar yoktur.
 
@@ -73,7 +73,7 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 | 11 | v0.4.0: sekmeli ayarlar, temalar, player araçları, istatistik panosu | ✅ |
 | 12 | v0.5.x: sayfa bazlı gösterim, parçalı kanal listeleri, otomatik kayıt, master switch, DeArrow thumb geri yükleme | ✅ |
 | 13 | v0.7.0: sağlamlaştırma, tür bazlı LRU cache, hash-prefix gizlilik, SponsorBlock undo + zaman sayacı, profiller, filtreler, kısayollar, sıralama barı, playlist & kanal özeti | ✅ |
-| 14 | Skor itirazları: panelden işaretleme, options listesi, JSON dışa aktarma (main) | ✅ |
+| 14 | v0.8.0: skor itirazları (panelden işaretleme, options listesi, JSON dışa aktarma) | ✅ |
 
 ## Kurulum (development)
 
