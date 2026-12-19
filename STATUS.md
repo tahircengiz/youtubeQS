@@ -51,8 +51,9 @@ Açık iş (kapanış drift kontrolü ve review notları; intake kaydı yok, bur
 - [Düşük] `install.sh` kalanlar: `--uninstall` kilit almıyor; yalnız `.lock` kalmış dizini kaldırmıyor; `--from ""` sessizce son release'e düşüyor; yazılabilirlik denetimi macOS ACL'lerini görmüyor; `NativeMessagingHosts` dizini ve oradaki symlink denetlenmiyor (ön-mevcut).
 - [P2] Host: `main` `ValueError`/`TypeError`/`RuntimeError`/`NotImplementedError`'ı yakalamıyor (cevapsız çıkış); hata log satırında komut yok; `_string_set` string olmayan izin öğelerini yok sayıyor.
 - [P2] SW: eşlenmeyen native hata `io` ("Dosya sistemi hatası") gösteriyor; `bad_response` spec §6'da yok.
-- [P2] Yedek: v1 içe aktarmada onay metni itiraz/istatistikten söz ediyor (v1 onlara dokunmaz); düşen rapor sayısı söylenmiyor; yazımlar atomik değil; `extVersion` uzunluğu sınırsız.
-- [P2] Sözleşme metni koddan geride: indirme sertleştirmesi (§13 açık soru, kodda var), SIGTERM/SIGHUP, rapor geri yüklemede `sanitizeReport` kullanımı ve `videoId` tekilleştirmesi.
+- [Kapandı] Yedek P2'leri: v1 onay metni, düşen itiraz sayısı, yarıda kalan yazımın bildirimi (`applyBackup`), `extVersion` ≤ 32, sözleşme metni: [#48](https://github.com/tahircengiz/youtubeQS/pull/48) (`ae0fe0a`).
+- [Düşük] Yedek: `restoreReports` `updatedAt ≥ createdAt` ve gelecek tarih denetlemiyor (yalnız sıralama/görünüm).
+- [P2] Sözleşme metni koddan geride: indirme sertleştirmesi (§13 açık soru, kodda var), SIGTERM/SIGHUP (yedek kısmı #48'de kapandı).
 - [Ön-mevcut] `sanitize-settings.js` `ytPalette in PRESETS` miras alınan adları geçiriyor; `Object.hasOwn`.
 - [Low] Ele geçirilmiş youtube.com sayfası `storage.local`'a sahte "hazır" durumu yazabilir (kozmetik); `setAccessLevel(TRUSTED_CONTEXTS)`.
 
