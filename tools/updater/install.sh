@@ -23,17 +23,23 @@ usage() {
 FROM=""
 ROOT="$HOME/Library/Application Support/youtubeQS"
 PROFILE=""
+PROFILE_SET=0
 UNINSTALL=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --from) [ $# -ge 2 ] || usage; FROM="$2"; shift 2 ;;
     --root) [ $# -ge 2 ] || usage; ROOT="$2"; shift 2 ;;
-    --profile) [ $# -ge 2 ] || usage; PROFILE="$2"; shift 2 ;;
+    --profile) [ $# -ge 2 ] || usage; PROFILE="$2"; PROFILE_SET=1; shift 2 ;;
     --uninstall) UNINSTALL=1; shift ;;
     -h|--help) usage ;;
     *) echo "unknown argument: $1" >&2; usage ;;
   esac
 done
+
+# An empty --root would turn "$ROOT/updater" into "/updater"; an empty --profile would
+# silently fall back to the daily Chrome profile (K58).
+if [ -z "$ROOT" ]; then echo "--root must not be empty" >&2; usage; fi
+if [ "$PROFILE_SET" -eq 1 ] && [ -z "$PROFILE" ]; then echo "--profile must not be empty" >&2; usage; fi
 
 if [ -n "$PROFILE" ]; then
   NMH_DIR="$PROFILE/NativeMessagingHosts"
@@ -43,6 +49,20 @@ fi
 NMH_FILE="$NMH_DIR/$HOST_NAME.json"
 
 if [ "$UNINSTALL" -eq 1 ]; then
+  # Delete only a directory this installer wrote: its config.json names this root.
+  if [ -d "$ROOT/updater" ] && ! python3 -I -c '
+import json, os, sys
+root, cfg = sys.argv[1], os.path.join(sys.argv[1], "updater", "config.json")
+try:
+    with open(cfg, encoding="utf-8") as f:
+        ok = json.load(f).get("install_root") == os.path.realpath(root)
+except (OSError, ValueError, AttributeError):
+    ok = False
+sys.exit(0 if ok else 1)
+' "$ROOT"; then
+    echo "refusing: $ROOT/updater does not look like a youtubeQS updater directory" >&2
+    exit 1
+  fi
   rm -f "$NMH_FILE"
   rm -rf "$ROOT/updater"
   echo "Removed $NMH_FILE and $ROOT/updater (extension files and data kept)."
@@ -53,7 +73,8 @@ fi
 writable_by_others() {
   [ -e "$1" ] && [ -n "$(find "$1" -maxdepth 0 \( -perm -020 -o -perm -002 \) -print)" ]
 }
-for p in "$ROOT" "$ROOT/updater" "$ROOT/updater/host.py" "$NMH_FILE"; do
+CHECK_PATHS=("$ROOT" "$ROOT/updater" "$ROOT/updater/host.py" "$ROOT/updater/config.json" "$NMH_FILE")
+for p in "${CHECK_PATHS[@]}"; do
   if writable_by_others "$p"; then
     echo "refusing: $p is writable by group or others" >&2
     exit 1
@@ -66,13 +87,16 @@ if [ -n "$FROM" ] && [ ! -e "$FROM" ]; then
 fi
 
 mkdir -p "$ROOT/extension" "$ROOT/updater"
-chmod 700 "$ROOT"
+chmod 700 "$ROOT" "$ROOT/updater"
 ROOT="$(cd -P "$ROOT" && pwd -P)"
 
-# Stage the new version, show a permission increase and ask (K55), then swap.
+# Under the host's update lock (so a popup update cannot run at the same time): recover a
+# half-done swap, stage the new version, show a permission increase and ask (K55), swap.
+# A --from directory is packed into a temporary zip first, so it goes through the same
+# extract_zip checks as a release (no symlinks or special files, size limits, 0644/0755).
 # stdin stays free for the [y/N] answer, so the Python code goes in via -c.
 python3 -I -c '
-import json, os, shutil, sys, tempfile
+import os, stat, sys, zipfile
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 import host
@@ -80,36 +104,64 @@ import host
 root, src = Path(sys.argv[2]), sys.argv[3]
 ext = root / "extension"
 staging = ext / "staging"
+tmp_zip = root / "updater" / "from-dir.zip"
+
+
+def pack_dir(src_dir, out):
+    with zipfile.ZipFile(str(out), "w", zipfile.ZIP_DEFLATED) as zf:
+        for dirpath, dirnames, filenames in os.walk(src_dir, followlinks=False):
+            for name in sorted(dirnames) + sorted(filenames):
+                full = os.path.join(dirpath, name)
+                rel = os.path.relpath(full, src_dir)
+                mode = os.lstat(full).st_mode
+                if stat.S_ISDIR(mode):
+                    zf.writestr(rel + "/", b"")
+                elif stat.S_ISREG(mode):
+                    zf.write(full, rel)
+                else:
+                    raise host.HostError("bad_zip", "not a regular file or directory: %s" % rel)
+
+
 try:
-    if src and os.path.isdir(src):
-        host._rmtree(staging)
-        shutil.copytree(src, str(staging), symlinks=False)
-    else:
-        zip_path = Path(src) if src else None
-        if zip_path is None:
-            tag, zip_path = host.fetch_latest_zip(root / "updater")
-            print("Fetched and verified %s" % tag)
-        host.extract_zip(zip_path, staging)
-        if not src:
-            zip_path.unlink()
-    new = host.read_manifest(staging)
-    if not new or new.get("name") != host.EXT_NAME or host.parse_version(new.get("version")) is None:
-        raise host.HostError("version_mismatch", "staged manifest.json is not a youtubeQS manifest")
-    old = host.read_manifest(ext / "current")
-    if old:
-        diff = host.permission_diff(old, new)
-        if diff:
-            print("The new version widens access:")
-            for line in diff:
-                print("  " + line)
-            sys.stdout.write("Install anyway? [y/N] ")
-            sys.stdout.flush()
-            if sys.stdin.readline().strip().lower() != "y":
-                host._rmtree(staging)
-                print("Not installed.")
-                sys.exit(1)
-    host.swap(root)
-    print("Installed version %s" % new["version"])
+    with host.Lock(root):
+        host.recover(root)
+        fetched = None
+        try:
+            tag = None
+            if src and os.path.isdir(src):
+                pack_dir(src, tmp_zip)
+                zip_path = tmp_zip
+            elif src:
+                zip_path = Path(src)
+            else:
+                tag, zip_path = host.fetch_latest_zip(root / "updater")
+                fetched = zip_path
+                print("Fetched and verified %s" % tag)
+            host.extract_zip(zip_path, staging)
+            new = host.read_manifest(staging)
+            if not new or new.get("name") != host.EXT_NAME or host.parse_version(new.get("version")) is None:
+                raise host.HostError("version_mismatch", "staged manifest.json is not a youtubeQS manifest")
+            if tag is not None and new.get("version") != tag[1:]:
+                raise host.HostError("version_mismatch", "zip manifest %s does not match tag %s" % (new.get("version"), tag))
+            old = host.read_manifest(ext / "current")
+            if old:
+                diff = host.permission_diff(old, new)
+                if diff:
+                    print("The new version widens access:")
+                    for line in diff:
+                        print("  " + line)
+                    sys.stdout.write("Install anyway? [y/N] ")
+                    sys.stdout.flush()
+                    if sys.stdin.readline().strip().lower() != "y":
+                        host._rmtree(staging)
+                        print("Not installed.")
+                        sys.exit(1)
+            host.swap(root)
+            print("Installed version %s" % new["version"])
+        finally:
+            for leftover in (tmp_zip, fetched):
+                if leftover is not None and leftover.exists():
+                    leftover.unlink()
 except host.HostError as e:
     host._rmtree(staging)
     print("install failed: %s (%s)" % (e.code, e.detail), file=sys.stderr)
@@ -142,9 +194,10 @@ with open(out, "w", encoding="utf-8") as f:
 ' "$SCRIPT_DIR/$HOST_NAME.json.in" "$ROOT/updater/host.py" "$ORIGIN" "$NMH_FILE"
 chmod 644 "$NMH_FILE"
 
-for p in "$ROOT" "$ROOT/updater" "$ROOT/updater/host.py" "$NMH_FILE"; do
+for p in "${CHECK_PATHS[@]}"; do
   if writable_by_others "$p"; then
-    echo "refusing: $p is writable by group or others" >&2
+    rm -f "$NMH_FILE"
+    echo "refusing: $p is writable by group or others (host manifest removed)" >&2
     exit 1
   fi
 done
