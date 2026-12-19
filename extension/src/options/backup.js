@@ -6,6 +6,7 @@ import { CHANNEL_LIST_PREFIXES, stripChannelLists } from "../shared/channel-list
 import { sanitizeImportedSettings } from "../shared/sanitize-settings.js";
 import { sanitizeReport, REPORT_CAP } from "../shared/score-reports.js";
 import { normalizeTimeSaved } from "../background/time-saved.js";
+import { STORAGE_KEYS } from "../shared/constants.js";
 
 export const BACKUP_FORMAT = "youtubeQS-settings";
 export const BACKUP_VERSION = 2;
@@ -13,6 +14,10 @@ export const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
 const MAX_MONTHS = 24;
 const LIST_NAMES = Object.keys(CHANNEL_LIST_PREFIXES);
 const CONFIRM_BASE = "Bu dosya mevcut ayarların, kanal listelerinin, itirazların ve istatistiğin yerine geçecek.";
+// v1 carries only settings (with the lists inside); reports and stats are not touched.
+const CONFIRM_V1 = "Bu dosya mevcut ayarların ve dosyadaki kanal listelerinin yerine geçecek.";
+const MAX_EXT_VERSION = 32;
+const SECTION_LABELS = { settings: "ayarlar", channelLists: "kanal listeleri", scoreReports: "skor itirazları", timeSaved: "istatistik" };
 
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 const isPlainObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -67,7 +72,10 @@ export function restoreReports(raw) {
         confidenceTier: item.confidenceTier,
         details: item.details,
       },
-    }, { now: new Date(item.createdAt), extVersion: item.extVersion });
+    }, {
+      now: new Date(item.createdAt),
+      extVersion: typeof item.extVersion === "string" ? item.extVersion.slice(0, MAX_EXT_VERSION) : "",
+    });
     if (!r) continue;
     r.updatedAt = item.updatedAt;
     restored.push(r);
@@ -121,6 +129,7 @@ export function parseBackup(data, currentSettings) {
   const result = {
     version,
     skipped: [],
+    droppedReports: 0,
     apiKeyChanges: fileKey !== null && fileKey !== (current.apiKey || ""),
   };
 
@@ -147,7 +156,10 @@ export function parseBackup(data, currentSettings) {
   }
   if (hasOwn(data, "scoreReports")) {
     const reports = restoreReports(data.scoreReports);
-    if (reports) result.scoreReports = reports;
+    if (reports) {
+      result.scoreReports = reports;
+      result.droppedReports = data.scoreReports.items.length - reports.items.length;
+    }
     else result.skipped.push("scoreReports");
   }
   if (hasOwn(data, "timeSaved")) {
@@ -158,6 +170,47 @@ export function parseBackup(data, currentSettings) {
   return result;
 }
 
-export function confirmMessage({ apiKeyChanges }) {
-  return apiKeyChanges ? `${CONFIRM_BASE} API anahtarı da değişecek.` : CONFIRM_BASE;
+export function confirmMessage({ version, apiKeyChanges }) {
+  const base = version === 1 ? CONFIRM_V1 : CONFIRM_BASE;
+  return apiKeyChanges ? `${base} API anahtarı da değişecek.` : base;
+}
+
+// Writes the parsed sections: settings, then channel lists (storage.sync), then
+// reports and stats (storage.local), directly (K53). Storage areas cannot be
+// written atomically together, so a failure after a write says what was written.
+// Returns the names of the written sections.
+export async function applyBackup(parsed, { saveSettings, saveChannelLists, setLocal }) {
+  const written = [];
+  try {
+    if (parsed.settings) {
+      await saveSettings(parsed.settings);
+      written.push("settings");
+    }
+    // v1: a list the file does not carry keeps its value; v2: the section replaces both lists.
+    if (parsed.channelLists) {
+      await saveChannelLists(parsed.channelLists);
+      written.push("channelLists");
+    }
+    const local = {};
+    const localSections = [];
+    if (parsed.scoreReports) {
+      local[STORAGE_KEYS.scoreReports] = parsed.scoreReports;
+      localSections.push("scoreReports");
+    }
+    if (parsed.timeSaved) {
+      local[STORAGE_KEYS.timeSaved] = parsed.timeSaved;
+      localSections.push("timeSaved");
+    }
+    if (localSections.length > 0) {
+      await setLocal(local);
+      written.push(...localSections);
+    }
+  } catch (err) {
+    if (written.length === 0) throw err;
+    const labels = written.map((name) => SECTION_LABELS[name]).join(", ");
+    const partial = new Error(`${err.message} · içe aktarma yarıda kaldı; yazılan: ${labels}`);
+    partial.partial = true;
+    throw partial;
+  }
+  return written;
 }
