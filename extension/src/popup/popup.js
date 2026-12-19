@@ -1,6 +1,7 @@
 import { getSettings, saveSettings } from "../shared/storage.js";
 import { MESSAGES, DAILY_QUOTA_LIMIT } from "../shared/constants.js";
 import { formatSavedDuration } from "../background/time-saved.js";
+import { checkView, errorText } from "../shared/updater.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -83,7 +84,45 @@ async function init() {
   } catch {
     $("quotaStatus").textContent = "—";
   }
+
+  await initUpdateRow();
 }
+
+function showUpdate(text, tone) {
+  $("updateStatus").textContent = text;
+  $("updateStatus").className = tone ? `status ${tone}` : "status";
+}
+
+async function initUpdateRow() {
+  const running = chrome.runtime.getManifest().version;
+  showUpdate(running, "");
+  let resp;
+  try {
+    resp = await chrome.runtime.sendMessage({ type: MESSAGES.UPDATE_CHECK });
+  } catch {
+    resp = undefined;
+  }
+  const view = checkView(resp, running);
+  showUpdate(view.text, view.tone);
+  $("updateInstall").hidden = !view.canInstall;
+  $("updateInstall").disabled = false;
+}
+
+$("updateInstall").addEventListener("click", async () => {
+  $("updateInstall").disabled = true;
+  showUpdate("Kuruluyor…", "");
+  let resp;
+  try {
+    resp = await chrome.runtime.sendMessage({ type: MESSAGES.UPDATE_INSTALL });
+  } catch {
+    // The extension reloaded mid-call: Chrome closes this popup.
+    return;
+  }
+  if (resp && resp.ok === false) {
+    showUpdate(`${errorText(resp.error)} (${resp.error})`, "err");
+    $("updateInstall").disabled = false;
+  }
+});
 
 $("enabled").addEventListener("change", (e) => {
   queueSave({ enabled: e.target.checked }, true);
