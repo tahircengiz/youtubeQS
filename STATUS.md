@@ -24,8 +24,8 @@ Hedef: popup'taki "Güncelle" GitHub'daki son release'i native messaging host il
 
 Açık iş (kapanış drift kontrolü ve review notları; intake kaydı yok, burada tutuluyor):
 - [P1, yapıldı] İlk kurulum: son release (v0.8.1) güncelleyiciyi içermiyor; README'ye v0.9.0'a kadar `install.sh --from extension` notu eklendi. v0.9.0 release'i bunu kapatır.
-- [P2] `install.sh` son release yolunda etiket ↔ manifest sürümünü karşılaştırmıyor (sözleşme §Doğrulama 9; host karşılaştırıyor).
-- [P2] `install.sh` izin denetimi: ikinci denetim dosyalar yazıldıktan sonra; `config.json` denetlenmiyor; `updater/` chmod'suz; boş `--root ""`/`--profile ""` reddedilmiyor; `.lock` alınmıyor; `--from` symlink izliyor ve modları korumuyor.
+- [Kapandı] `install.sh` P2'leri: kilit, etiket ↔ sürüm, `--from` paketleme (symlink reddi, 0644/0755), boş argüman reddi, kaldırmada parmak izi, `updater/` 0700, `config.json` denetimi: [#47](https://github.com/tahircengiz/youtubeQS/pull/47) (`7c30b3b`).
+- [Düşük] `install.sh` kalanlar: `--uninstall` kilit almıyor; yalnız `.lock` kalmış dizini kaldırmıyor; `--from ""` sessizce son release'e düşüyor; yazılabilirlik denetimi macOS ACL'lerini görmüyor; `NativeMessagingHosts` dizini ve oradaki symlink denetlenmiyor (ön-mevcut).
 - [P2] Host: `main` `ValueError`/`TypeError`/`RuntimeError`/`NotImplementedError`'ı yakalamıyor (cevapsız çıkış); hata log satırında komut yok; `_string_set` string olmayan izin öğelerini yok sayıyor.
 - [P2] SW: eşlenmeyen native hata `io` ("Dosya sistemi hatası") gösteriyor; `bad_response` spec §6'da yok.
 - [P2] Yedek: v1 içe aktarmada onay metni itiraz/istatistikten söz ediyor (v1 onlara dokunmaz); düşen rapor sayısı söylenmiyor; yazımlar atomik değil; `extVersion` uzunluğu sınırsız.
