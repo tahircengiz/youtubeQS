@@ -2,7 +2,7 @@
   "$comment": "docs/delix/STATE.json. Only the lead writes it; the implementer puts its PR number in .delix/report.md and the lead records status and pr.",
   "spec": "docs/delix/SPEC.md",
   "size": "L",
-  "updated": "2026-12-19T15:35:00Z",
+  "updated": "2026-12-19T15:31:00Z",
   "env_owner": null,
   "lead": null,
   "waves": [
@@ -149,7 +149,7 @@
       "file": "docs/delix/tasks/T004-native-updater-host.md",
       "role": "devops",
       "tier": 3,
-      "status": "in_review",
+      "status": "accepted",
       "pr": 43,
       "rounds": 1,
       "cost_usd": null,
@@ -208,13 +208,18 @@
         }
       ],
       "session_id": null,
-      "archived_at": null
+      "archived_at": null,
+      "merged": {
+        "sha": "8da1bb30b8054f91e8afab5fc2857f4dcf6f668b",
+        "head": "7475652b08cd7cd23b7aee6f526e2e897695a3f1",
+        "at": "2026-12-19T15:30:01Z"
+      }
     },
     "T005": {
       "file": "docs/delix/tasks/T005-sw-popup-update-flow.md",
       "role": "frontend",
       "tier": 3,
-      "status": "in_review",
+      "status": "accepted",
       "pr": 44,
       "rounds": 0,
       "cost_usd": null,
@@ -247,13 +252,18 @@
         }
       ],
       "session_id": null,
-      "archived_at": null
+      "archived_at": null,
+      "merged": {
+        "sha": "1adf2fb9ad036b7c8c3db9ac1b7e9b77ae1ccc8d",
+        "head": "dbcb1c804181d714966b5993b43867224c7c9b1a",
+        "at": "2026-12-19T15:30:08Z"
+      }
     },
     "T006": {
       "file": "docs/delix/tasks/T006-backup-v2.md",
       "role": "frontend",
       "tier": 2,
-      "status": "in_review",
+      "status": "accepted",
       "pr": 45,
       "rounds": 0,
       "cost_usd": null,
@@ -286,7 +296,12 @@
         }
       ],
       "session_id": null,
-      "archived_at": null
+      "archived_at": null,
+      "merged": {
+        "sha": "6b8ad29a98b70a5b10537d6dc0392d8a3d572afd",
+        "head": "93f2d0553696eaf073f5ba09fd54de9febab128c",
+        "at": "2026-12-19T15:30:16Z"
+      }
     }
   },
   "status_values": [

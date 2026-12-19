@@ -14,10 +14,11 @@ Hedef: popup'taki "Güncelle" GitHub'daki son release'i native messaging host il
 - ✔ T005 SW + popup "Sürüm" satırı, `nativeMessaging` izni: [#44](https://github.com/tahircengiz/youtubeQS/pull/44) (`dbcb1c8`)
 - ✔ T006 tam yedek v2 (dışa/içe aktarma): [#45](https://github.com/tahircengiz/youtubeQS/pull/45) (`93f2d05`)
 - ✔ Geçici Chrome profilinde E2E: 0.7.99 → v0.8.1 tek tıkla kuruldu; göç provası (export → import) birebir
-- ◐ Review round 1: T005 ve T006 kabul; T004'te 1 Medium (K55 izin denetimi eksik alanlar), düzeltme turu
-- ◐ K60 (log `<kök>/updater/updater.log`) ve K61 (Developer mode şartı) spec'e, README "Tek tıkla güncelleme" bölümü (commit'lenmedi)
-- ◻ Gate 2: merge (kullanıcı; T004/T005 🔐)
-- ◻ Güvenlik onay kapısı tablosuna satır (`prj_HomeLab/docs/runbooks/guvenlik-onay-kapisi.md`)
+- ✔ Review: T005/T006 round 1 kabul; T004 round 1 Medium (K55 eksik alanlar) varsayılan retle düzeltildi, round 2 kabul
+- ✔ K60/K61 spec'te, README "Tek tıkla güncelleme" bölümü (`90f0f0b`, `4dd8c4c`)
+- ✔ Gate 2: #43 `8da1bb3`, #44 `1adf2fb`, #45 `6b8ad29` merge edildi; birleşik main node 357/0, smoke 393/0, Python OK
+- ◐ Güvenlik onay kapısı tablosuna satır eklendi (prj_HomeLab'da commit'lenmedi; dosyada başka oturumun değişiklikleri var)
+- ◻ Kapanış: `/delixcrew:close` (worktree temizliği, drift, CHANGELOG)
 - ◻ Günlük Chrome'a gerçek kurulum: ayrı karar (`/mac-change` + güvenlik onayı)
 - ◻ v0.9.0 release (kapsam dışı)
 
