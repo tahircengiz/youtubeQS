@@ -1,7 +1,7 @@
 # youtubeQS durum
 
-**Son güncelleme:** 2026-12-19 · **Sürüm:** v0.7.1 (main ileride: skor itirazları, #32–#34) (`0bff702`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.7.1)
-· **Önceki:** v0.7.0 (`359b2da`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.7.0); v0.7.1 = v0.7.0 + #30, #31
+**Son güncelleme:** 2026-12-19 · **Sürüm:** v0.8.0 (`e07ae1e`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.8.0)
+· **Önceki:** v0.7.1 (`0bff702`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.7.1); v0.8.0 = v0.7.1 + #32, #33, #34, #35
 
 ## Hedef
 
@@ -10,7 +10,7 @@ ardından v0.5.0 sürümü ve options sayfasının cilası. v0.5.0 sonrası: ger
 bunları v0.5.1 olarak yayınlamak. v0.5.1 sonrası: options cilası (otomatik kayıt, canlı form), altyazı ve izlenen-video
 düzeltmeleri; v0.5.2 olarak yayınlandı. v0.5.2 sonrası: master switch'in content script'te uygulanması ve DeArrow
 küçük resimlerinin geri yüklenmesi; v0.5.3. v0.7.1 sonrası: "Skor yanlış" işaretleme (skor itirazları), delix akışıyla
-([SPEC](docs/delix/SPEC.md)); henüz sürümde değil.
+([SPEC](docs/delix/SPEC.md)); v0.8.0 olarak yayınlandı.
 
 ## Adımlar
 
@@ -110,6 +110,9 @@ küçük resimlerinin geri yüklenmesi; v0.5.3. v0.7.1 sonrası: "Skor yanlış"
   B videosu işaretsiz açıldı, "skor düşük" kaydedildi, A'ya dönüşte A işaretli; options kartında 2 satır ve silme
   (kullanıcı); indirilen JSON'da 4 anahtar, `count: 2`, `apiKey`/`sponsorSummary` yok; silinen B videosu yeniden açılınca
   işaretsiz. Metrikler: [docs/delix/metrics.md](docs/delix/metrics.md)
+
+- ✔ v0.8.0: manifest ve README [#35](https://github.com/tahircengiz/youtubeQS/pull/35) (`e07ae1e`), etiket `v0.8.0`, GitHub
+  release yayında (`youtubeQS-v0.8.0.zip` ekiyle birlikte, 2026-12-19, Latest).
 
 ## v0.5.2 öncesi Chrome turu (2026-11-29)
 
