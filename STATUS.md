@@ -241,6 +241,14 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
   edilemez). Sarı, beyaz yazıyla AA için hardala inip turuncuya karışacağı için koyu yazı seçildi.
 - K35: İçerik CSS'i YouTube renklerini `--yt-sys-color-baseline--*`'den okur: yazı `text-primary`/`text-secondary`,
   dolgu `additive-background`, çizgi ve ayırıcı `outline`; fallback'ler aynı kalır (#38).
+- K36: Watch panel skor satırı sağda 96 px boş bırakır; "Daralt/Genişlet" düğmesi `position: absolute` kalır, faktör
+  çubukları 96 px kısalır ([#39](https://github.com/tahircengiz/youtubeQS/pull/39)).
+- K37: YouTube paleti `--yt-spec-*` yerine `--yt-sys-color-baseline--*` yazar (`:root` + `!important`); YouTube'da artık
+  olmayan adlar düştü, seçicili boyama kuralları aynı kaldı. Kullanıcı kaldırmak yerine taşımayı seçti (2026-12-19,
+  [#40](https://github.com/tahircengiz/youtubeQS/pull/40)).
+- K38: Watch panel vurgu yazı renkleri `--yqs-wp-*` değişkenleri: açık tema tonları `.yqs-watch-panel`'de, eski açık
+  tonlar `html[dark]` altında; koyu temada yalnız uyarı rozeti (`#e5b532`) ve rapor hatası (`#ff6b5e`) değişti
+  ([#41](https://github.com/tahircengiz/youtubeQS/pull/41), #39'un üstüne kurulu).
 
 ## Açık riskler
 
@@ -271,12 +279,23 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
     taşıdı (K35); ölçüm (headless, gerçek eklenti): feed bar iki temada ≥5,17, watch panel açıkta okunur, koyuda 10,02.
     Squash merge `0132dc2` (2026-12-19); yüklü eklentide koyu temada filtre çubuğu ve tam watch panel görüldü (en düşük
     yazı 6,9:1).
-  - Watch panel "Daralt" düğmesi Engagement satırının skor sayısının üstüne biniyor (yerleşim; #38 öncesinden olduğu
-    varsayılıyor, doğrulanmadı).
-  - YouTube palet özelliği (`palette.js`, `shared/themes.js`) hâlâ `--yt-spec-*` yazıyor; YouTube okumadığı için büyük
-    olasılıkla etkisiz (ölçülmedi). `options.html` 621/655 aynı token'lardan söz ediyor.
-  - Watch panel'de sabit açık renkli yazılar (`.yqs-wp-valley-suppressed`, `.yqs-wp-sub-size`) ve beyaz-alfa toggle/border
-    açık temada zayıf kalabilir; tam panel açık temada ölçülmedi (API key gerekir). Playlist özeti yalnız unit testte.
+  - Watch panel takipleri (2026-12-19, üç PR açık, merge kullanıcıda; ölçüm: gerçek `content-script.js` + tam skor mock'u,
+    headless Chrome, YouTube'un yt-sys değerleri):
+    - "Daralt" düğmesi Engagement ve Like sentiment değerlerini örtüyordu; #38 öncesi CSS'te (`a4f31ba`) de aynı.
+      [#39](https://github.com/tahircengiz/youtubeQS/pull/39) (K36).
+    - `.yqs-wp-sub-size` 1,03, müzik satırı etiketi 1,04, toggle ve panel kenarı 1,0 idi (açık tema); #39 yt-sys'e taşıdı:
+      6,03 / 5,37, kenarlar 1,25.
+    - Palet: `--yt-spec-*` satırları youtube.com'da ~5.300 öğeden 0'ını değiştiriyordu, boyama kuralları ~2.400'ünü.
+      #38'den beri panel palete uymuyordu (Dracula + açık tema: AA altı yazı 9'dan 57'ye).
+      [#40](https://github.com/tahircengiz/youtubeQS/pull/40) (K37): 57'den 7'ye.
+    - 14 vurgu yazısı açık temada 1,2–3,7 idi; [#41](https://github.com/tahircengiz/youtubeQS/pull/41) (K38): en düşük
+      açıkta 4,84, koyuda 5,23. Sıra: önce #39, sonra #41 rebase; #40 bağımsız.
+    - Hiçbiri yüklü eklentide tam panelle denenmedi (API key gerekir). Playlist özeti yalnız unit testte.
+  - Açık palet + koyu YouTube: panelin açık/koyu seçimi `html[dark]`'a bakıyor, paletin açıklığına değil (#41 sınırı).
+  - `.yqs-wp-report` zemini ve kenarı beyaz-alfa (açık temada görünmez). Solarized Light'ın kendi ikincil yazısı kendi
+    raised rengi üstünde ~4,0.
+  - `themes.js` `buildPaletteCss` ve `YT_VAR_MAP` hiçbir yerden çağrılmıyor (canlı yol `content/palette.js`); #40 ikisini
+    eşit tutup testle bağladı.
   - Panel düğmeleri `e.isTrusted` bakmıyor; YouTube sayfa betiği yerel kayıt oluşturup silebilir (security Low, K32).
   - Options sayacı `items.length`, satırlar `rows.length` (bozuk kayıtta uyumsuz; erişilemez, K33); `deleteReport` kayıt
     yokken de yazıyor.
