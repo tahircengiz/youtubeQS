@@ -248,7 +248,7 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
   [#40](https://github.com/tahircengiz/youtubeQS/pull/40)).
 - K38: Watch panel vurgu yazı renkleri `--yqs-wp-*` değişkenleri: açık tema tonları `.yqs-watch-panel`'de, eski açık
   tonlar `html[dark]` altında; koyu temada yalnız uyarı rozeti (`#e5b532`) ve rapor hatası (`#ff6b5e`) değişti
-  ([#41](https://github.com/tahircengiz/youtubeQS/pull/41), #39'un üstüne kurulu).
+  ([#41](https://github.com/tahircengiz/youtubeQS/pull/41)).
 
 ## Açık riskler
 
@@ -279,7 +279,8 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
     taşıdı (K35); ölçüm (headless, gerçek eklenti): feed bar iki temada ≥5,17, watch panel açıkta okunur, koyuda 10,02.
     Squash merge `0132dc2` (2026-12-19); yüklü eklentide koyu temada filtre çubuğu ve tam watch panel görüldü (en düşük
     yazı 6,9:1).
-  - Watch panel takipleri (2026-12-19, üç PR açık, merge kullanıcıda; ölçüm: gerçek `content-script.js` + tam skor mock'u,
+  - Watch panel takipleri (2026-12-19, üçü de squash merge: #39 `d6455c6`, #40 `dae6c08`, #41 `c7de0fc`; main CI yeşil;
+    yüklü eklentide henüz görülmedi; ölçüm: gerçek `content-script.js` + tam skor mock'u,
     headless Chrome, YouTube'un yt-sys değerleri):
     - "Daralt" düğmesi Engagement ve Like sentiment değerlerini örtüyordu; #38 öncesi CSS'te (`a4f31ba`) de aynı.
       [#39](https://github.com/tahircengiz/youtubeQS/pull/39) (K36).
@@ -289,7 +290,7 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
       #38'den beri panel palete uymuyordu (Dracula + açık tema: AA altı yazı 9'dan 57'ye).
       [#40](https://github.com/tahircengiz/youtubeQS/pull/40) (K37): 57'den 7'ye.
     - 14 vurgu yazısı açık temada 1,2–3,7 idi; [#41](https://github.com/tahircengiz/youtubeQS/pull/41) (K38): en düşük
-      açıkta 4,84, koyuda 5,23. Sıra: önce #39, sonra #41 rebase; #40 bağımsız.
+      açıkta 4,84, koyuda 5,23.
     - Hiçbiri yüklü eklentide tam panelle denenmedi (API key gerekir). Playlist özeti yalnız unit testte.
   - Açık palet + koyu YouTube: panelin açık/koyu seçimi `html[dark]`'a bakıyor, paletin açıklığına değil (#41 sınırı).
   - `.yqs-wp-report` zemini ve kenarı beyaz-alfa (açık temada görünmez). Solarized Light'ın kendi ikincil yazısı kendi
