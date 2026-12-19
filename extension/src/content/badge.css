@@ -190,11 +190,11 @@
   padding: 8px 12px;
   margin: 0 0 12px;
   border-radius: 12px;
-  background: var(--yt-spec-badge-chip-background, rgba(128, 128, 128, 0.12));
-  border: 1px solid var(--yt-spec-10-percent-layer, rgba(128, 128, 128, 0.2));
+  background: var(--yt-sys-color-baseline--additive-background, rgba(128, 128, 128, 0.12));
+  border: 1px solid var(--yt-sys-color-baseline--outline, rgba(128, 128, 128, 0.2));
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Roboto", sans-serif;
   font-size: 12.5px;
-  color: var(--yt-spec-text-primary, inherit);
+  color: var(--yt-sys-color-baseline--text-primary, inherit);
 }
 
 .yqs-fb-brand {
@@ -207,7 +207,7 @@
 .yqs-fb-sep {
   width: 1px;
   height: 16px;
-  background: var(--yt-spec-10-percent-layer, rgba(128, 128, 128, 0.3));
+  background: var(--yt-sys-color-baseline--outline, rgba(128, 128, 128, 0.3));
   margin: 0 2px;
 }
 
@@ -215,9 +215,9 @@
 .yqs-fb-chip {
   padding: 5px 11px;
   border-radius: 999px;
-  border: 1px solid var(--yt-spec-10-percent-layer, rgba(128, 128, 128, 0.25));
+  border: 1px solid var(--yt-sys-color-baseline--outline, rgba(128, 128, 128, 0.25));
   background: transparent;
-  color: var(--yt-spec-text-primary, inherit);
+  color: var(--yt-sys-color-baseline--text-primary, inherit);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
@@ -226,7 +226,7 @@
 
 .yqs-fb-btn:hover,
 .yqs-fb-chip:hover {
-  background: var(--yt-spec-badge-chip-background, rgba(128, 128, 128, 0.18));
+  background: var(--yt-sys-color-baseline--additive-background, rgba(128, 128, 128, 0.18));
 }
 
 .yqs-fb-btn.active,
@@ -248,10 +248,10 @@
   margin: 0 0 14px;
   padding: 12px 16px;
   border-radius: 14px;
-  background: var(--yt-spec-badge-chip-background, rgba(128, 128, 128, 0.12));
-  border: 1px solid var(--yt-spec-10-percent-layer, rgba(128, 128, 128, 0.22));
+  background: var(--yt-sys-color-baseline--additive-background, rgba(128, 128, 128, 0.12));
+  border: 1px solid var(--yt-sys-color-baseline--outline, rgba(128, 128, 128, 0.22));
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Roboto", sans-serif;
-  color: var(--yt-spec-text-primary, inherit);
+  color: var(--yt-sys-color-baseline--text-primary, inherit);
 }
 
 .yqs-pl-head {
@@ -303,7 +303,7 @@
   gap: 8px;
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid var(--yt-spec-10-percent-layer, rgba(128, 128, 128, 0.18));
+  border-top: 1px solid var(--yt-sys-color-baseline--outline, rgba(128, 128, 128, 0.18));
   font-size: 12px;
 }
 
@@ -319,7 +319,7 @@
   max-width: 240px;
   padding: 3px 9px 3px 4px;
   border-radius: 999px;
-  background: var(--yt-spec-badge-chip-background, rgba(128, 128, 128, 0.14));
+  background: var(--yt-sys-color-baseline--additive-background, rgba(128, 128, 128, 0.14));
   color: inherit;
   text-decoration: none;
 }
@@ -822,8 +822,8 @@
   display: inline-block;
   padding: 2px 9px;
   border-radius: 11px;
-  background: var(--yt-spec-10-percent-layer, rgba(255, 255, 255, 0.08));
-  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.75));
+  background: var(--yt-sys-color-baseline--additive-background, rgba(255, 255, 255, 0.08));
+  color: var(--yt-sys-color-baseline--text-secondary, rgba(255, 255, 255, 0.75));
   font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
@@ -919,7 +919,7 @@
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.06);
-  color: var(--yt-spec-text-primary, #fff);
+  color: var(--yt-sys-color-baseline--text-primary, #fff);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -1069,13 +1069,13 @@ html[system-icons] .yqs-watch-panel {
 .yqs-wp-summary-label {
   font-weight: 700;
   font-size: 14px;
-  color: var(--yt-spec-text-primary, #fff);
+  color: var(--yt-sys-color-baseline--text-primary, #fff);
   margin-bottom: 2px;
 }
 
 .yqs-wp-summary-conf {
   font-size: 12px;
-  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.7));
+  color: var(--yt-sys-color-baseline--text-secondary, rgba(255, 255, 255, 0.7));
 }
 
 .yqs-wp-summary-conf[data-tier="high"]   { color: #4caf50; }
@@ -1112,7 +1112,7 @@ html[system-icons] .yqs-watch-panel {
 }
 
 .yqs-wp-factor-label {
-  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.75));
+  color: var(--yt-sys-color-baseline--text-secondary, rgba(255, 255, 255, 0.75));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1121,7 +1121,7 @@ html[system-icons] .yqs-watch-panel {
 .yqs-wp-factor-bar {
   display: block;
   height: 8px;
-  background: var(--yt-spec-10-percent-layer, rgba(255, 255, 255, 0.10));
+  background: var(--yt-sys-color-baseline--additive-background, rgba(255, 255, 255, 0.10));
   border-radius: 4px;
   overflow: hidden;
 }
@@ -1138,7 +1138,7 @@ html[system-icons] .yqs-watch-panel {
   font-variant-numeric: tabular-nums;
   text-align: right;
   font-weight: 700;
-  color: var(--yt-spec-text-primary, #fff);
+  color: var(--yt-sys-color-baseline--text-primary, #fff);
 }
 
 .yqs-wp-factor[data-missing="true"] .yqs-wp-factor-label,
@@ -1150,16 +1150,16 @@ html[system-icons] .yqs-watch-panel {
 .yqs-wp-meta-row {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid var(--yt-spec-10-percent-layer, rgba(255, 255, 255, 0.08));
+  border-top: 1px solid var(--yt-sys-color-baseline--outline, rgba(255, 255, 255, 0.08));
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
   font-size: 12px;
-  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.7));
+  color: var(--yt-sys-color-baseline--text-secondary, rgba(255, 255, 255, 0.7));
 }
 
 .yqs-wp-meta-row span strong {
-  color: var(--yt-spec-text-primary, #fff);
+  color: var(--yt-sys-color-baseline--text-primary, #fff);
   font-weight: 600;
 }
 
@@ -1174,7 +1174,7 @@ html[system-icons] .yqs-watch-panel {
 }
 
 .yqs-wp-penalty-reason {
-  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.65));
+  color: var(--yt-sys-color-baseline--text-secondary, rgba(255, 255, 255, 0.65));
   font-size: 11.5px;
   margin-left: 18px;
 }
@@ -1183,8 +1183,8 @@ html[system-icons] .yqs-watch-panel {
   margin-top: 10px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--yt-spec-10-percent-layer, rgba(255, 255, 255, 0.04));
-  border: 1px solid var(--yt-spec-10-percent-layer, rgba(255, 255, 255, 0.08));
+  background: var(--yt-sys-color-baseline--additive-background, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--yt-sys-color-baseline--outline, rgba(255, 255, 255, 0.08));
   font-size: 12.5px;
 }
 
@@ -1207,15 +1207,15 @@ html[system-icons] .yqs-watch-panel {
 
 .yqs-wp-section-title {
   font-weight: 700;
-  color: var(--yt-spec-text-primary, #fff);
+  color: var(--yt-sys-color-baseline--text-primary, #fff);
 }
 
 .yqs-wp-section-badge {
   font-size: 11.5px;
   padding: 2px 8px;
   border-radius: 10px;
-  background: var(--yt-spec-10-percent-layer, rgba(255, 255, 255, 0.10));
-  color: var(--yt-spec-text-primary, #fff);
+  background: var(--yt-sys-color-baseline--additive-background, rgba(255, 255, 255, 0.10));
+  color: var(--yt-sys-color-baseline--text-primary, #fff);
 }
 
 .yqs-wp-section[data-tier="warn"] .yqs-wp-section-badge {
@@ -1229,7 +1229,7 @@ html[system-icons] .yqs-watch-panel {
 }
 
 .yqs-wp-section-note {
-  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.7));
+  color: var(--yt-sys-color-baseline--text-secondary, rgba(255, 255, 255, 0.7));
   font-size: 12px;
   margin: 2px 0;
 }
@@ -1238,7 +1238,7 @@ html[system-icons] .yqs-watch-panel {
   list-style: none;
   padding: 0;
   margin: 6px 0 0;
-  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.75));
+  color: var(--yt-sys-color-baseline--text-secondary, rgba(255, 255, 255, 0.75));
   font-size: 11.5px;
 }
 
@@ -1251,7 +1251,7 @@ html[system-icons] .yqs-watch-panel {
   content: "·";
   position: absolute;
   left: 4px;
-  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.4));
+  color: var(--yt-sys-color-baseline--text-secondary, rgba(255, 255, 255, 0.4));
 }
 
 /* Loading state for watch panel */
@@ -1320,7 +1320,7 @@ a[data-yqs-top3="true"] {
   margin-top: 12px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--yt-spec-10-percent-layer, rgba(255, 255, 255, 0.04));
+  background: var(--yt-sys-color-baseline--additive-background, rgba(255, 255, 255, 0.04));
   border: 1px solid rgba(240, 140, 24, 0.25);
 }
 
@@ -1333,12 +1333,12 @@ a[data-yqs-top3="true"] {
 
 .yqs-wp-chapters-title {
   font-weight: 700;
-  color: var(--yt-spec-text-primary, #fff);
+  color: var(--yt-sys-color-baseline--text-primary, #fff);
   font-size: 13px;
 }
 
 .yqs-wp-chapters-note {
-  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.55));
+  color: var(--yt-sys-color-baseline--text-secondary, rgba(255, 255, 255, 0.55));
   font-size: 11px;
 }
 
@@ -1356,7 +1356,7 @@ a[data-yqs-top3="true"] {
   background: rgba(240, 140, 24, 0.08);
   border: 1px solid rgba(240, 140, 24, 0.30);
   border-radius: 6px;
-  color: var(--yt-spec-text-primary, #fff);
+  color: var(--yt-sys-color-baseline--text-primary, #fff);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Roboto", sans-serif;
   font-size: 11.5px;
   cursor: pointer;
@@ -1533,7 +1533,7 @@ a[data-yqs-top3="true"] {
   padding-top: 8px;
   border-top: 1px dashed rgba(255, 255, 255, 0.10);
   font-size: 12px;
-  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.7));
+  color: var(--yt-sys-color-baseline--text-secondary, rgba(255, 255, 255, 0.7));
   flex-wrap: wrap;
 }
 
@@ -1560,7 +1560,7 @@ a[data-yqs-top3="true"] {
 
 .yqs-wp-valley-pair small {
   font-size: 10.5px;
-  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.55));
+  color: var(--yt-sys-color-baseline--text-secondary, rgba(255, 255, 255, 0.55));
   text-transform: uppercase;
   letter-spacing: 0.3px;
 }
@@ -1595,7 +1595,7 @@ a[data-yqs-top3="true"] {
 
 .yqs-wp-valley-meta {
   font-size: 11px;
-  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.55));
+  color: var(--yt-sys-color-baseline--text-secondary, rgba(255, 255, 255, 0.55));
 }
 
 /* Suppressed valley row (music/concert content). Muted, no cyan accent. */
@@ -1795,13 +1795,13 @@ a[data-yqs-top3="true"] {
   background: rgba(199, 157, 255, 0.06);
   border: 1px solid rgba(199, 157, 255, 0.18);
   font-size: 12px;
-  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.75));
+  color: var(--yt-sys-color-baseline--text-secondary, rgba(255, 255, 255, 0.75));
   flex-wrap: wrap;
 }
 
 .yqs-wp-subtitle-label {
   font-weight: 700;
-  color: var(--yt-spec-text-primary, #fff);
+  color: var(--yt-sys-color-baseline--text-primary, #fff);
 }
 
 .yqs-wp-sub-group {
@@ -1865,7 +1865,7 @@ a[data-yqs-top3="true"] {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.12);
   font-size: 12px;
-  color: var(--yt-spec-text-secondary, rgba(255, 255, 255, 0.75));
+  color: var(--yt-sys-color-baseline--text-secondary, rgba(255, 255, 255, 0.75));
   flex-wrap: wrap;
 }
 
@@ -1875,7 +1875,7 @@ a[data-yqs-top3="true"] {
   align-items: center;
   gap: 4px;
   font-weight: 700;
-  color: var(--yt-spec-text-primary, #fff);
+  color: var(--yt-sys-color-baseline--text-primary, #fff);
 }
 
 .yqs-wp-report-icon {
@@ -1908,7 +1908,7 @@ a[data-yqs-top3="true"] {
   border-radius: 5px;
   border: 1px solid rgba(199, 157, 255, 0.30);
   background: rgba(255, 255, 255, 0.04);
-  color: var(--yt-spec-text-primary, #fff);
+  color: var(--yt-sys-color-baseline--text-primary, #fff);
   font-family: inherit;
   font-size: 12px;
 }
