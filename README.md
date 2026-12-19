@@ -56,6 +56,11 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 
 - **Skor itirazları ("Skor yanlış" işaretleme)** — izleme panelinde skor yanlış görünen videoyu "Skor yüksek" ya da "Skor düşük" diye işaretle, istersen kısa bir not ekle (≤ 200 karakter); "Geri al" kaydı siler. Kayıt o anki skoru ve faktör dökümünü yalnız bu cihazda (`chrome.storage.local`, en çok 500 video) saklar. Options > Skor sekmesindeki "Skor itirazları" kartı kayıtları listeler, tek tek siler ve `youtubeQS-score-reports-<tarih>.json` olarak indirir; dosyada API anahtarı ya da ayar yoktur.
 
+### v0.9.0 ile gelenler
+
+- **Tek tıkla güncelleme (macOS, isteğe bağlı)** — popup'taki "Sürüm" satırı GitHub'daki son release'i gösterir (6 saat önbellekli); yeni sürüm varsa **Güncelle** düğmesi eklentiyi zip indirmeden ve `chrome://extensions`'a gitmeden günceller. Arkada küçük bir yerel yardımcı (native messaging host) indirdiği zip'i doğrular, ayrı bir kurulum dizinine açar, eklenti de kendini yeniden yükler. Kurulumu ve güvenlik modeli aşağıdaki "Tek tıkla güncelleme" bölümünde. Eklentiye `nativeMessaging` izni eklendi; yardımcı kurulmadıysa satır yalnız bilgi verir.
+- **Tam yedek** — Options > Yedekleme & Restore artık ayarların yanında kanal listelerini, skor itirazlarını ve zaman tasarrufu istatistiğini de tek dosyaya yazar (biçim v2). İçe aktarma dosyadaki bölümleri yerine koyar, bozuk bölümü atlayıp adını söyler, API anahtarı değişecekse onaydan önce uyarır. Eski (v1) ayar dosyaları okunmaya devam eder.
+
 ## Geliştirme durumu
 
 | Aşama | İçerik | Durum |
@@ -74,6 +79,7 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 | 12 | v0.5.x: sayfa bazlı gösterim, parçalı kanal listeleri, otomatik kayıt, master switch, DeArrow thumb geri yükleme | ✅ |
 | 13 | v0.7.0: sağlamlaştırma, tür bazlı LRU cache, hash-prefix gizlilik, SponsorBlock undo + zaman sayacı, profiller, filtreler, kısayollar, sıralama barı, playlist & kanal özeti | ✅ |
 | 14 | v0.8.0: skor itirazları (panelden işaretleme, options listesi, JSON dışa aktarma) | ✅ |
+| 15 | v0.9.0: tek tıkla güncelleme (native messaging host), tam yedek ve geri yükleme | ✅ |
 
 ## Kurulum (development)
 
@@ -93,9 +99,7 @@ değil, ayrı bir kurulum dizininden yüklenmesi ve küçük bir yerel yardımc�
 1. Mevcut eklentide **Ayarlar › Yedekleme & Restore › Dışa aktar** (ayarlar, kanal listeleri, skor itirazları ve
    istatistik tek dosyada).
 2. `tools/updater/install.sh` çalıştır. Son release'i doğrulayıp `~/Library/Application Support/youtubeQS/extension/current`
-   dizinine kurar, yardımcıyı ve Chrome host manifest'ini yazar, eklenti ID'sini basar. Güncelleyiciyi içeren ilk
-   sürüm (v0.9.0) yayımlanana kadar son release'te bu kod yok; o zamana kadar checkout'tan kur:
-   `tools/updater/install.sh --from extension`.
+   dizinine kurar, yardımcıyı ve Chrome host manifest'ini yazar, eklenti ID'sini basar.
 3. `chrome://extensions` › **Developer mode açık** › **Load unpacked** › basılan `extension/current` dizini.
    Developer mode kapalıyken Chrome, güncelleme sonrası yeniden yüklenen eklentiyi devre dışı bırakır.
 4. Yeni eklentide **İçe aktar** ile 1. adımdaki dosyayı yükle; eski (geliştirme) eklentisini kapat, yoksa badge'ler
