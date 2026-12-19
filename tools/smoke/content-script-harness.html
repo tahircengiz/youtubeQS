@@ -31,6 +31,8 @@ const H = {
   cardTitles: {},                                 // optional per-videoId title overrides
   cardTopics: {},                                 // optional per-videoId topic URL overrides
   cardScores: {},                                 // optional per-videoId score overrides
+  local: {},                                      // what chrome.storage.local holds
+  reportFail: false,                              // when true, SCORE_REPORT_SAVE fails with STORAGE_FAILED
 };
 const WATCH_ID = "watchvid0001";
 const CHANNEL = "UCharness000000000000001";
@@ -73,6 +75,25 @@ function respond(msg) {
     return { ok: true, scores };
   }
   if (msg.type === "GET_CHANNEL_LISTS") return { ok: true, lists: structuredClone(H.lists) };
+  if (msg.type === "SCORE_REPORT_SAVE") {
+    if (H.reportFail) return { ok: false, error: "STORAGE_FAILED" };
+    const { videoId, direction, note, snapshot } = msg.report || {};
+    const store = H.local.yqs_score_reports || { v: 1, items: [] };
+    const prev = store.items.find((r) => r.videoId === videoId);
+    const now = new Date().toISOString();
+    const report = {
+      videoId, direction, note, score: snapshot && snapshot.score,
+      createdAt: prev && prev.direction === direction ? prev.createdAt : now,
+      updatedAt: now,
+    };
+    H.local.yqs_score_reports = { v: 1, items: [report, ...store.items.filter((r) => r.videoId !== videoId)] };
+    return { ok: true, report: structuredClone(report) };
+  }
+  if (msg.type === "SCORE_REPORT_REMOVE") {
+    const store = H.local.yqs_score_reports || { v: 1, items: [] };
+    H.local.yqs_score_reports = { v: 1, items: store.items.filter((r) => r.videoId !== msg.videoId) };
+    return { ok: true };
+  }
   return { ok: true };
 }
 
@@ -93,6 +114,13 @@ window.chrome = {
       set(_obj, cb) { if (cb) setTimeout(cb, 0); },
     },
     onChanged: { addListener(fn) { H.listeners.push(fn); } },
+    local: {
+      get(keys, cb) {
+        const out = {};
+        for (const k of [].concat(keys)) if (k in H.local) out[k] = structuredClone(H.local[k]);
+        setTimeout(() => cb(out), 0);
+      },
+    },
   },
 };
 
@@ -616,6 +644,132 @@ async function run() {
   await sleep(SCAN_WAIT);
   check("playlist summary & feed bar: removed when navigating to /",
     !document.querySelector(".yqs-playlist-summary") && !document.querySelector(".yqs-feed-bar"));
+
+  // ---- Score report ("Skor yüksek / Skor düşük") in the watch panel ----
+  // The SW answers SCORE_REPORT_SAVE / SCORE_REPORT_REMOVE (mocked in
+  // respond()); the content script only reads yqs_score_reports from
+  // chrome.storage.local.
+  const RPT_A = "rptvideoA01";
+  const RPT_B = "rptvideoB01";
+  const RPT_E = "rptvideoE01";
+  const watchMarkup = '<ytd-watch-metadata><div id="title"><h1>Harness video</h1></div></ytd-watch-metadata>';
+  const rptPanel = () => document.querySelector(".yqs-watch-panel");
+  const rptBox = () => rptPanel()?.querySelector(".yqs-wp-report");
+  const rptBtn = (action) => rptPanel()?.querySelector(`[data-yqs-report-action="${action}"]`);
+  const rptActions = () => rptPanel()?.querySelectorAll("[data-yqs-report-action]").length ?? -1;
+  const rptStatus = () => rptPanel()?.querySelector(".yqs-wp-report-status")?.textContent.trim() || "";
+  const rptNote = () => rptPanel()?.querySelector(".yqs-wp-report-note");
+  const lastMsg = (type) => H.messages.filter((m) => m.type === type).at(-1);
+  const rptState = () => `state=${rptBox()?.dataset.state} actions=${rptActions()} status="${rptStatus()}"`;
+
+  // (b1) unscorable panel: no report buttons
+  goTo("/watch?v=" + WATCH_ID);
+  document.getElementById("watch").innerHTML = watchMarkup;
+  await sleep(SCAN_WAIT);
+  check("report: unscorable panel shows no report buttons",
+    rptPanel()?.dataset.videoId === WATCH_ID && rptActions() === 0, rptState());
+
+  // (a) scored panel: both buttons
+  goTo("/watch?v=" + RPT_A);
+  document.getElementById("watch").innerHTML = watchMarkup;
+  await sleep(SCAN_WAIT);
+  check("report: scored panel shows both mark buttons",
+    rptPanel()?.dataset.videoId === RPT_A && rptBox()?.dataset.state === "unmarked"
+      && rptBtn("too_high")?.textContent.includes("Skor yüksek")
+      && rptBtn("too_low")?.textContent.includes("Skor düşük"),
+    rptState());
+
+  // (c) click "Skor yüksek"
+  let saves = H.messages.filter((m) => m.type === "SCORE_REPORT_SAVE").length;
+  rptBtn("too_high")?.click();
+  await sleep(100);
+  const save1 = lastMsg("SCORE_REPORT_SAVE");
+  check("report: too_high click sends SAVE with the score snapshot",
+    H.messages.filter((m) => m.type === "SCORE_REPORT_SAVE").length === saves + 1
+      && save1?.report?.videoId === RPT_A && save1.report.direction === "too_high"
+      && save1.report.snapshot?.score === 80 && save1.report.snapshot?.tier === "green",
+    JSON.stringify(save1?.report || null).slice(0, 160));
+  check("report: marked panel shows status, undo and the note field",
+    rptBox()?.dataset.state === "marked" && rptStatus() === "İşaretlendi: skor yüksek"
+      && !!rptBtn("undo") && rptNote()?.type === "text" && rptNote()?.maxLength === 200
+      && !rptBtn("too_high") && !rptBtn("too_low"),
+    rptState());
+
+  // (d) note + Enter; the key never reaches page-level key handlers
+  let leaked = 0;
+  const leakSpy = (e) => { if (e.target?.classList?.contains("yqs-wp-report-note")) leaked++; };
+  window.addEventListener("keydown", leakSpy);
+  const note1 = "intro 4 dk boş";
+  if (rptNote()) rptNote().value = note1;
+  rptNote()?.dispatchEvent(new KeyboardEvent("keydown", { key: "k", code: "KeyK", bubbles: true, cancelable: true }));
+  rptNote()?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }));
+  await sleep(100);
+  window.removeEventListener("keydown", leakSpy);
+  const save2 = lastMsg("SCORE_REPORT_SAVE");
+  check("report: Enter in the note sends SAVE with the same direction and the note",
+    save2 !== save1 && save2?.report?.videoId === RPT_A && save2.report.direction === "too_high"
+      && save2.report.note === note1 && rptNote()?.value === note1,
+    JSON.stringify(save2?.report?.note ?? null));
+  check("report: typing in the note does not reach page key handlers", leaked === 0, `${leaked} leaked`);
+
+  // Stored note is shown escaped (attribute value), via the "Kaydet" button
+  const note2 = '"><b class="yqs-xss">x</b>';
+  if (rptNote()) rptNote().value = note2;
+  rptBtn("save-note")?.click();
+  await sleep(100);
+  check("report: Kaydet saves the note and it renders escaped",
+    lastMsg("SCORE_REPORT_SAVE")?.report?.note === note2 && rptNote()?.value === note2
+      && !rptPanel()?.querySelector(".yqs-xss"),
+    `value=${rptNote()?.value}`);
+
+  // (e) undo
+  rptBtn("undo")?.click();
+  await sleep(100);
+  check("report: Geri al sends REMOVE and brings both buttons back",
+    lastMsg("SCORE_REPORT_REMOVE")?.videoId === RPT_A && rptBox()?.dataset.state === "unmarked"
+      && !!rptBtn("too_high") && !!rptBtn("too_low")
+      && (H.local.yqs_score_reports?.items || []).length === 0,
+    rptState());
+
+  // (f) A marked, SPA to B, back to A
+  rptBtn("too_high")?.click();
+  await sleep(100);
+  goTo("/watch?v=" + RPT_B);
+  document.getElementById("watch").appendChild(document.createElement("div"));  // a DOM change
+  await sleep(SCAN_WAIT);
+  check("report: SPA to an unmarked video shows both buttons",
+    rptPanel()?.dataset.videoId === RPT_B && rptBox()?.dataset.state === "unmarked"
+      && !!rptBtn("too_high") && !!rptBtn("too_low"),
+    `video=${rptPanel()?.dataset.videoId} ${rptState()}`);
+  goTo("/watch?v=" + RPT_A);
+  document.getElementById("watch").appendChild(document.createElement("div"));  // a DOM change
+  await sleep(SCAN_WAIT);
+  check("report: back to the marked video shows İşaretlendi",
+    rptPanel()?.dataset.videoId === RPT_A && rptBox()?.dataset.state === "marked"
+      && rptStatus() === "İşaretlendi: skor yüksek",
+    `video=${rptPanel()?.dataset.videoId} ${rptState()}`);
+
+  // (g) save fails: error text, stays unmarked, buttons usable again
+  rptBtn("undo")?.click();
+  await sleep(100);
+  H.reportFail = true;
+  rptBtn("too_low")?.click();
+  await sleep(100);
+  check("report: failed save shows the error and stays unmarked",
+    !!rptPanel()?.querySelector(".yqs-wp-report-error") && rptBox()?.dataset.state === "unmarked"
+      && rptBtn("too_low") && !rptBtn("too_low").disabled,
+    `error=${rptPanel()?.querySelector(".yqs-wp-report-error")?.textContent} ${rptState()}`);
+  H.reportFail = false;
+
+  // (b2) error panel: no report buttons (last, so the error backoff touches nothing else)
+  H.forceError = "API_ERROR";
+  goTo("/watch?v=" + RPT_E);
+  document.getElementById("watch").appendChild(document.createElement("div"));  // a DOM change
+  await sleep(SCAN_WAIT);
+  check("report: error panel shows no report buttons",
+    rptPanel()?.dataset.videoId === RPT_E && rptPanel()?.getAttribute("data-yqs-state") !== "loading"
+      && rptActions() === 0, rptState());
+  H.forceError = null;
 }
 
 run()
