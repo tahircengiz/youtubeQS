@@ -1,7 +1,7 @@
 # youtubeQS durum
 
-**Son güncelleme:** 2026-12-19 · **Sürüm:** v0.8.0 (`e07ae1e`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.8.0)
-· **Önceki:** v0.7.1 (`0bff702`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.7.1); v0.8.0 = v0.7.1 + #32, #33, #34, #35
+**Son güncelleme:** 2026-12-19 · **Sürüm:** v0.8.1 (`a96f1f6`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.8.1)
+· **Önceki:** v0.8.0 (`e07ae1e`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.8.0); v0.8.1 = v0.8.0 + #36–#41 (kontrast ve tema), #42 (manifest)
 
 ## Hedef
 
@@ -98,7 +98,7 @@ küçük resimlerinin geri yüklenmesi; v0.5.3. v0.7.1 sonrası: "Skor yanlış"
 - ✔ v0.7.1: manifest [#31](https://github.com/tahircengiz/youtubeQS/pull/31) (`0bff702`), etiket `v0.7.1`, GitHub
   release yayında (`youtubeQS-v0.7.1.zip` ekiyle birlikte, 2026-11-29, Latest).
 
-**Testler:** `node --test 'tools/unit/*.test.mjs'` 251/251 · `node tools/smoke/run-smoke.mjs` 380/380 (headless Chrome + CI) · CI yeşil.
+**Testler:** `node --test 'tools/unit/*.test.mjs'` 305/305 · `node tools/smoke/run-smoke.mjs` 393/393 (headless Chrome + CI) · CI yeşil.
 
 - ✔ Skor itirazları çekirdeği: saf mantık (`shared/score-reports.js`), tek yazıcı store (`background/score-reports-store.js`),
   SW `SCORE_REPORT_SAVE`/`REMOVE`: [#32](https://github.com/tahircengiz/youtubeQS/pull/32) (`82f47f2`)
