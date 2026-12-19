@@ -1,6 +1,6 @@
 # youtubeQS durum
 
-**Son güncelleme:** 2026-12-19 (v0.9.1) · **Sürüm:** v0.9.1 (`c1fd227`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.9.1)
+**Son güncelleme:** 2026-12-19 (günlük Chrome geçişi) · **Sürüm:** v0.9.1 (`c1fd227`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.9.1)
 · **Önceki:** v0.9.0 (`392f7bf`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.9.0); v0.9.1 = v0.9.0 + #47 (install.sh), #48 (yedek içe aktarma), #49 (manifest)
 
 ## Son iş: tek tıkla güncelleme (2026-12-19, kapandı)
@@ -21,30 +21,29 @@ Hedef: popup'taki "Güncelle" GitHub'daki son release'i native messaging host il
 - ✔ Kapanış (`/delixcrew:close`): metrikler [metrics.md](docs/delix/metrics.md), drift kontrolü (aşağıda), README ilk kurulum notu
 - ✔ v0.9.0: [#46](https://github.com/tahircengiz/youtubeQS/pull/46) (`392f7bf`), etiket `v0.9.0`, release Latest (zip sha256 `da206a50…`). Gerçek kanalda doğrulandı: geçici profilde sahte 0.8.99 kuruldu, popup "0.8.99 · v0.9.0 hazır", Güncelle'den ~2 sn sonra diskte 0.9.0, Chrome'da 0.9.0 ve On, popup "0.9.0 · Güncel"
 - ✔ v0.9.1: [#49](https://github.com/tahircengiz/youtubeQS/pull/49) (`c1fd227`), etiket `v0.9.1`, release Latest (zip sha256 `0b5ec2d0…`). Release'ten release'e ilk tek tıkla güncelleme: test profilinde 0.9.0 → v0.9.1, popup "0.9.0 · v0.9.1 hazır", ~1,5 sn sonra diskte 0.9.1, Chrome'da 0.9.1 ve On, popup "0.9.1 · Güncel" (denetim önbelleği elle silindi; kullanıcı yeni sürümü en geç 6 saatte görür)
-- ◻ Günlük Chrome'a gerçek kurulum: ayrı oturum, aşağıdaki "Sıradaki oturum" bölümü
+- ✔ Günlük Chrome'a gerçek kurulum (2026-12-19, aşağıdaki "Günlük Chrome geçişi"): kurulu kopya v0.9.0, popup'tan tek tıkla 0.9.1'e güncellendi, popup "0.9.1 · Güncel"
 
-### Sıradaki oturum: günlük Chrome'u kurulu kopyaya geçirmek (hazırlık 2026-12-19)
+### Günlük Chrome geçişi (2026-12-19, kapandı)
 
-Başlık önerisi: `youtubeqs | v0.9.0 günlük Chrome geçişi`.
-Başlangıç durumu (2026-12-19 salt-okunur kontrol): `~/Library/Application Support/youtubeQS` yok; günlük Chrome
-`NativeMessagingHosts`'ta youtubeQS kaydı yok; günlük Chrome eklentiyi ana checkout'tan yüklüyor (ID `odhgnbkg…`,
-2026-12-19 öncesi bilgi, oturumda doğrulanmalı).
+Günlük Mac Chrome artık eklentiyi `~/Library/Application Support/youtubeQS/extension/current`'tan yüklüyor (ID
+`lcnegakannadpcnfnifjcedflmbeikoe`); checkout eklentisi (`odhgnbkg…`) kapalı, verisi duruyor.
 
-- **Protokol:** `/mac-change` (kullanıcı düzeyi dosyalar, sudo yok; sınıfı oturum belirler) ve global güvenlik onay
-  kapısı (günlük Chrome'a yerel kod çalıştıran native host kaydı: yetki genişletme). Kapı yalnız sohbette o işe özel
-  "evet" ile açılır; 2026-12-19'daki onay yalnız geçici test profilini kapsıyordu (K58).
-- **Adımlar:** (1) eski eklentide Ayarlar › Yedekleme & Restore › Dışa aktar (kullanıcı; dosya `~/Downloads`'a,
-  Bash'ten doğrula); (2) `tools/updater/install.sh` (argümansız: kök `~/Library/Application Support/youtubeQS`,
-  host manifest `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/`), son release'i (v0.9.1)
-  doğrulayıp kurar ve yeni ID'yi basar; (3) `chrome://extensions` › Developer mode açık › Load unpacked ›
-  `…/youtubeQS/extension/current` (kullanıcı; Claude in Chrome `chrome://` ve `chrome-extension://` açamaz);
-  (4) yeni eklentide İçe aktar; (5) eski (checkout) eklentiyi kapat; (6) popup'ta "0.9.0 · Güncel" ve YouTube'da
-  badge'ler: kullanıcının ekran görüntüsü ya da computer-use ile Chrome penceresi.
-- **Geri alma:** `tools/updater/install.sh --uninstall`, kurulu eklentiyi kaldır, checkout eklentisini yeniden aç
-  (verisi duruyor); `~/Library/Application Support/youtubeQS/extension` elle silinir.
-- **Tuzaklar:** Developer mode kapalıysa güncelleme sonrası eklenti devre dışı kalır (K61); iki eklenti açıkken
-  badge'ler ikilenir; ID değişir, veri yalnız yedekle taşınır; geliştirme için checkout eklentisi kapalı kalır,
-  test gerektiğinde geçici profil kullanılır.
+- ✔ Güvenlik onay kapısı: günlük profile native host kaydı için sohbette ayrı "evet" (K58'in kapsamı yalnız test profiliydi).
+  Kayıt prj_HomeLab `docs/youtubeqs-gunluk-chrome` dalında (güvenlik tablosu + mac-change ledger).
+- ✔ `/mac-change` R1, kayıt `~/Backups/mac-changes/20261219-190332-youtubeqs-daily-chrome`: `install.sh` v0.9.0'ı kurdu;
+  gerçek rollback denendi (kök ve host manifest silindi, `NativeMessagingHosts` önceki 4 dosya), yeniden kuruldu, aynı ID.
+- ✔ Host manifest `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.youtubeqs.updater.json`, 0644,
+  `allowed_origins` yalnız `chrome-extension://lcnegakannadpcnfnifjcedflmbeikoe/`.
+- ✔ Veri: eski eklentiden v2 yedek (58 ayar, kanal listeleri 0+0, 1 itiraz, istatistik), yeni eklentiye içe aktarıldı;
+  yeni eklentiden yeniden dışa aktarma ilkine birebir eşit (ayar, liste, itiraz, istatistik).
+- ✔ Oturum sürerken v0.9.1 yayınlandı; kullanıcı popup'tan Güncelle'ye bastı: `updater.log` `update from=0.9.0 to=0.9.1`,
+  `extension/current` 0.9.1, `previous` 0.9.0, popup "0.9.1 · Güncel" (kullanıcı ekran görüntüsü). Günlük Chrome'da ilk
+  gerçek tek tıkla güncelleme.
+- 〰️ Checkout eklentisinin kapalı olduğu kullanıcı bildirimine dayanıyor (Chrome profil dizini Bash'e kapalı, macOS izni).
+- **Geri alma:** `tools/updater/install.sh --uninstall` (host + manifest) ya da kayıttaki `ROLLBACK.sh` (kökü de siler);
+  Chrome'da kurulu eklentiyi kaldır, checkout eklentisini aç. Sürüm geri dönüşü: `extension/previous` → `current`, eklentiyi yenile.
+- **Tuzaklar (sürüyor):** Developer mode kapalıysa güncelleme sonrası eklenti devre dışı kalır (K61); checkout eklentisi
+  açılırsa badge'ler ikilenir, geliştirme testi geçici profilde yapılır.
 
 Açık iş (kapanış drift kontrolü ve review notları; intake kaydı yok, burada tutuluyor):
 - [P1, yapıldı] İlk kurulum: son release (v0.8.1) güncelleyiciyi içermiyor; README'ye v0.9.0'a kadar `install.sh --from extension` notu eklendi. v0.9.0 release'i bunu kapatır.
