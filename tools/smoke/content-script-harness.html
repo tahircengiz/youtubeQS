@@ -679,6 +679,27 @@ async function run() {
       && rptBtn("too_low")?.textContent.includes("Skor düşük"),
     rptState());
 
+  // Collapse toggle sits in the panel's top-right corner (position: absolute);
+  // nothing in the score row may lie under it. Widths span YouTube's watch
+  // column; 420 px is a narrow window where the factor list wraps below.
+  {
+    const watchBox = document.getElementById("watch");
+    const box = (el) => el.getBoundingClientRect();
+    const hits = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const covered = [];
+    for (const [width, collapsed] of [[1280, false], [854, false], [640, false], [420, false], [854, true], [420, true]]) {
+      watchBox.style.width = width + "px";
+      rptPanel().classList.toggle("yqs-collapsed", collapsed);
+      const t = box(rptPanel().querySelector(".yqs-wp-toggle"));
+      for (const el of rptPanel().querySelectorAll(".yqs-wp-top-row *")) {
+        if (el.getClientRects().length && hits(t, box(el))) covered.push(`${width}${collapsed ? "c" : ""}:${el.className}`);
+      }
+    }
+    rptPanel().classList.remove("yqs-collapsed");
+    watchBox.style.width = "";
+    check("watch panel: collapse toggle covers nothing in the score row", covered.length === 0, covered.slice(0, 4).join(" "));
+  }
+
   // (c) click "Skor yüksek"
   let saves = H.messages.filter((m) => m.type === "SCORE_REPORT_SAVE").length;
   rptBtn("too_high")?.click();
