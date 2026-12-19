@@ -2,7 +2,7 @@
   "$comment": "docs/delix/STATE.json. Only the lead writes it; the implementer puts its PR number in .delix/report.md and the lead records status and pr.",
   "spec": "docs/delix/SPEC.md",
   "size": "M",
-  "updated": "2026-12-19T13:15:00Z",
+  "updated": "2026-12-19T13:20:00Z",
   "env_owner": null,
   "lead": null,
   "waves": [
@@ -63,7 +63,7 @@
       "file": "docs/delix/tasks/T002-watch-panel-report-ui.md",
       "role": "frontend",
       "tier": 2,
-      "status": "in_review",
+      "status": "accepted",
       "pr": 33,
       "rounds": 0,
       "cost_usd": 2.178,
@@ -95,7 +95,11 @@
           "at": "2026-12-19T13:15:00Z"
         }
       ],
-      "merged": null,
+      "merged": {
+        "sha": "ed4a151a864516978a2881292aee5e1162a0c5c5",
+        "head": "8957eb25e62ae603ddfcf6aa95471c71614f1d3f",
+        "at": "2026-12-19T13:20:00Z"
+      },
       "session_id": null,
       "archived_at": null
     },
