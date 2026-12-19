@@ -1,0 +1,7 @@
+{
+  "name": "com.youtubeqs.updater",
+  "description": "youtubeQS updater",
+  "path": "@HOST_PATH@",
+  "type": "stdio",
+  "allowed_origins": ["@ORIGIN@"]
+}
