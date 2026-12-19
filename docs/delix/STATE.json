@@ -1,0 +1,68 @@
+{
+  "$comment": "docs/delix/STATE.json. Only the lead writes it; the implementer puts its PR number in .delix/report.md and the lead records status and pr.",
+  "spec": "docs/delix/SPEC.md",
+  "size": "M",
+  "updated": "2026-12-19T12:00:00Z",
+  "env_owner": null,
+  "lead": null,
+  "waves": [
+    [
+      "T001",
+      "T002"
+    ],
+    [
+      "T003"
+    ]
+  ],
+  "cards": {
+    "T001": {
+      "file": "docs/delix/tasks/T001-score-reports-core.md",
+      "role": "backend",
+      "tier": 2,
+      "status": "open",
+      "pr": null,
+      "rounds": 0,
+      "cost_usd": null,
+      "agents": [],
+      "merged": null,
+      "session_id": null,
+      "archived_at": null
+    },
+    "T002": {
+      "file": "docs/delix/tasks/T002-watch-panel-report-ui.md",
+      "role": "frontend",
+      "tier": 2,
+      "status": "open",
+      "pr": null,
+      "rounds": 0,
+      "cost_usd": null,
+      "agents": [],
+      "merged": null,
+      "session_id": null,
+      "archived_at": null
+    },
+    "T003": {
+      "file": "docs/delix/tasks/T003-options-score-reports-card.md",
+      "role": "ui-ux",
+      "tier": 2,
+      "status": "open",
+      "pr": null,
+      "rounds": 0,
+      "cost_usd": null,
+      "agents": [],
+      "merged": null,
+      "session_id": null,
+      "archived_at": null
+    }
+  },
+  "status_values": [
+    "open",
+    "in_progress",
+    "in_review",
+    "fixing",
+    "accepted",
+    "rejected",
+    "escalated"
+  ],
+  "verifications": []
+}

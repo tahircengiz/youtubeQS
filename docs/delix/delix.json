@@ -1,0 +1,16 @@
+{
+  "$comment": "Lives at docs/delix/delix.json in the project root. Hooks and skills read it. Commands mirror .github/workflows/ci.yml.",
+  "test_command": "node --test 'tools/unit/*.test.mjs' && node tools/smoke/run-smoke.mjs",
+  "extra_checks": [
+    "find extension tools \\( -name '*.js' -o -name '*.mjs' \\) -print0 | xargs -0 -n1 node --check",
+    "node -e \"JSON.parse(require('node:fs').readFileSync('extension/manifest.json', 'utf8'))\""
+  ],
+  "protected_paths": [
+    ".github/workflows/**", "extension/manifest.json", ".env*", "*.lock", "package-lock.json", "docs/delix/delix.json"
+  ],
+  "test_paths": ["tools/unit/**", "tools/smoke/**"],
+  "max_parallel": 3,
+  "max_review_rounds": 3,
+  "default_branch": "main",
+  "pr_body_section": "## How I tested"
+}
