@@ -61,4 +61,4 @@ At the end, write `.delix/report.md` (≤ 1–2K tokens): status `DONE | DONE_WI
 Read only this card and SPEC §3 REQ-5/6, §4, §6.
 
 ## Review findings (filled by the lead)
-- Round 1: …
+- Round 1 (qa ACCEPT_WITH_NOTES, security CLEAN, `7ba395c`): [P2] `options.js:339-341` count and export-disabled use `items.length` while rows drop falsy entries (`items: [null]` would show count 1 + empty state; unreachable since the SW writes sanitized reports; no fix). Implementer concern: copied tier palette has white-text contrast below 4.5:1 on green/orange/gray (same as stats page; palette decision out of scope).
