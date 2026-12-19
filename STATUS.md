@@ -239,6 +239,8 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
   ([#37](https://github.com/tahircengiz/youtubeQS/pull/37)); `badge.css` tier'a göre varsayılanı seçer (sarıda `#1a1a1a`,
   diğerlerinde beyaz). Özel renk her tier'da geçerli; bilerek saf beyaz seçen de sarıda koyu yazı görür (ayırt
   edilemez). Sarı, beyaz yazıyla AA için hardala inip turuncuya karışacağı için koyu yazı seçildi.
+- K35: İçerik CSS'i YouTube renklerini `--yt-sys-color-baseline--*`'den okur: yazı `text-primary`/`text-secondary`,
+  dolgu `additive-background`, çizgi ve ayırıcı `outline`; fallback'ler aynı kalır (#38).
 
 ## Açık riskler
 
@@ -264,8 +266,14 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
   - Rozet opacity varyantları (#37 kapsamı dışı): `badgeBgOpacity` ayarı ve orta/düşük güvende tüm rozete 0,92/0,78
     opacity yazıyı da soldurur; kontrast thumbnail'a bağlı, sabit oranla ölçülemez. Seçenek: güven solgunluğunu yalnız
     `::before` katmanına taşımak.
-  - Kanal sayfası youtubeQS filtre çubuğu (`.yqs-feed-bar`) koyu temada çok soluk göründü (2026-12-19, yüklü eklenti);
-    ölçülmedi, main'de önceden de böyle olduğu varsayılıyor (#37 dokunmadı).
+  - Filtre çubuğu koyu temada 1,19:1 idi; sebebi YouTube'un `--yt-spec-*` token'larını kaldırması (badge.css 44 kullanım,
+    fallback'e düşüyordu). [#38](https://github.com/tahircengiz/youtubeQS/pull/38) hepsini `--yt-sys-color-baseline--*`'e
+    taşıdı (K35); ölçüm (headless, gerçek eklenti): feed bar iki temada ≥5,17, watch panel açıkta okunur, koyuda 10,02.
+    Durum: PR açık, merge bekliyor (2026-12-19).
+  - YouTube palet özelliği (`palette.js`, `shared/themes.js`) hâlâ `--yt-spec-*` yazıyor; YouTube okumadığı için büyük
+    olasılıkla etkisiz (ölçülmedi). `options.html` 621/655 aynı token'lardan söz ediyor.
+  - Watch panel'de sabit açık renkli yazılar (`.yqs-wp-valley-suppressed`, `.yqs-wp-sub-size`) ve beyaz-alfa toggle/border
+    açık temada zayıf kalabilir; tam panel açık temada ölçülmedi (API key gerekir). Playlist özeti yalnız unit testte.
   - Panel düğmeleri `e.isTrusted` bakmıyor; YouTube sayfa betiği yerel kayıt oluşturup silebilir (security Low, K32).
   - Options sayacı `items.length`, satırlar `rows.length` (bozuk kayıtta uyumsuz; erişilemez, K33); `deleteReport` kayıt
     yokken de yazıyor.
