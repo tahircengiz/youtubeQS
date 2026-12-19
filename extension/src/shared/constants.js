@@ -151,6 +151,7 @@ export const STORAGE_KEYS = {
   quota: "yqs_quota",
   channelIndex: "yqs_channel_index",
   timeSaved: "yqs_time_saved",
+  scoreReports: "yqs_score_reports",
 };
 
 export const DEFAULT_SETTINGS = {
@@ -251,4 +252,6 @@ export const MESSAGES = {
   UPDATE_CHANNEL_LIST: "UPDATE_CHANNEL_LIST",
   RECORD_TIME_SAVED: "RECORD_TIME_SAVED",
   GET_TIME_SAVED: "GET_TIME_SAVED",
+  SCORE_REPORT_SAVE: "SCORE_REPORT_SAVE",
+  SCORE_REPORT_REMOVE: "SCORE_REPORT_REMOVE",
 };
