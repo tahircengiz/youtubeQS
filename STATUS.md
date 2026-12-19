@@ -29,7 +29,7 @@ Günlük Mac Chrome artık eklentiyi `~/Library/Application Support/youtubeQS/ex
 `lcnegakannadpcnfnifjcedflmbeikoe`); checkout eklentisi (`odhgnbkg…`) kapalı, verisi duruyor.
 
 - ✔ Güvenlik onay kapısı: günlük profile native host kaydı için sohbette ayrı "evet" (K58'in kapsamı yalnız test profiliydi).
-  Kayıt prj_HomeLab `docs/youtubeqs-gunluk-chrome` dalında (güvenlik tablosu + mac-change ledger).
+  Kayıt prj_HomeLab [#508](https://github.com/tahircengiz/prj_HomeLab/pull/508) (`d89feb1`, güvenlik tablosu + mac-change ledger).
 - ✔ `/mac-change` R1, kayıt `~/Backups/mac-changes/20261219-190332-youtubeqs-daily-chrome`: `install.sh` v0.9.0'ı kurdu;
   gerçek rollback denendi (kök ve host manifest silindi, `NativeMessagingHosts` önceki 4 dosya), yeniden kuruldu, aynı ID.
 - ✔ Host manifest `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.youtubeqs.updater.json`, 0644,
