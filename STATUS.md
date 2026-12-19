@@ -1,7 +1,7 @@
 # youtubeQS durum
 
-**Son güncelleme:** 2026-12-19 (tek tıkla güncelleme review) · **Sürüm:** v0.8.1 (`a96f1f6`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.8.1)
-· **Önceki:** v0.8.0 (`e07ae1e`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.8.0); v0.8.1 = v0.8.0 + #36–#41 (kontrast ve tema), #42 (manifest)
+**Son güncelleme:** 2026-12-19 (v0.9.0) · **Sürüm:** v0.9.0 (`392f7bf`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.9.0)
+· **Önceki:** v0.8.1 (`a96f1f6`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.8.1); v0.9.0 = v0.8.1 + #43–#45 (tek tıkla güncelleme, tam yedek), #46 (manifest)
 
 ## Son iş: tek tıkla güncelleme (2026-12-19, kapandı)
 
@@ -19,8 +19,8 @@ Hedef: popup'taki "Güncelle" GitHub'daki son release'i native messaging host il
 - ✔ Gate 2: #43 `8da1bb3`, #44 `1adf2fb`, #45 `6b8ad29` merge edildi; birleşik main node 357/0, smoke 393/0, Python OK
 - ◐ Güvenlik onay kapısı tablosuna satır eklendi (prj_HomeLab'da commit'lenmedi; dosyada başka oturumun değişiklikleri var)
 - ✔ Kapanış (`/delixcrew:close`): metrikler [metrics.md](docs/delix/metrics.md), drift kontrolü (aşağıda), README ilk kurulum notu
+- ✔ v0.9.0: [#46](https://github.com/tahircengiz/youtubeQS/pull/46) (`392f7bf`), etiket `v0.9.0`, release Latest (zip sha256 `da206a50…`). Gerçek kanalda doğrulandı: geçici profilde sahte 0.8.99 kuruldu, popup "0.8.99 · v0.9.0 hazır", Güncelle'den ~2 sn sonra diskte 0.9.0, Chrome'da 0.9.0 ve On, popup "0.9.0 · Güncel"
 - ◻ Günlük Chrome'a gerçek kurulum: ayrı karar (`/mac-change` + güvenlik onayı)
-- ◻ v0.9.0 release (kapsam dışı)
 
 Açık iş (kapanış drift kontrolü ve review notları; intake kaydı yok, burada tutuluyor):
 - [P1, yapıldı] İlk kurulum: son release (v0.8.1) güncelleyiciyi içermiyor; README'ye v0.9.0'a kadar `install.sh --from extension` notu eklendi. v0.9.0 release'i bunu kapatır.
