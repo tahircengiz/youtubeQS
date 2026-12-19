@@ -252,7 +252,7 @@ Kanıt: sayfada `document.querySelectorAll('.yqs-badge')` sayımı, panel sını
   işaretleme; release oluşturulduğunda otomatik zip ekleyen GitHub Actions workflow'u.
 - Skor itirazları açık işler (2026-12-19 kapanış, hepsi düşük öncelik):
   - Tier pill kontrastı (stats `.score-pill`, options `.report-score`): PR #36'da düzeltildi (yeşil `#178227` 4,93,
-    turuncu `#ad5c00` 4,87, gri `#707070` 4,95; `tools/unit/tier-contrast.test.mjs`); squash merge `c605610` (2026-12-19).
+    turuncu `#ad5c00` 4,87, gri `#707070` 4,95; `tools/unit/tier-contrast.test.mjs`); squash merge `c605610` (2026-12-19); yüklü eklentide kullanıcı gördü.
   - `badge.css` thumbnail/playlist/kanal/tooltip/watch rozetlerinde beyaz yazı gradyanın açık ucunda 1,7–4,0:1
     (ör. sarı `#ecbf2c` 1,74, turuncu `#f08c18` 2,48); ayrı palet, PR #36 kapsamı dışında. `COLORS`
     (`shared/constants.js`) hiçbir yerden import edilmiyor (ölü export).
