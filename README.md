@@ -84,6 +84,27 @@ YouTube videolarını herkese açık metriklerle (view, like, yorum, kanal istat
 5. **YouTube Data API v3 anahtarını** gir (aşağıdaki rehberi izle)
 6. youtube.com'a git → ana sayfa thumbnail'larında badge'ler görünmeli
 
+## Tek tıkla güncelleme (isteğe bağlı, macOS)
+
+Popup'taki **Sürüm** satırı GitHub'daki son release'i gösterir. Yeni sürüm varsa **Güncelle** düğmesi çıkar: eklenti
+zip'i doğrulayıp kendi kurulum dizinine açar ve kendini yeniden yükler. Bunun için eklentinin geliştirme checkout'undan
+değil, ayrı bir kurulum dizininden yüklenmesi ve küçük bir yerel yardımcının (native messaging host) kurulması gerekir.
+
+1. Mevcut eklentide **Ayarlar › Yedekleme & Restore › Dışa aktar** (ayarlar, kanal listeleri, skor itirazları ve
+   istatistik tek dosyada).
+2. `tools/updater/install.sh` çalıştır. Son release'i doğrulayıp `~/Library/Application Support/youtubeQS/extension/current`
+   dizinine kurar, yardımcıyı ve Chrome host manifest'ini yazar, eklenti ID'sini basar.
+3. `chrome://extensions` › **Developer mode açık** › **Load unpacked** › basılan `extension/current` dizini.
+   Developer mode kapalıyken Chrome, güncelleme sonrası yeniden yüklenen eklentiyi devre dışı bırakır.
+4. Yeni eklentide **İçe aktar** ile 1. adımdaki dosyayı yükle; eski (geliştirme) eklentisini kapat, yoksa badge'ler
+   iki kez görünür.
+
+Güvenlik: yardımcı yalnız bu eklentinin ID'sinden çağrılır ve yalnız `tahircengiz/youtubeQS`'un son release'ini kurar
+(TLS, GitHub sha256 özeti, etiket ↔ manifest sürümü, zip denetimi). Daha fazla izin isteyen bir sürümü kurmaz; o sürüm
+`install.sh` ile, izin farkı gösterilip onaylanarak kurulur. Geri dönüş: `extension/previous` dizinini `extension/current`
+yapıp eklentiyi yenile. Kaldırma: `tools/updater/install.sh --uninstall` (eklenti dosyaları ve veriler kalır).
+Log: `~/Library/Application Support/youtubeQS/updater/updater.log`.
+
 ## YouTube Data API v3 anahtarı nasıl alınır?
 
 Eklenti, video istatistiklerini çekmek için **kendi Google API anahtarınızı** kullanır. Anahtar eklentinin içine gömülmez (Google ToS gereği) — her kullanıcı kendi anahtarını alır. Ücretsizdir; günde 10.000 quota birimi verir (batch'leme + cache ile bu ~500.000 video lookup'a denk gelir).
