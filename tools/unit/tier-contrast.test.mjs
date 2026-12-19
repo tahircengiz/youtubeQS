@@ -138,3 +138,69 @@ describe("badge.css tier badges meet WCAG AA text contrast", () => {
     });
   }
 });
+
+// ---- content/badge.css: page-surface text follows YouTube's theme ----
+// YouTube dropped the --yt-spec-* tokens (none defined on youtube.com as of
+// 2026-12-19); a var() on them falls back, and `inherit` resolved to black on
+// the dark theme. Surfaces drawn on the page itself must read the
+// --yt-sys-color-baseline--* tokens. Values below were read from youtube.com
+// (ytd-app computed style, signed out) in both themes on 2026-12-19.
+const YT_SYS = {
+  light: { "text-primary": "#0f0f0f", "text-secondary": "#606060", "base-background": "#ffffff", "additive-background": [0, 0, 0, 0.05] },
+  dark: { "text-primary": "#f1f1f1", "text-secondary": "#aaaaaa", "base-background": "#0f0f0f", "additive-background": [255, 255, 255, 0.1] },
+};
+const SYS_PREFIX = "--yt-sys-color-baseline--";
+
+function sysToken(value) {
+  const m = value && value.match(/var\(\s*--yt-sys-color-baseline--([\w-]+)/);
+  return m ? m[1] : null;
+}
+
+function declValue(body, name) {
+  const m = lastMatch(body, new RegExp(`(?:^|[;{\\s])${name}\\s*:\\s*([^;]+)`, "g"));
+  return m ? m[1].trim() : null;
+}
+
+const over = (rgba, hex) => {
+  const [r, g, b, a] = rgba;
+  return rgbToHex(hexToRgb(hex).map((v, i) => [r, g, b][i] * a + v * (1 - a)));
+};
+
+describe("badge.css page-surface text uses YouTube's current theme tokens", () => {
+  const css = readFileSync(new URL(`../../${BADGE_CSS}`, import.meta.url), "utf8");
+
+  test("no --yt-spec-* tokens left", () => {
+    const left = [...css.matchAll(/--yt-spec-[\w-]+/g)].map((m) => m[0]);
+    assert.deepEqual(left, [], `dead YouTube tokens: ${[...new Set(left)].join(", ")}`);
+  });
+
+  for (const theme of ["light", "dark"]) {
+    test(`feed bar and playlist summary reach AA on the ${theme} theme`, () => {
+      const sys = YT_SYS[theme];
+      for (const surface of [".yqs-feed-bar", ".yqs-playlist-summary"]) {
+        const body = ruleBody(css, surface);
+        const fgTok = sysToken(declValue(body, "color"));
+        const bgTok = sysToken(declValue(body, "background"));
+        assert.ok(fgTok && sys[fgTok], `${surface}: color must read a known ${SYS_PREFIX}* token`);
+        assert.ok(bgTok && sys[bgTok], `${surface}: background must read a known ${SYS_PREFIX}* token`);
+        const bg = over(sys[bgTok], sys["base-background"]);
+        const fg = sys[fgTok];
+        // Children: chips draw on the bar, brand/count dim the bar color with opacity.
+        const checks = [[surface, fg]];
+        if (surface === ".yqs-feed-bar") {
+          const chipTok = sysToken(declValue(ruleBody(css, ".yqs-fb-chip"), "color"));
+          assert.ok(chipTok && sys[chipTok], ".yqs-fb-chip: color must read a known token");
+          checks.push([".yqs-fb-chip", sys[chipTok]]);
+          for (const dim of [".yqs-fb-brand", ".yqs-fb-count"]) {
+            const op = Number(declValue(ruleBody(css, dim), "opacity") ?? 1);
+            checks.push([dim, rgbToHex(hexToRgb(fg).map((v, i) => v * op + hexToRgb(bg)[i] * (1 - op)))]);
+          }
+        }
+        for (const [sel, color] of checks) {
+          const ratio = contrast(color, bg);
+          assert.ok(ratio >= MIN_RATIO, `${theme} ${sel}: ${color} on ${bg} is ${ratio.toFixed(2)}:1, needs ${MIN_RATIO}:1`);
+        }
+      }
+    });
+  }
+});
