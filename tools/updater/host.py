@@ -40,9 +40,11 @@ MAX_REDIRECTS = 5
 MAX_MESSAGE_BYTES = 64 * 1024
 TIMEOUT_S = 15
 EXT_NAME = "youtubeQS"
-LOG_PATH = Path.home() / "Library" / "Logs" / "youtubeQS-updater.log"
-LOG_MAX_BYTES = 1024 * 1024
 CONFIG_PATH = Path(__file__).resolve().parent / "config.json"
+# The log sits next to the host, inside the install root, so a test install
+# (--root in a scratch dir) leaves nothing elsewhere on the machine.
+LOG_PATH = Path(__file__).resolve().parent / "updater.log"
+LOG_MAX_BYTES = 1024 * 1024
 
 TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")

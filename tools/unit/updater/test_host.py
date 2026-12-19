@@ -467,6 +467,11 @@ class LogTests(HostTestCase):
         self.assertLess(host.LOG_PATH.stat().st_size, 1000)
 
 
+class LogLocationTests(unittest.TestCase):
+    def test_log_lives_next_to_the_host(self):
+        self.assertEqual(Path(host.LOG_PATH).parent, Path(host.__file__).resolve().parent)
+
+
 class IdTests(unittest.TestCase):
     def test_extension_id_matches_known_checkout(self):
         self.assertEqual(host.extension_id("/Users/tacengiz/Documents/projects/youtubeQS/extension"),
