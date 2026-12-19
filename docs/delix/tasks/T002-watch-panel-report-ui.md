@@ -85,4 +85,4 @@ At the end, write `.delix/report.md` (≤ 1–2K tokens): status `DONE | DONE_WI
 Read only this card and SPEC §3 REQ-1..3, §4, §6.
 
 ## Review findings (filled by the lead)
-- Round 1: …
+- Round 1 (qa ACCEPT, security CLEAN, `8957eb2`): security Low: the report click/keydown handlers do not check `e.isTrusted` and read `videoId` from `panel.dataset`, so a youtube.com page script could create/delete local reports (local impact only, SW sanitizes; same pattern as existing panel handlers; no fix). Real-YouTube check after merge: typing `k`/`f`/`m` in the note must not trigger YouTube hotkeys; a re-render while typing resets an unsaved note.
