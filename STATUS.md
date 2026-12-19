@@ -1,6 +1,6 @@
 # youtubeQS durum
 
-**Son güncelleme:** 2026-12-19 (günlük Chrome geçişi) · **Sürüm:** v0.9.1 (`c1fd227`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.9.1)
+**Son güncelleme:** 2026-12-19 (yeni oturum devri) · **Sürüm:** v0.9.1 (`c1fd227`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.9.1)
 · **Önceki:** v0.9.0 (`392f7bf`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.9.0); v0.9.1 = v0.9.0 + #47 (install.sh), #48 (yedek içe aktarma), #49 (manifest)
 
 ## Son iş: tek tıkla güncelleme (2026-12-19, kapandı)
@@ -17,7 +17,7 @@ Hedef: popup'taki "Güncelle" GitHub'daki son release'i native messaging host il
 - ✔ Review: T005/T006 round 1 kabul; T004 round 1 Medium (K55 eksik alanlar) varsayılan retle düzeltildi, round 2 kabul
 - ✔ K60/K61 spec'te, README "Tek tıkla güncelleme" bölümü (`90f0f0b`, `4dd8c4c`)
 - ✔ Gate 2: #43 `8da1bb3`, #44 `1adf2fb`, #45 `6b8ad29` merge edildi; birleşik main node 357/0, smoke 393/0, Python OK
-- ◐ Güvenlik onay kapısı tablosuna satır eklendi (prj_HomeLab'da commit'lenmedi; dosyada başka oturumun değişiklikleri var)
+- ✔ Güvenlik onay kapısı tablosuna geçici test profili satırı: prj_HomeLab [#507](https://github.com/tahircengiz/prj_HomeLab/pull/507) (`374d1d7`)
 - ✔ Kapanış (`/delixcrew:close`): metrikler [metrics.md](docs/delix/metrics.md), drift kontrolü (aşağıda), README ilk kurulum notu
 - ✔ v0.9.0: [#46](https://github.com/tahircengiz/youtubeQS/pull/46) (`392f7bf`), etiket `v0.9.0`, release Latest (zip sha256 `da206a50…`). Gerçek kanalda doğrulandı: geçici profilde sahte 0.8.99 kuruldu, popup "0.8.99 · v0.9.0 hazır", Güncelle'den ~2 sn sonra diskte 0.9.0, Chrome'da 0.9.0 ve On, popup "0.9.0 · Güncel"
 - ✔ v0.9.1: [#49](https://github.com/tahircengiz/youtubeQS/pull/49) (`c1fd227`), etiket `v0.9.1`, release Latest (zip sha256 `0b5ec2d0…`). Release'ten release'e ilk tek tıkla güncelleme: test profilinde 0.9.0 → v0.9.1, popup "0.9.0 · v0.9.1 hazır", ~1,5 sn sonra diskte 0.9.1, Chrome'da 0.9.1 ve On, popup "0.9.1 · Güncel" (denetim önbelleği elle silindi; kullanıcı yeni sürümü en geç 6 saatte görür)
@@ -44,6 +44,25 @@ Günlük Mac Chrome artık eklentiyi `~/Library/Application Support/youtubeQS/ex
   Chrome'da kurulu eklentiyi kaldır, checkout eklentisini aç. Sürüm geri dönüşü: `extension/previous` → `current`, eklentiyi yenile.
 - **Tuzaklar (sürüyor):** Developer mode kapalıysa güncelleme sonrası eklenti devre dışı kalır (K61); checkout eklentisi
   açılırsa badge'ler ikilenir, geliştirme testi geçici profilde yapılır.
+- ◻ prj_HomeLab kaydı (güvenlik tablosu + mac-change ledger) [#508](https://github.com/tahircengiz/prj_HomeLab/pull/508)'de açık; merge kullanıcıda.
+
+### Sıradaki oturum: kalan P2'ler ve v0.9.2 (hazırlık 2026-12-19)
+
+Hedef: aşağıdaki "Açık iş" listesinden güncelleyiciye dokunan P2'leri kapatmak, v0.9.2'yi yayınlamak ve günlük Chrome'da
+ilk release'ten release'e güncellemeyi kullanıcının popup'ından görmek.
+
+1. Kapsam (önerilen sıra; her biri küçük, kartsız tek oturum + qa/security review, K67 gibi):
+   - Host: `main` beklenmeyen istisnada cevapsız çıkmasın (`internal` cevabı + log satırına komut adı); `_string_set`
+     string olmayan izin öğesini `permission_change` saysın. Test: `tools/unit/updater/`.
+   - SW: eşlenmeyen native hata `io` yerine genel hata metni; `bad_response`'u spec §6'ya ekle ya da kodu spec'e uydur.
+   - Sözleşme metni: `native-host.md` indirme sertleştirmesi ve SIGTERM/SIGHUP.
+   - İsteğe bağlı: `sanitize-settings.js` `Object.hasOwn(PRESETS, …)` (ön-mevcut, tek satır + test).
+2. v0.9.2 sürümü: manifest bump PR → squash merge → anotasyonlu etiket → `git archive … :extension` zip →
+   `gh release create --draft --verify-tag` → `--latest`. İzin farkı v0.9.1'e göre boş olmalı (yoksa güncelleyici reddeder).
+3. Doğrulama: önce geçici profilde 0.9.1 → 0.9.2 (`yqs_update_check` silinerek); sonra kullanıcı günlük Chrome'da
+   popup'tan Güncelle'ye basar (Claude günlük profile dokunmaz), `updater.log` satırı ve popup "0.9.2 · Güncel".
+- Sınırlar: günlük Chrome ve kalıcı Mac ayarına dokunma (gerekirse `/mac-change`); push/merge/release için seçmeli soru.
+- Başlık önerisi: `youtubeqs | v0.9.2 kalan P2'ler`.
 
 Açık iş (kapanış drift kontrolü ve review notları; intake kaydı yok, burada tutuluyor):
 - [P1, yapıldı] İlk kurulum: son release (v0.8.1) güncelleyiciyi içermiyor; README'ye v0.9.0'a kadar `install.sh --from extension` notu eklendi. v0.9.0 release'i bunu kapatır.
