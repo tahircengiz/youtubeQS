@@ -1,7 +1,7 @@
 import { describe, test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 
-import { saveReport, deleteReport } from "../../extension/src/background/score-reports-store.js";
+import { saveReport, deleteReport, getReport } from "../../extension/src/background/score-reports-store.js";
 import { STORAGE_KEYS } from "../../extension/src/shared/constants.js";
 
 function createLocalStorageMock() {
@@ -133,5 +133,30 @@ describe("score-reports-store", () => {
     const res = await saveReport(input("aaaaaaaaaaa"), OPTS);
     assert.equal(res.ok, true);
     assert.equal(local.store[STORAGE_KEYS.scoreReports].items.length, 1);
+  });
+});
+
+describe("getReport", () => {
+  let local;
+  beforeEach(() => {
+    local = createLocalStorageMock();
+    globalThis.chrome = { storage: { local } };
+  });
+  afterEach(() => { delete globalThis.chrome; });
+
+  test("returns the stored report for a video, else null", async () => {
+    await saveReport(input("aaaaaaaaaaa"), OPTS);
+    const r = await getReport("aaaaaaaaaaa");
+    assert.equal(r.videoId, "aaaaaaaaaaa");
+    assert.equal(await getReport("bbbbbbbbbbb"), null);
+  });
+  test("rejects a bad id without reading storage", async () => {
+    local.failGet = true;
+    assert.equal(await getReport("bad"), null);
+    assert.equal(await getReport(undefined), null);
+  });
+  test("a storage failure reads as null", async () => {
+    local.failGet = true;
+    assert.equal(await getReport("aaaaaaaaaaa"), null);
   });
 });

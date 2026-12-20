@@ -89,6 +89,11 @@ function respond(msg) {
     H.local.yqs_score_reports = { v: 1, items: [report, ...store.items.filter((r) => r.videoId !== videoId)] };
     return { ok: true, report: structuredClone(report) };
   }
+  if (msg.type === "SCORE_REPORT_GET") {
+    const store = H.local.yqs_score_reports || { v: 1, items: [] };
+    const found = store.items.find((r) => r.videoId === msg.videoId);
+    return { ok: true, report: found ? structuredClone(found) : null };
+  }
   if (msg.type === "SCORE_REPORT_REMOVE") {
     const store = H.local.yqs_score_reports || { v: 1, items: [] };
     H.local.yqs_score_reports = { v: 1, items: store.items.filter((r) => r.videoId !== msg.videoId) };
@@ -114,11 +119,14 @@ window.chrome = {
       set(_obj, cb) { if (cb) setTimeout(cb, 0); },
     },
     onChanged: { addListener(fn) { H.listeners.push(fn); } },
+    // The SW sets storage.local to TRUSTED_CONTEXTS: a content script gets this error (Chrome 159).
     local: {
-      get(keys, cb) {
-        const out = {};
-        for (const k of [].concat(keys)) if (k in H.local) out[k] = structuredClone(H.local[k]);
-        setTimeout(() => cb(out), 0);
+      get(_keys, cb) {
+        H.localReads = (H.localReads || 0) + 1;
+        setTimeout(() => {
+          window.chrome.runtime.lastError = { message: "Access to storage is not allowed from this context." };
+          try { cb(undefined); } finally { window.chrome.runtime.lastError = null; }
+        }, 0);
       },
     },
   },
@@ -646,9 +654,8 @@ async function run() {
     !document.querySelector(".yqs-playlist-summary") && !document.querySelector(".yqs-feed-bar"));
 
   // ---- Score report ("Skor yüksek / Skor düşük") in the watch panel ----
-  // The SW answers SCORE_REPORT_SAVE / SCORE_REPORT_REMOVE (mocked in
-  // respond()); the content script only reads yqs_score_reports from
-  // chrome.storage.local.
+  // The SW answers SCORE_REPORT_GET / SCORE_REPORT_SAVE / SCORE_REPORT_REMOVE
+  // (mocked in respond()); storage.local is closed to content scripts.
   const RPT_A = "rptvideoA01";
   const RPT_B = "rptvideoB01";
   const RPT_E = "rptvideoE01";
@@ -781,6 +788,9 @@ async function run() {
       && rptBtn("too_low") && !rptBtn("too_low").disabled,
     `error=${rptPanel()?.querySelector(".yqs-wp-report-error")?.textContent} ${rptState()}`);
   H.reportFail = false;
+  check("report: the panel reads reports through the SW, never storage.local",
+    !H.localReads && H.messages.some((m) => m.type === "SCORE_REPORT_GET" && m.videoId === RPT_A),
+    `localReads=${H.localReads || 0}`);
 
   // (b2) error panel: no report buttons (last, so the error backoff touches nothing else)
   H.forceError = "API_ERROR";

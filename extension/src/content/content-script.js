@@ -520,8 +520,8 @@
   }, true);
 
   // ===== Watch-panel score report ("Skor yüksek / Skor düşük") =====
-  // mirrors MESSAGES / STORAGE_KEYS.scoreReports in shared/constants.js
-  const SCORE_REPORT_KEY = "yqs_score_reports";
+  // mirrors MESSAGES in shared/constants.js
+  const MSG_SCORE_REPORT_GET = "SCORE_REPORT_GET";
   const MSG_SCORE_REPORT_SAVE = "SCORE_REPORT_SAVE";
   const MSG_SCORE_REPORT_REMOVE = "SCORE_REPORT_REMOVE";
 
@@ -1592,12 +1592,12 @@
     panel.__yqsReport = undefined;
     if (isExtensionContextValid()) {
       try {
-        chrome.storage.local.get(SCORE_REPORT_KEY, (res) => {
-          if (chrome.runtime.lastError) return;
+        // storage.local is closed to content scripts; the SW reads it (TRUSTED_CONTEXTS).
+        chrome.runtime.sendMessage({ type: MSG_SCORE_REPORT_GET, videoId }, (resp) => {
+          if (chrome.runtime.lastError || !resp || !resp.ok) return;
           // A late read for a panel that was replaced or changed video is dropped.
           if (!panel.isConnected || panel.dataset.videoId !== videoId) return;
-          const items = res?.[SCORE_REPORT_KEY]?.items;
-          panel.__yqsReport = (Array.isArray(items) && items.find((r) => r && r.videoId === videoId)) || null;
+          panel.__yqsReport = resp.report && resp.report.videoId === videoId ? resp.report : null;
           if (panel.__yqsData) renderWatchPanel(videoId, panel.__yqsData);
         });
       } catch {}
