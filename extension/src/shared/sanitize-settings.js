@@ -189,7 +189,7 @@ export function sanitizeImportedSettings(raw, current = {}) {
   if (src.seekSeconds !== undefined) next.seekSeconds = clampNum(src.seekSeconds, 1, 30, base.seekSeconds, true);
   if (src.themeMode !== undefined) next.themeMode = pickEnum(src.themeMode, THEME_MODES, base.themeMode);
   if (src.ytPalette !== undefined) {
-    next.ytPalette = (typeof src.ytPalette === "string" && (src.ytPalette in PRESETS || src.ytPalette === "custom"))
+    next.ytPalette = (typeof src.ytPalette === "string" && (Object.hasOwn(PRESETS, src.ytPalette) || src.ytPalette === "custom"))
       ? src.ytPalette : base.ytPalette;
   }
   if (src.ytAccent !== undefined) next.ytAccent = pickEnum(src.ytAccent, ACCENT_NAMES, base.ytAccent);

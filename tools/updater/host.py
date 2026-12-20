@@ -215,7 +215,8 @@ def fetch_release():
     asset = next((a for a in assets if isinstance(a, dict) and a.get("name") == name), None)
     if asset is None:
         raise HostError("bad_release", "release asset missing")
-    m = DIGEST_RE.match(asset.get("digest") or "")
+    digest = asset.get("digest")
+    m = DIGEST_RE.match(digest) if isinstance(digest, str) else None
     if not m:
         raise HostError("bad_release", "asset digest missing")
     url = asset.get("browser_download_url")
@@ -363,10 +364,19 @@ def read_manifest(d):
     return m if isinstance(m, dict) else None
 
 
+def _non_string(value):
+    # The prefix keeps it from matching a real string item with the same JSON text.
+    return "<non-string> " + json.dumps(value, sort_keys=True)
+
+
 def _string_set(value):
-    if not isinstance(value, list):
+    """Items as a set of strings; a non-string item, or a non-list value, enters tagged so that it
+    counts as an addition (K55: deny by default)."""
+    if value is None:
         return set()
-    return set(x for x in value if isinstance(x, str))
+    if not isinstance(value, list):
+        return {_non_string(value)}
+    return set(x if isinstance(x, str) else _non_string(x) for x in value)
 
 
 def _matches(m):
@@ -569,7 +579,7 @@ def cmd_update(root):
 COMMANDS = {"check": cmd_check, "update": cmd_update}
 
 
-def handle(argv, stdin):
+def handle(argv, stdin, ctx):
     msg = read_message(stdin)
     root, origin = load_config()
     caller = argv[1] if len(argv) > 1 else ""
@@ -578,20 +588,25 @@ def handle(argv, stdin):
     cmd = msg.get("cmd")
     if cmd not in COMMANDS:
         raise HostError("bad_request", "unknown cmd")
+    ctx["cmd"] = cmd
     with Lock(root):
         recover(root)
         return COMMANDS[cmd](root)
 
 
 def main(argv, stdin, stdout):
+    ctx = {}  # only a known command name lands here, so the log never carries caller input
     try:
-        reply = handle(argv, stdin)
+        reply = handle(argv, stdin, ctx)
     except HostError as e:
-        log("error %s" % e.code)
+        log("error %s cmd=%s" % (e.code, ctx.get("cmd", "-")))
         reply = {"ok": False, "error": e.code, "detail": e.detail}
     except OSError as e:
-        log("error io %s" % type(e).__name__)
+        log("error io cmd=%s %s" % (ctx.get("cmd", "-"), type(e).__name__))
         reply = {"ok": False, "error": "io", "detail": type(e).__name__}
+    except Exception as e:  # a bug must still answer; message text may hold paths, so only the type
+        log("error internal cmd=%s %s" % (ctx.get("cmd", "-"), type(e).__name__))
+        reply = {"ok": False, "error": "internal", "detail": type(e).__name__}
     write_message(stdout, reply)
     return 0 if reply.get("ok") else 1
 

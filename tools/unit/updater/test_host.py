@@ -242,6 +242,12 @@ class ReleaseValidationTests(HostTestCase):
         self.serve(digest="")
         self.assert_error(self.call({"cmd": "update"}), "bad_release")
 
+    def test_non_string_digest_is_bad_release(self):
+        for digest in (["sha256:" + "0" * 64], 1, {"a": 1}):
+            with self.subTest(digest=digest):
+                self.serve(digest=digest)
+                self.assert_error(self.call({"cmd": "check"}), "bad_release")
+
     def test_malformed_digest(self):
         self.serve(digest="md5:abc")
         self.assert_error(self.call({"cmd": "update"}), "bad_release")
@@ -416,6 +422,25 @@ class PermissionTests(HostTestCase):
         self.assert_error(self.call({"cmd": "update"}), "permission_change")
         self.assertEqual(self.installed_version(), "0.8.0")
 
+    def test_non_string_permission_items_count_as_change(self):
+        old = manifest("0.8.0")
+        for extra in ({"permissions": ["storage", "nativeMessaging", {"x": 1}]},
+                      {"host_permissions": "https://*/*"},
+                      {"optional_permissions": [7]},
+                      {"content_scripts": [{"matches": ["https://www.youtube.com/*", ["https://*/*"]], "js": ["a.js"]}]}):
+            with self.subTest(extra=extra):
+                self.assertNotEqual(host.permission_diff(old, manifest("0.9.0", **extra)), [])
+        # a non-string item must not hide behind an old string with the same JSON text
+        self.assertNotEqual(host.permission_diff(manifest("0.8.0", permissions=["1"]),
+                                                 manifest("0.9.0", permissions=[1])), [])
+        same = {"permissions": ["storage", "nativeMessaging", 7]}
+        self.assertEqual(host.permission_diff(manifest("0.8.0", **same), manifest("0.9.0", **same)), [])
+
+    def test_non_string_permission_item_refused_end_to_end(self):
+        self.serve(good_zip("0.9.0", permissions=["storage", "nativeMessaging", {"x": 1}]))
+        self.assert_error(self.call({"cmd": "update"}), "permission_change")
+        self.assertEqual(self.installed_version(), "0.8.0")
+
     def test_permission_diff_function(self):
         old = manifest("0.8.0")
         new = manifest("0.9.0", permissions=["storage", "nativeMessaging", "tabs"],
@@ -500,6 +525,38 @@ class LogTests(HostTestCase):
         self.call({"cmd": "check"})
         self.assertTrue(Path(str(host.LOG_PATH) + ".1").exists())
         self.assertLess(host.LOG_PATH.stat().st_size, 1000)
+
+
+class UnexpectedErrorTests(HostTestCase):
+    def test_unexpected_exception_gets_internal_reply(self):
+        self.serve()
+        saved = host.fetch_release
+        try:
+            for exc in (ValueError, TypeError, RuntimeError, NotImplementedError, KeyError):
+                with self.subTest(exc=exc.__name__):
+                    def boom(*a, **k):
+                        raise exc("/private/path detail")
+                    host.fetch_release = boom
+                    reply = self.call({"cmd": "check"})
+                    self.assert_error(reply, "internal")
+                    self.assertEqual(reply["detail"], exc.__name__)
+        finally:
+            host.fetch_release = saved
+        text = host.LOG_PATH.read_text()
+        self.assertIn("error internal cmd=check ValueError", text)
+        self.assertNotIn("/private/path", text)
+
+    def test_error_log_line_names_the_command(self):
+        self.serve(digest="sha256:" + "0" * 64)
+        self.call({"cmd": "update"})
+        self.assertIn("error digest_mismatch cmd=update", host.LOG_PATH.read_text())
+
+    def test_unknown_cmd_is_not_logged_verbatim(self):
+        self.serve()
+        self.call({"cmd": "rm -rf ~"})
+        text = host.LOG_PATH.read_text()
+        self.assertIn("error bad_request cmd=-", text)
+        self.assertNotIn("rm -rf", text)
 
 
 class LogLocationTests(unittest.TestCase):

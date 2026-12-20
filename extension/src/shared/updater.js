@@ -24,6 +24,9 @@ const ERROR_TEXTS = {
   forbidden_origin: "Güncelleyici bu kurulum için değil",
   busy: "Başka bir güncelleme sürüyor",
   io: "Dosya sistemi hatası",
+  internal: "Güncelleyicide beklenmeyen hata",
+  native_error: "Güncelleyiciyle iletişim kurulamadı",
+  bad_response: "Güncelleyiciden beklenmeyen cevap",
   host_missing: "Güncelleyici kurulu değil (README › Tek tıkla güncelleme)",
   host_forbidden: "Güncelleyici bu kurulum için değil",
   forbidden_sender: "Bu sayfadan güncelleme yapılamaz",
@@ -90,7 +93,7 @@ export function checkView(resp, runningVersion) {
     }
     return { text: `${resp.installed} · Güncel`, tone: "ok", canInstall: false };
   }
-  const code = resp && typeof resp.error === "string" ? resp.error : "io";
+  const code = resp && typeof resp.error === "string" ? resp.error : "bad_response";
   if (code === "host_missing" || code === "host_forbidden") {
     return { text: errorText(code), tone: "", canInstall: false };
   }
@@ -118,7 +121,7 @@ export async function runCheck({ storageGet, storageSet, sendNative, now, runnin
   try {
     resp = await sendNative({ cmd: "check" });
   } catch (err) {
-    return { ok: false, error: nativeErrorCode(err && err.message) || "io" };
+    return { ok: false, error: nativeErrorCode(err && err.message) || "native_error" };
   }
   const state = stateFromHost(resp, now);
   if (state.ok) {
@@ -143,7 +146,7 @@ export function runInstall({ connect, lastErrorMessage, storageRemove, reload })
     try {
       port = connect();
     } catch (err) {
-      finish({ ok: false, error: nativeErrorCode(err && err.message) || "io" });
+      finish({ ok: false, error: nativeErrorCode(err && err.message) || "native_error" });
       return;
     }
     port.onMessage.addListener(async (msg) => {
@@ -159,7 +162,7 @@ export function runInstall({ connect, lastErrorMessage, storageRemove, reload })
       }
     });
     port.onDisconnect.addListener(() => {
-      finish({ ok: false, error: nativeErrorCode(lastErrorMessage()) || "io" });
+      finish({ ok: false, error: nativeErrorCode(lastErrorMessage()) || "native_error" });
     });
     port.postMessage({ cmd: "update" });
   });

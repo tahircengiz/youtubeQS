@@ -187,7 +187,7 @@ Design system: popup'ın mevcut CSS değişkenleri (`extension/src/popup/popup.h
 |---|---|---|
 | Native host protokolü | `com.youtubeqs.updater` | [contracts/native-host.md](contracts/native-host.md) |
 | Popup → SW | `chrome.runtime.sendMessage` | `{type: MESSAGES.UPDATE_CHECK}` → `{ok:true, ...UpdateState}` ya da `{ok:false, error}`; `{type: MESSAGES.UPDATE_INSTALL}` → `{ok:false, error}` (başarıda cevap yerine reload) |
-| `error` kodları | SW | host kodları ([native-host](contracts/native-host.md)) + `host_missing`, `host_forbidden`, `forbidden_sender` |
+| `error` kodları | SW | host kodları ([native-host](contracts/native-host.md)) + `host_missing`, `host_forbidden`, `forbidden_sender`; Chrome'un eşlenmeyen native messaging hatası (ör. host çöktü) `native_error`; host cevabı `{ok:false, error:<string>}` ya da beklenen başarı biçiminde değilse `bad_response`; SW'nin kendi beklenmeyen hatası `internal` |
 | Gönderen kuralı | SW | yalnız `sender.id === chrome.runtime.id` ve `sender.url` `chrome.runtime.getURL("")` ile başlıyorsa (K57) |
 | `UpdateState` | `storage.local.yqs_update_check` | `{checkedAt: ms, installed: "x.y.z", latest: "x.y.z", newer: bool}`; yalnız `ok:true` saklanır |
 | Yedek dosyası | options dışa/içe aktarma | [contracts/backup-format.md](contracts/backup-format.md) |
@@ -277,7 +277,7 @@ grup/herkes tarafından yazılabilirse kurmayı reddeder.
 
 ## 13. Open questions
 
-- (P2, security review) İndirme sertleştirmesi: API cevabını 1 MB ile sınırlamak; asset'i akışla, `size` alanına
+- (Kapandı, v0.9.2: kodda T004'ten beri vardı, [native-host](contracts/native-host.md) §3/§5/§6 artık yazıyor; curl yedeği hiç eklenmedi) (P2, security review) İndirme sertleştirmesi: API cevabını 1 MB ile sınırlamak; asset'i akışla, `size` alanına
   güvenmeden 10 MB'ta kesmek; `browser_download_url`'i `https://github.com/tahircengiz/youtubeQS/releases/download/<tag>/<ad>`
   kalıbına sabitlemek; yönlendirmeyi bağlanmadan önce özel handler ile en çok 5 adım denetlemek; curl yedeğinde `-L` yerine
   `--proto =https --max-redirs 0` ile elle izlemek; log'a URL'yi query'siz yazmak. T004 implementer'ı ucuz olanları
