@@ -17,6 +17,8 @@ const CONFIRM_BASE = "Bu dosya mevcut ayarların, kanal listelerinin, itirazlar�
 // v1 carries only settings (with the lists inside); reports and stats are not touched.
 const CONFIRM_V1 = "Bu dosya mevcut ayarların ve dosyadaki kanal listelerinin yerine geçecek.";
 const MAX_EXT_VERSION = 32;
+// Reports stamped later than this past the import time are invalid (room for clock skew between machines).
+const MAX_FUTURE_MS = 24 * 60 * 60 * 1000;
 const SECTION_LABELS = { settings: "ayarlar", channelLists: "kanal listeleri", scoreReports: "skor itirazları", timeSaved: "istatistik" };
 
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
@@ -52,12 +54,17 @@ function isIsoStamp(s) {
 }
 
 // Restores stored score reports without re-stamping them (sanitizeReport sets
-// createdAt from `now`, so `now` is the item's own createdAt).
-export function restoreReports(raw) {
+// createdAt from `now`, so it gets the item's own createdAt). `now` is the import time.
+export function restoreReports(raw, now = new Date()) {
   if (!isPlainObject(raw) || !Array.isArray(raw.items)) return null;
+  const latest = now.getTime() + MAX_FUTURE_MS;
   const restored = [];
   for (const item of raw.items) {
     if (!isPlainObject(item) || !isIsoStamp(item.createdAt) || !isIsoStamp(item.updatedAt)) continue;
+    // Compare as times: toISOString writes years past 9999 as "+YYYYYY", which sorts wrong as text.
+    const created = Date.parse(item.createdAt);
+    const updated = Date.parse(item.updatedAt);
+    if (updated < created || updated > latest) continue;
     const r = sanitizeReport({
       videoId: item.videoId,
       direction: item.direction,
@@ -78,12 +85,12 @@ export function restoreReports(raw) {
     });
     if (!r) continue;
     r.updatedAt = item.updatedAt;
-    restored.push(r);
+    restored.push({ r, created });
   }
-  restored.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
+  restored.sort((a, b) => b.created - a.created);
   const seen = new Set();
   const items = [];
-  for (const r of restored) {
+  for (const { r } of restored) {
     if (seen.has(r.videoId)) continue;
     seen.add(r.videoId);
     items.push(r);
@@ -114,7 +121,7 @@ function restoreChannelLists(raw) {
 // Validates an untrusted backup file. Returns the sections to write; a section
 // the file does not carry is left undefined (not touched), an invalid one is
 // named in `skipped`.
-export function parseBackup(data, currentSettings) {
+export function parseBackup(data, currentSettings, now = new Date()) {
   if (!isPlainObject(data) || data._format !== BACKUP_FORMAT) {
     throw new Error("Geçersiz dosya: youtubeQS yedek dosyası değil");
   }
@@ -155,7 +162,7 @@ export function parseBackup(data, currentSettings) {
     else result.skipped.push("channelLists");
   }
   if (hasOwn(data, "scoreReports")) {
-    const reports = restoreReports(data.scoreReports);
+    const reports = restoreReports(data.scoreReports, now);
     if (reports) {
       result.scoreReports = reports;
       result.droppedReports = data.scoreReports.items.length - reports.items.length;

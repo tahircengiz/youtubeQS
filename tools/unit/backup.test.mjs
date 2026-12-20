@@ -201,6 +201,42 @@ describe("restoreReports", () => {
     }
     assert.equal(restoreReports({ v: 1, items }).items.length, 500);
   });
+  test("drops items whose updatedAt is before createdAt", () => {
+    const items = [
+      report("aaaaaaaaaaa", "2026-12-10T10:00:00.000Z", "2026-12-09T10:00:00.000Z"),
+      report("bbbbbbbbbbb", "2026-12-10T10:00:00.000Z", "2026-12-10T10:00:00.000Z"),
+    ];
+    assert.deepEqual(restoreReports({ v: 1, items }, NOW).items.map((r) => r.videoId), ["bbbbbbbbbbb"]);
+  });
+  test("drops items stamped more than a day after now, keeps small clock skew", () => {
+    const items = [
+      report("aaaaaaaaaaa", "2027-06-01T00:00:00.000Z"),
+      report("bbbbbbbbbbb", "2026-12-10T10:00:00.000Z", "2026-12-21T15:00:00.001Z"),
+      report("ccccccccccc", "2026-12-19T20:00:00.000Z", "2026-12-20T14:59:59.000Z"),
+    ];
+    assert.deepEqual(restoreReports({ v: 1, items }, NOW).items.map((r) => r.videoId), ["ccccccccccc"]);
+  });
+  test("expanded-year stamps (+YYYYYY) are compared by time, not as text", () => {
+    const far = new Date(Date.UTC(10000, 0, 1)).toISOString();
+    const items = [
+      report("aaaaaaaaaaa", far, far),
+      report("ccccccccccc", far, "2026-12-10T10:00:00.000Z"), // updated before created
+      report("bbbbbbbbbbb", "2026-12-10T10:00:00.000Z"),
+    ];
+    assert.deepEqual(restoreReports({ v: 1, items }, NOW).items.map((r) => r.videoId), ["bbbbbbbbbbb"]);
+  });
+  test("negative-year stamps sort by time", () => {
+    const y = (n) => { const d = new Date(Date.UTC(2000, 0, 1)); d.setUTCFullYear(n); return d.toISOString(); };
+    const items = [report("aaaaaaaaaaa", y(-100)), report("bbbbbbbbbbb", y(-1))];
+    assert.deepEqual(restoreReports({ v: 1, items }, NOW).items.map((r) => r.videoId), ["bbbbbbbbbbb", "aaaaaaaaaaa"]);
+  });
+  test("parseBackup counts date-dropped reports", () => {
+    const b = exported();
+    b.scoreReports = { v: 1, items: [...REPORTS.items, report("ccccccccccc", "2030-01-01T00:00:00.000Z")] };
+    const p = parseBackup(b, settings(), NOW);
+    assert.equal(p.scoreReports.items.length, 2);
+    assert.equal(p.droppedReports, 1);
+  });
   test("non-object is null", () => {
     assert.equal(restoreReports("x"), null);
     assert.equal(restoreReports({ v: 1, items: "x" }), null);
