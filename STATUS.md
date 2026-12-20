@@ -1,7 +1,7 @@
 # youtubeQS durum
 
-**Son güncelleme:** 2026-12-19 (yeni oturum devri) · **Sürüm:** v0.9.1 (`c1fd227`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.9.1)
-· **Önceki:** v0.9.0 (`392f7bf`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.9.0); v0.9.1 = v0.9.0 + #47 (install.sh), #48 (yedek içe aktarma), #49 (manifest)
+**Son güncelleme:** 2026-12-20 · **Sürüm:** v0.9.2 (`a370c54`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.9.2)
+· **Önceki:** v0.9.1 (`c1fd227`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.9.1); v0.9.2 = v0.9.1 + #50 (güncelleyici P2'leri), #51 (manifest)
 
 ## Son iş: tek tıkla güncelleme (2026-12-19, kapandı)
 
@@ -46,7 +46,15 @@ Günlük Mac Chrome artık eklentiyi `~/Library/Application Support/youtubeQS/ex
   açılırsa badge'ler ikilenir, geliştirme testi geçici profilde yapılır.
 - ◻ prj_HomeLab kaydı (güvenlik tablosu + mac-change ledger) [#508](https://github.com/tahircengiz/prj_HomeLab/pull/508)'de açık; merge kullanıcıda.
 
-### Sıradaki oturum: kalan P2'ler ve v0.9.2 (hazırlık 2026-12-19)
+### Kalan P2'ler ve v0.9.2 (2026-12-20)
+
+- ✔ P2'ler: [#50](https://github.com/tahircengiz/youtubeQS/pull/50) (`cb26a5f`). Host beklenmeyen istisnada `internal` döndürüyor ve log satırına `cmd=` yazıyor; string olmayan izin öğeleri artış sayılıyor (etiketli). SW `native_error`, `bad_response` ve `internal` döndürüyor; `Object.hasOwn(PRESETS)` eklendi; sözleşme ve spec §6/§13 güncellendi. Önce test yazıldı (kırmızı). Birim 366/0, smoke 393/0; qa kabul etti (2 Low aynı PR'da düzeltildi); security CLEAN, gitleaks temiz.
+- ✔ v0.9.2: [#51](https://github.com/tahircengiz/youtubeQS/pull/51) (`a370c54`), anotasyonlu etiket, release Latest (zip sha256 `9747407d…`, GitHub `digest` aynı). Zip host'un `check_zip`/`extract_zip`/`permission_diff` denetimlerinden geçti; v0.9.1'e göre izin farkı `[]`.
+- ✔ Geçici profilde gerçek kanaldan doğrulandı: 0.9.1 → v0.9.2. Popup "0.9.1 · v0.9.2 hazır", Güncelle'den 1,26 sn sonra diskte 0.9.2, popup "0.9.2 · Güncel" (ekran görüntüsü). Yeni log biçimi görüldü: ilk denemede betik denetim sürerken tıkladı ve `error busy cmd=update` satırı düştü.
+- ◻ Günlük Chrome'da popup'tan 0.9.1 → 0.9.2: kullanıcıda (Claude günlük profile dokunmaz).
+- ◻ Günlük Mac'teki kurulu host (`~/Library/Application Support/youtubeQS/updater/host.py`) hâlâ v0.9.1 kodunda; popup Güncelle yalnız eklentiyi günceller. Yenilemek için checkout'ta `git pull` ve `tools/updater/install.sh` gerekir (kalıcı Mac değişikliği, `/mac-change`). Eski host 0.9.2 ile uyumlu.
+
+Önceki devir planı (tamamlandı):
 
 Hedef: aşağıdaki "Açık iş" listesinden güncelleyiciye dokunan P2'leri kapatmak, v0.9.2'yi yayınlamak ve günlük Chrome'da
 ilk release'ten release'e güncellemeyi kullanıcının popup'ından görmek.
@@ -68,12 +76,11 @@ Açık iş (kapanış drift kontrolü ve review notları; intake kaydı yok, bur
 - [P1, yapıldı] İlk kurulum: son release (v0.8.1) güncelleyiciyi içermiyor; README'ye v0.9.0'a kadar `install.sh --from extension` notu eklendi. v0.9.0 release'i bunu kapatır.
 - [Kapandı] `install.sh` P2'leri: kilit, etiket ↔ sürüm, `--from` paketleme (symlink reddi, 0644/0755), boş argüman reddi, kaldırmada parmak izi, `updater/` 0700, `config.json` denetimi: [#47](https://github.com/tahircengiz/youtubeQS/pull/47) (`7c30b3b`).
 - [Düşük] `install.sh` kalanlar: `--uninstall` kilit almıyor; yalnız `.lock` kalmış dizini kaldırmıyor; `--from ""` sessizce son release'e düşüyor; yazılabilirlik denetimi macOS ACL'lerini görmüyor; `NativeMessagingHosts` dizini ve oradaki symlink denetlenmiyor (ön-mevcut).
-- [P2] Host: `main` `ValueError`/`TypeError`/`RuntimeError`/`NotImplementedError`'ı yakalamıyor (cevapsız çıkış); hata log satırında komut yok; `_string_set` string olmayan izin öğelerini yok sayıyor.
-- [P2] SW: eşlenmeyen native hata `io` ("Dosya sistemi hatası") gösteriyor; `bad_response` spec §6'da yok.
+- [Kapandı] Host ve SW P2'leri (istisna, log komutu, `_string_set`, `native_error`/`bad_response`): [#50](https://github.com/tahircengiz/youtubeQS/pull/50) (`cb26a5f`).
 - [Kapandı] Yedek P2'leri: v1 onay metni, düşen itiraz sayısı, yarıda kalan yazımın bildirimi (`applyBackup`), `extVersion` ≤ 32, sözleşme metni: [#48](https://github.com/tahircengiz/youtubeQS/pull/48) (`ae0fe0a`).
 - [Düşük] Yedek: `restoreReports` `updatedAt ≥ createdAt` ve gelecek tarih denetlemiyor (yalnız sıralama/görünüm).
-- [P2] Sözleşme metni koddan geride: indirme sertleştirmesi (§13 açık soru, kodda var), SIGTERM/SIGHUP (yedek kısmı #48'de kapandı).
-- [Ön-mevcut] `sanitize-settings.js` `ytPalette in PRESETS` miras alınan adları geçiriyor; `Object.hasOwn`.
+- [Kapandı] Sözleşme metni (indirme sertleştirmesi, SIGTERM/SIGHUP) ve `sanitize-settings.js` `Object.hasOwn`: [#50](https://github.com/tahircengiz/youtubeQS/pull/50).
+- [Düşük] `options.js:449` ve `:1664` hâlâ `in PRESETS` kullanıyor; zararsız (`resolveColors` prototip anahtarında null döndürüyor), tutarlılık için `Object.hasOwn` (qa + security notu, #50).
 - [Low] Ele geçirilmiş youtube.com sayfası `storage.local`'a sahte "hazır" durumu yazabilir (kozmetik); `setAccessLevel(TRUSTED_CONTEXTS)`.
 
 Açık riskler: [Orta] release/hesap ele geçirilirse mevcut izinler içinde kötü kod kurulabilir (K55 izin artışını
