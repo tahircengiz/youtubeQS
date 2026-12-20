@@ -3,7 +3,8 @@
 Chrome native messaging: stdin/stdout, her mesaj 4 bayt little-endian uzunluk + UTF-8 JSON. Host bir istek okur, bir
 cevap yazar, çıkar. SW `check`'i `sendNativeMessage`, `update`'i `connectNative` portuyla gönderir (K45); host için
 fark yoktur. Cevap ≤ 1 MB. Cevabı yazarken stdout kapalıysa (`BrokenPipeError`, SIGPIPE yok sayılır) host başladığı
-swap'ı yine bitirir, yalnız log'a yazar. Chrome kaller origin'i `argv[1]` olarak verir.
+swap'ı yine bitirir, yalnız log'a yazar. Host başlarken SIGTERM ve SIGHUP'ı da yok sayar: Chrome portu kapatıp host'a
+sinyal gönderse bile başlamış swap yarıda kalmaz. Chrome kaller origin'i `argv[1]` olarak verir.
 
 ## İstekler
 
@@ -37,17 +38,25 @@ swap'ı yine bitirir, yalnız log'a yazar. Chrome kaller origin'i `argv[1]` olar
 | `forbidden_origin` | `argv[1]` ≠ `chrome-extension://<izinli-ID>/` (K56); ağa çıkılmaz |
 | `busy` | kilit tutuluyor |
 | `io` | dosya sistemi hatası (swap öncesi; `current/` değişmez) |
+| `internal` | beklenmeyen istisna (host hatası); `detail` yalnız istisna türü, mesaj metni yok |
+
+Her hata log'a `error <kod> cmd=<check|update|->` satırı yazar (`io` ve `internal`'da sonuna istisna türü eklenir).
+Bilinmeyen `cmd` log'a `-` olarak geçer; istek içeriği, URL ve cevap gövdesi log'a yazılmaz.
 
 ## Doğrulama (sırayla, `update`)
 
 1. Kilit: `updater/.lock` üzerinde `fcntl.flock(LOCK_EX|LOCK_NB)`; alınamazsa `busy` (`check` için de aynı: kilit
    yoksa kurtarma yok, dosyaya dokunma yok, `busy`). K54.
 2. Kurtarma (yalnız kilit elindeyken, `check` dahil): `current/` yok ve `previous/` var → `previous/` → `current/`.
-3. `GET https://api.github.com/repos/tahircengiz/youtubeQS/releases/latest` (TLS doğrulamalı, `Accept: application/vnd.github+json`).
+3. `GET https://api.github.com/repos/tahircengiz/youtubeQS/releases/latest` (TLS doğrulamalı, `Accept: application/vnd.github+json`,
+   zaman aşımı 15 sn, yönlendirme izlenmez); cevap akışla okunur ve 1 MB'ı aşınca kesilir (`network`).
 4. `tag_name` kalıbı; `latest` > `installed` (sayısal üçlü karşılaştırma).
-5. Asset: adı tam `youtubeQS-<tag>.zip`, `size` ≤ 10 MB, `digest` `sha256:<64 hex>`.
-6. `browser_download_url` indir; her yönlendirme host'u ∈ {`github.com`, `objects.githubusercontent.com`,
-   `release-assets.githubusercontent.com`}, yalnız `https`.
+5. Asset: adı tam `youtubeQS-<tag>.zip`, `size` ≤ 10 MB, `digest` `sha256:<64 hex>`; `browser_download_url` tam olarak
+   `https://github.com/tahircengiz/youtubeQS/releases/download/<tag>/<ad>` olmalı, değilse `bad_release`.
+6. İndirme: yalnız Python `urllib` (curl yedeği yok). Yönlendirme otomatik izlenmez; her `Location` bağlanmadan önce
+   denetlenir: host ∈ {`github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`}, yalnız
+   `https`, port 443; en çok 5 adım (fazlası ya da izinsiz host `bad_redirect`). Gövde akışla okunur ve `size` alanına
+   güvenilmeden 10 MB'ı aşınca kesilir (`too_large`).
 7. sha256 = `digest`.
 8. Zip denetimi (açmadan önce tüm girdiler): girdi sayısı ≤ 2.000; ad NFC'ye normalize edilir; mutlak yol, `..`, boş
    bileşen, ters bölü, NUL/kontrol karakteri yok; `external_attr` dosya türü yalnız düzenli dosya ya da dizin (S_IFLNK ve
@@ -58,7 +67,8 @@ swap'ı yine bitirir, yalnız log'a yazar. Chrome kaller origin'i `argv[1]` olar
    Sonra `staging/manifest.json` `version` = etiket (`v` olmadan), `name` = `youtubeQS`.
 9b. İzin denetimi (K55): `staging/` ve `current/` manifest'lerinde `permissions`, `optional_permissions`,
    `host_permissions`, `optional_host_permissions`, tüm `content_scripts[].matches` birleşimi küme olarak karşılaştırılır:
-   yeni kümede eskide olmayan değer varsa `permission_change`. Varsayılan ret: serbest liste (`manifest_version`, `name`,
+   yeni kümede eskide olmayan değer varsa `permission_change` (string olmayan öğe ya da liste olmayan alan değeri de
+   kanonik JSON olarak kümeye girer, yani artış sayılır). Varsayılan ret: serbest liste (`manifest_version`, `name`,
    `short_name`, `version`, `version_name`, `description`, `icons`, `action`, `background`, `options_page`,
    `options_ui`, `default_locale`, `minimum_chrome_version`, `author`, `homepage_url`), yukarıdaki küme alanları ve
    `content_scripts` dışındaki her üst düzey alan derin eşit değilse `permission_change` (ör. `externally_connectable`,

@@ -182,7 +182,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendNative: (msg) => chrome.runtime.sendNativeMessage(NATIVE_HOST, msg),
         now: Date.now(),
         runningVersion: chrome.runtime.getManifest().version,
-      }).then(sendResponse, () => sendResponse({ ok: false, error: "io" }));
+      }).then(sendResponse, () => sendResponse({ ok: false, error: "internal" }));
       return true;
 
     case MESSAGES.UPDATE_INSTALL:
@@ -198,7 +198,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         reload: () => chrome.runtime.reload(),
       }).then((result) => {
         if (!result.ok) sendResponse(result);
-      }, () => sendResponse({ ok: false, error: "io" }));
+      }, () => sendResponse({ ok: false, error: "internal" }));
       return true;
 
     default:

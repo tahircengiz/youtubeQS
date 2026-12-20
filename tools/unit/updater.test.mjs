@@ -100,13 +100,19 @@ describe("errorText and checkView (K52)", () => {
   test("every host code has a Turkish text; unknown falls back", () => {
     for (const code of ["bad_request", "not_installed", "network", "bad_release", "not_newer", "too_large",
       "bad_redirect", "digest_mismatch", "bad_zip", "version_mismatch", "permission_change",
-      "forbidden_origin", "busy", "io", "forbidden_sender"]) {
+      "forbidden_origin", "busy", "io", "internal", "forbidden_sender", "native_error", "bad_response"]) {
       assert.notEqual(errorText(code), errorText("no_such_code"), code);
     }
     assert.equal(errorText("no_such_code"), "Beklenmeyen hata");
     assert.equal(errorText("digest_mismatch"), "İndirilen dosya doğrulanamadı");
     assert.equal(errorText("permission_change"), "Bu sürüm yeni izin istiyor; kurulum betiğiyle kur");
     assert.equal(errorText("network"), "GitHub'a ulaşılamadı");
+    assert.equal(errorText("native_error"), "Güncelleyiciyle iletişim kurulamadı");
+    assert.equal(errorText("bad_response"), "Güncelleyiciden beklenmeyen cevap");
+  });
+  test("a reply without an error code is shown as bad_response, not io", () => {
+    const v = checkView({ ok: false }, "0.9.1");
+    assert.equal(v.text, "0.9.1 · Denetlenemedi: Güncelleyiciden beklenmeyen cevap (bad_response)");
   });
   test("new version available", () => {
     const v = checkView({ ok: true, installed: "0.8.0", latest: "0.9.0", newer: true }, "0.8.0");
@@ -188,6 +194,13 @@ describe("runCheck", () => {
     assert.equal(s.calls.set, 0);
   });
 
+  test("other native messaging failure is native_error, not io", async () => {
+    const s = storage(undefined);
+    const r = await runCheck({ ...s, sendNative: async () => { throw new Error("Native host has exited."); }, now, runningVersion: "0.8.0" });
+    assert.deepEqual(r, { ok: false, error: "native_error" });
+    assert.equal(s.calls.set, 0);
+  });
+
   test("host forbidden is reported and not stored", async () => {
     const s = storage(undefined);
     const r = await runCheck({ ...s, sendNative: async () => { throw new Error(FORBIDDEN); }, now, runningVersion: "0.8.0" });
@@ -247,13 +260,13 @@ describe("runInstall", () => {
     assert.equal(reloaded, false);
   });
 
-  test("disconnect before a reply maps Chrome errors, else io", async () => {
+  test("disconnect before a reply maps Chrome errors, else native_error", async () => {
     let p = fakePort({ disconnectError: NOT_FOUND });
     let r = await runInstall({ connect: () => p.port, lastErrorMessage: p.lastErrorMessage, storageRemove: async () => {}, reload: () => {} });
     assert.deepEqual(r, { ok: false, error: "host_missing" });
     p = fakePort({ disconnectError: "Native host has exited." });
     r = await runInstall({ connect: () => p.port, lastErrorMessage: p.lastErrorMessage, storageRemove: async () => {}, reload: () => {} });
-    assert.deepEqual(r, { ok: false, error: "io" });
+    assert.deepEqual(r, { ok: false, error: "native_error" });
   });
 
   test("connect throwing is reported", async () => {

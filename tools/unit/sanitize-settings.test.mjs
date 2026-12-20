@@ -76,6 +76,13 @@ describe("sanitizeImportedSettings", () => {
     assert.equal(settings.badgeTextColor, "#ffffff");
   });
 
+  test("rejects inherited object names as palette presets", () => {
+    for (const name of ["toString", "constructor", "__proto__", "hasOwnProperty"]) {
+      const { settings } = sanitizeImportedSettings({ ytPalette: name });
+      assert.equal(settings.ytPalette, "system", name);
+    }
+  });
+
   test("deduplicates channel lists and leaves omitted lists undefined", () => {
     const { channelLists } = sanitizeImportedSettings({
       blockedChannels: ["UC1", "UC1", "", 42, "UC2"],
