@@ -51,7 +51,7 @@ Günlük Mac Chrome artık eklentiyi `~/Library/Application Support/youtubeQS/ex
 - ✔ P2'ler: [#50](https://github.com/tahircengiz/youtubeQS/pull/50) (`cb26a5f`). Host beklenmeyen istisnada `internal` döndürüyor ve log satırına `cmd=` yazıyor; string olmayan izin öğeleri artış sayılıyor (etiketli). SW `native_error`, `bad_response` ve `internal` döndürüyor; `Object.hasOwn(PRESETS)` eklendi; sözleşme ve spec §6/§13 güncellendi. Önce test yazıldı (kırmızı). Birim 366/0, smoke 393/0; qa kabul etti (2 Low aynı PR'da düzeltildi); security CLEAN, gitleaks temiz.
 - ✔ v0.9.2: [#51](https://github.com/tahircengiz/youtubeQS/pull/51) (`a370c54`), anotasyonlu etiket, release Latest (zip sha256 `9747407d…`, GitHub `digest` aynı). Zip host'un `check_zip`/`extract_zip`/`permission_diff` denetimlerinden geçti; v0.9.1'e göre izin farkı `[]`.
 - ✔ Geçici profilde gerçek kanaldan doğrulandı: 0.9.1 → v0.9.2. Popup "0.9.1 · v0.9.2 hazır", Güncelle'den 1,26 sn sonra diskte 0.9.2, popup "0.9.2 · Güncel" (ekran görüntüsü). Yeni log biçimi görüldü: ilk denemede betik denetim sürerken tıkladı ve `error busy cmd=update` satırı düştü.
-- ◻ Günlük Chrome'da popup'tan 0.9.1 → 0.9.2: kullanıcıda (Claude günlük profile dokunmaz).
+- ✔ Günlük Chrome'da popup'tan 0.9.1 → 0.9.2 (2026-12-20, kullanıcı): popup "0.9.2 · Güncel"; kurulu `updater.log` `update from=0.9.1 to=0.9.2` (08:33:29Z), diskte `current` 0.9.2, `previous` 0.9.1.
 - ◻ Günlük Mac'teki kurulu host (`~/Library/Application Support/youtubeQS/updater/host.py`) hâlâ v0.9.1 kodunda; popup Güncelle yalnız eklentiyi günceller. Yenilemek için checkout'ta `git pull` ve `tools/updater/install.sh` gerekir (kalıcı Mac değişikliği, `/mac-change`). Eski host 0.9.2 ile uyumlu.
 
 Önceki devir planı (tamamlandı):
