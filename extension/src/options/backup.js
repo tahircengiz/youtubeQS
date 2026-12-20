@@ -17,6 +17,8 @@ const CONFIRM_BASE = "Bu dosya mevcut ayarların, kanal listelerinin, itirazlar�
 // v1 carries only settings (with the lists inside); reports and stats are not touched.
 const CONFIRM_V1 = "Bu dosya mevcut ayarların ve dosyadaki kanal listelerinin yerine geçecek.";
 const MAX_EXT_VERSION = 32;
+// Reports stamped later than this past the import time are invalid (room for clock skew between machines).
+const MAX_FUTURE_MS = 24 * 60 * 60 * 1000;
 const SECTION_LABELS = { settings: "ayarlar", channelLists: "kanal listeleri", scoreReports: "skor itirazları", timeSaved: "istatistik" };
 
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
@@ -52,12 +54,15 @@ function isIsoStamp(s) {
 }
 
 // Restores stored score reports without re-stamping them (sanitizeReport sets
-// createdAt from `now`, so `now` is the item's own createdAt).
-export function restoreReports(raw) {
+// createdAt from `now`, so it gets the item's own createdAt). `now` is the import time.
+export function restoreReports(raw, now = new Date()) {
   if (!isPlainObject(raw) || !Array.isArray(raw.items)) return null;
+  const latest = new Date(now.getTime() + MAX_FUTURE_MS).toISOString();
   const restored = [];
   for (const item of raw.items) {
     if (!isPlainObject(item) || !isIsoStamp(item.createdAt) || !isIsoStamp(item.updatedAt)) continue;
+    // Same-format ISO stamps compare as strings.
+    if (item.updatedAt < item.createdAt || item.updatedAt > latest) continue;
     const r = sanitizeReport({
       videoId: item.videoId,
       direction: item.direction,
@@ -114,7 +119,7 @@ function restoreChannelLists(raw) {
 // Validates an untrusted backup file. Returns the sections to write; a section
 // the file does not carry is left undefined (not touched), an invalid one is
 // named in `skipped`.
-export function parseBackup(data, currentSettings) {
+export function parseBackup(data, currentSettings, now = new Date()) {
   if (!isPlainObject(data) || data._format !== BACKUP_FORMAT) {
     throw new Error("Geçersiz dosya: youtubeQS yedek dosyası değil");
   }
@@ -155,7 +160,7 @@ export function parseBackup(data, currentSettings) {
     else result.skipped.push("channelLists");
   }
   if (hasOwn(data, "scoreReports")) {
-    const reports = restoreReports(data.scoreReports);
+    const reports = restoreReports(data.scoreReports, now);
     if (reports) {
       result.scoreReports = reports;
       result.droppedReports = data.scoreReports.items.length - reports.items.length;

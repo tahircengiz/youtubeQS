@@ -37,7 +37,8 @@ Options "Yedekleme & Restore". Dosya adı `youtubeQS-backup-<ISO zaman>.json`.
     ile birleştirilmez.
   - `scoreReports`: `restoreReports`; her öğe `sanitizeReport`'tan `now = createdAt` ile geçer, ardından `updatedAt`
     geri yazılır (öğe şeması, `VIDEO_ID_RE`, not uzunluğu, `DETAILS_MAX_BYTES`). `createdAt` ve `updatedAt` tam
-    `toISOString` biçiminde olmalı; `extVersion` korunur, en çok 32 karakter. Aynı `videoId`'den en yenisi kalır,
+    `toISOString` biçiminde olmalı, `updatedAt` ≥ `createdAt` ve `updatedAt` içe aktarma anından en çok 1 gün sonra
+    (makineler arası saat farkı payı); `extVersion` korunur, en çok 32 karakter. Aynı `videoId`'den en yenisi kalır,
     `REPORT_CAP` (500). Geçersiz öğe sessizce değil sayılarak düşer: durum satırı "N itiraz kaydı atlandı" der.
   - `timeSaved`: `normalizeTimeSaved`, ardından `byMonth` en yeni 24 ay.
 - Yazma yolu: options sayfası `storage.sync` (ayarlar, listeler) ve `storage.local` (`yqs_score_reports`,
