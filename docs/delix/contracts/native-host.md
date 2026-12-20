@@ -68,7 +68,7 @@ Bilinmeyen `cmd` log'a `-` olarak geçer; istek içeriği, URL ve cevap gövdesi
 9b. İzin denetimi (K55): `staging/` ve `current/` manifest'lerinde `permissions`, `optional_permissions`,
    `host_permissions`, `optional_host_permissions`, tüm `content_scripts[].matches` birleşimi küme olarak karşılaştırılır:
    yeni kümede eskide olmayan değer varsa `permission_change` (string olmayan öğe ya da liste olmayan alan değeri de
-   kanonik JSON olarak kümeye girer, yani artış sayılır). Varsayılan ret: serbest liste (`manifest_version`, `name`,
+   etiketli kanonik JSON olarak kümeye girer, yani artış sayılır ve aynı metinli bir string öğeyle eşleşmez). Varsayılan ret: serbest liste (`manifest_version`, `name`,
    `short_name`, `version`, `version_name`, `description`, `icons`, `action`, `background`, `options_page`,
    `options_ui`, `default_locale`, `minimum_chrome_version`, `author`, `homepage_url`), yukarıdaki küme alanları ve
    `content_scripts` dışındaki her üst düzey alan derin eşit değilse `permission_change` (ör. `externally_connectable`,

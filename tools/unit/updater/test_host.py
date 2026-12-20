@@ -242,6 +242,12 @@ class ReleaseValidationTests(HostTestCase):
         self.serve(digest="")
         self.assert_error(self.call({"cmd": "update"}), "bad_release")
 
+    def test_non_string_digest_is_bad_release(self):
+        for digest in (["sha256:" + "0" * 64], 1, {"a": 1}):
+            with self.subTest(digest=digest):
+                self.serve(digest=digest)
+                self.assert_error(self.call({"cmd": "check"}), "bad_release")
+
     def test_malformed_digest(self):
         self.serve(digest="md5:abc")
         self.assert_error(self.call({"cmd": "update"}), "bad_release")
@@ -424,6 +430,9 @@ class PermissionTests(HostTestCase):
                       {"content_scripts": [{"matches": ["https://www.youtube.com/*", ["https://*/*"]], "js": ["a.js"]}]}):
             with self.subTest(extra=extra):
                 self.assertNotEqual(host.permission_diff(old, manifest("0.9.0", **extra)), [])
+        # a non-string item must not hide behind an old string with the same JSON text
+        self.assertNotEqual(host.permission_diff(manifest("0.8.0", permissions=["1"]),
+                                                 manifest("0.9.0", permissions=[1])), [])
         same = {"permissions": ["storage", "nativeMessaging", 7]}
         self.assertEqual(host.permission_diff(manifest("0.8.0", **same), manifest("0.9.0", **same)), [])
 

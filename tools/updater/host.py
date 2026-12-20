@@ -215,7 +215,8 @@ def fetch_release():
     asset = next((a for a in assets if isinstance(a, dict) and a.get("name") == name), None)
     if asset is None:
         raise HostError("bad_release", "release asset missing")
-    m = DIGEST_RE.match(asset.get("digest") or "")
+    digest = asset.get("digest")
+    m = DIGEST_RE.match(digest) if isinstance(digest, str) else None
     if not m:
         raise HostError("bad_release", "asset digest missing")
     url = asset.get("browser_download_url")
@@ -363,14 +364,19 @@ def read_manifest(d):
     return m if isinstance(m, dict) else None
 
 
+def _non_string(value):
+    # The prefix keeps it from matching a real string item with the same JSON text.
+    return "<non-string> " + json.dumps(value, sort_keys=True)
+
+
 def _string_set(value):
-    """Items as a set of strings; a non-string item, or a non-list value, enters as canonical JSON
-    so that it counts as an addition (K55: deny by default)."""
+    """Items as a set of strings; a non-string item, or a non-list value, enters tagged so that it
+    counts as an addition (K55: deny by default)."""
     if value is None:
         return set()
     if not isinstance(value, list):
-        return {json.dumps(value, sort_keys=True)}
-    return set(x if isinstance(x, str) else json.dumps(x, sort_keys=True) for x in value)
+        return {_non_string(value)}
+    return set(x if isinstance(x, str) else _non_string(x) for x in value)
 
 
 def _matches(m):
