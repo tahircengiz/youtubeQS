@@ -81,7 +81,9 @@ Açık iş (kapanış drift kontrolü ve review notları; intake kaydı yok, bur
 - [Kapandı] Yedek tarih denetimi: [#54](https://github.com/tahircengiz/youtubeQS/pull/54) (`6c4af1d`). `updatedAt < createdAt` olan ya da içe aktarmadan 1 günden ileri tarihli öğe düşürülüp sayılıyor; tarihler zaman olarak karşılaştırılıyor (+YYYYYY açığı qa'da bulundu); sıralama da sayısal. Henüz bir release'te değil.
 - [Kapandı] Sözleşme metni (indirme sertleştirmesi, SIGTERM/SIGHUP) ve `sanitize-settings.js` `Object.hasOwn`: [#50](https://github.com/tahircengiz/youtubeQS/pull/50).
 - [Kapandı] `options.js` `in PRESETS` → `Object.hasOwn`: [#52](https://github.com/tahircengiz/youtubeQS/pull/52) (`49ec1e8`); headless geçici profilde kayıtlı `toString`/`constructor` artık `system`e dönüyor. Henüz bir release'te değil.
-- [Low] Ele geçirilmiş youtube.com sayfası `storage.local`'a sahte "hazır" durumu yazabilir (kozmetik); `setAccessLevel(TRUSTED_CONTEXTS)`.
+- [Kapandı] `storage.local` content script'lere kapalı (`TRUSTED_CONTEXTS`, SW her başlangıçta ve `onStartup`'ta): [#55](https://github.com/tahircengiz/youtubeQS/pull/55) (`9d4f668`). Watch paneli itirazı `SCORE_REPORT_GET` ile SW'den okuyor. Headless Chrome 159'da ölçüldü: content script local get/set hata veriyor, SW durunca kısıt sürüyor; tarayıcı yeniden başlarkenki kısa pencere doğrulanmadı. Henüz bir release'te değil.
+- [Low, security notu #55] Content script `storage.sync`'teki `yqs_settings`'i (API key dahil) okuyup yazabiliyor; kapatmak ayar okuma/yazma/değişiklik bildirimini SW'ye taşımayı ister (büyük iş).
+- [Low, ön-mevcut, security notu #55] `HEATMAP_REPORT` `videoId`'yi doğrulamıyor; ele geçirilmiş renderer heatmap önbelleğini kirletebilir.
 
 Açık riskler: [Orta] release/hesap ele geçirilirse mevcut izinler içinde kötü kod kurulabilir (K55 izin artışını
 reddeder) · [Orta] Developer mode kapalıysa reload edilen unpacked eklenti devre dışı kalır (K61) · [Düşük] geliştirme
