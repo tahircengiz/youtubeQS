@@ -495,6 +495,13 @@ class SwapTests(HostTestCase):
             fcntl.flock(fd, fcntl.LOCK_UN)
             os.close(fd)
 
+    def test_lock_does_not_follow_a_symlink(self):
+        self.serve()
+        outside = Path(self.tmp.name) / "outside-lock"
+        os.symlink(str(outside), str(self.root / "updater" / ".lock"))
+        self.assert_error(self.call({"cmd": "check"}), "io")
+        self.assertFalse(outside.exists())
+
     def test_broken_stdout_still_finishes_swap(self):
         self.serve()
 

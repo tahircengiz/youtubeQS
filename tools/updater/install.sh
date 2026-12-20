@@ -21,13 +21,14 @@ usage() {
 }
 
 FROM=""
+FROM_SET=0
 ROOT="$HOME/Library/Application Support/youtubeQS"
 PROFILE=""
 PROFILE_SET=0
 UNINSTALL=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --from) [ $# -ge 2 ] || usage; FROM="$2"; shift 2 ;;
+    --from) [ $# -ge 2 ] || usage; FROM="$2"; FROM_SET=1; shift 2 ;;
     --root) [ $# -ge 2 ] || usage; ROOT="$2"; shift 2 ;;
     --profile) [ $# -ge 2 ] || usage; PROFILE="$2"; PROFILE_SET=1; shift 2 ;;
     --uninstall) UNINSTALL=1; shift ;;
@@ -37,8 +38,10 @@ while [ $# -gt 0 ]; do
 done
 
 # An empty --root would turn "$ROOT/updater" into "/updater"; an empty --profile would
-# silently fall back to the daily Chrome profile (K58).
+# silently fall back to the daily Chrome profile (K58); an empty --from would silently
+# fetch the latest release instead.
 if [ -z "$ROOT" ]; then echo "--root must not be empty" >&2; usage; fi
+if [ "$FROM_SET" -eq 1 ] && [ -z "$FROM" ]; then echo "--from must not be empty" >&2; usage; fi
 if [ "$PROFILE_SET" -eq 1 ] && [ -z "$PROFILE" ]; then echo "--profile must not be empty" >&2; usage; fi
 
 if [ -n "$PROFILE" ]; then
@@ -49,34 +52,74 @@ fi
 NMH_FILE="$NMH_DIR/$HOST_NAME.json"
 
 if [ "$UNINSTALL" -eq 1 ]; then
-  # Delete only a directory this installer wrote: its config.json names this root.
-  if [ -d "$ROOT/updater" ] && ! python3 -I -c '
-import json, os, sys
-root, cfg = sys.argv[1], os.path.join(sys.argv[1], "updater", "config.json")
+  # Delete only a directory this installer wrote (its config.json names this root, or a
+  # first install failed early and left only the lock file), and only under the update
+  # lock, so a popup update cannot be cut off halfway.
+  if [ -d "$ROOT/updater" ]; then
+    python3 -I -c '
+import json, os, shutil, sys
+sys.path.insert(0, sys.argv[1])
+import host
+
+root, nmh = sys.argv[2], sys.argv[3]
+upd = os.path.join(root, "updater")
+if os.path.islink(upd):
+    print("refusing: %s is a symlink" % upd, file=sys.stderr)
+    sys.exit(1)
 try:
-    with open(cfg, encoding="utf-8") as f:
-        ok = json.load(f).get("install_root") == os.path.realpath(root)
+    with open(os.path.join(upd, "config.json"), encoding="utf-8") as f:
+        ours = json.load(f).get("install_root") == os.path.realpath(root)
 except (OSError, ValueError, AttributeError):
-    ok = False
-sys.exit(0 if ok else 1)
-' "$ROOT"; then
-    echo "refusing: $ROOT/updater does not look like a youtubeQS updater directory" >&2
-    exit 1
+    ours = False
+if not ours and not set(os.listdir(upd)) <= {".lock"}:
+    print("refusing: %s does not look like a youtubeQS updater directory" % upd, file=sys.stderr)
+    sys.exit(1)
+try:
+    with host.Lock(root):
+        if os.path.lexists(nmh):
+            os.unlink(nmh)
+        shutil.rmtree(upd)
+except host.HostError as e:
+    print("uninstall failed: %s (%s)" % (e.code, e.detail), file=sys.stderr)
+    sys.exit(1)
+' "$SCRIPT_DIR" "$ROOT" "$NMH_FILE"
+  else
+    rm -f "$NMH_FILE"
   fi
-  rm -f "$NMH_FILE"
-  rm -rf "$ROOT/updater"
   echo "Removed $NMH_FILE and $ROOT/updater (extension files and data kept)."
   exit 0
 fi
 
-# Refuse paths that group or others can write (K56).
+# Refuse paths that group or others can write (K56): by mode bits, by an owner other than
+# the current user (who could change mode or ACL back later) or, on macOS, by an ACL entry
+# that allows a write-type right to anyone but the current user. The ACL lines are read
+# whole by awk (no early-exit pipe) and the user is compared as a plain string.
+ACL_WRITE_RIGHTS="write append add_file add_subdirectory delete delete_child writeattr writeextattr writesecurity chown"
 writable_by_others() {
-  [ -e "$1" ] && [ -n "$(find "$1" -maxdepth 0 \( -perm -020 -o -perm -002 \) -print)" ]
+  [ -e "$1" ] || return 1
+  [ -n "$(find "$1" -maxdepth 0 \( -perm -020 -o -perm -002 \) -print)" ] && return 0
+  [ -n "$(find "$1" -maxdepth 0 ! -user "$(id -u)" -print)" ] && return 0
+  if [ "$(uname)" = "Darwin" ]; then
+    [ -n "$(ls -lde "$1" | awk -v me="user:$(id -un)" -v rights="$ACL_WRITE_RIGHTS" '
+      BEGIN { n = split(rights, r, " "); for (i = 1; i <= n; i++) w[r[i]] = 1 }
+      NR > 1 {
+        # "N: principal [inherited] allow|deny rights": the rights are always the last field
+        if (NF < 4 || $(NF - 1) != "allow" || $2 == me) next
+        k = split($NF, got, ",")
+        for (j = 1; j <= k; j++) if (got[j] in w) { print; break }
+      }')" ] && return 0
+  fi
+  return 1
 }
-CHECK_PATHS=("$ROOT" "$ROOT/updater" "$ROOT/updater/host.py" "$ROOT/updater/config.json" "$NMH_FILE")
+# Chrome reads the host manifest from here; a symlink would send our write elsewhere.
+if [ -L "$NMH_FILE" ]; then
+  echo "refusing: $NMH_FILE is a symlink" >&2
+  exit 1
+fi
+CHECK_PATHS=("$ROOT" "$ROOT/updater" "$ROOT/updater/host.py" "$ROOT/updater/config.json" "$NMH_DIR" "$NMH_FILE")
 for p in "${CHECK_PATHS[@]}"; do
   if writable_by_others "$p"; then
-    echo "refusing: $p is writable by group or others" >&2
+    echo "refusing: $p is writable by group or others, or not owned by you" >&2
     exit 1
   fi
 done
@@ -182,7 +225,11 @@ with open(out, "w", encoding="utf-8") as f:
 ' "$ROOT" "$ORIGIN" "$ROOT/updater/config.json"
 chmod 644 "$ROOT/updater/config.json"
 
-mkdir -p "$NMH_DIR"
+# A new directory gets 0755 whatever the umask, or the check below would refuse it.
+if [ ! -d "$NMH_DIR" ]; then
+  mkdir -p "$NMH_DIR"
+  chmod 755 "$NMH_DIR"
+fi
 python3 -I -c '
 import json, sys
 template, host_path, origin, out = sys.argv[1:5]
@@ -197,7 +244,7 @@ chmod 644 "$NMH_FILE"
 for p in "${CHECK_PATHS[@]}"; do
   if writable_by_others "$p"; then
     rm -f "$NMH_FILE"
-    echo "refusing: $p is writable by group or others (host manifest removed)" >&2
+    echo "refusing: $p is writable by group or others, or not owned by you (host manifest removed)" >&2
     exit 1
   fi
 done

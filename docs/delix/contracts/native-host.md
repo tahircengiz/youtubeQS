@@ -45,7 +45,7 @@ Bilinmeyen `cmd` log'a `-` olarak geçer; istek içeriği, URL ve cevap gövdesi
 
 ## Doğrulama (sırayla, `update`)
 
-1. Kilit: `updater/.lock` üzerinde `fcntl.flock(LOCK_EX|LOCK_NB)`; alınamazsa `busy` (`check` için de aynı: kilit
+1. Kilit: `updater/.lock` üzerinde `fcntl.flock(LOCK_EX|LOCK_NB)` (`O_NOFOLLOW` ile açılır; symlink ise `io`); alınamazsa `busy` (`check` için de aynı: kilit
    yoksa kurtarma yok, dosyaya dokunma yok, `busy`). K54.
 2. Kurtarma (yalnız kilit elindeyken, `check` dahil): `current/` yok ve `previous/` var → `previous/` → `current/`.
 3. `GET https://api.github.com/repos/tahircengiz/youtubeQS/releases/latest` (TLS doğrulamalı, `Accept: application/vnd.github+json`,
