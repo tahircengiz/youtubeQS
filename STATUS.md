@@ -80,7 +80,7 @@ Açık iş (kapanış drift kontrolü ve review notları; intake kaydı yok, bur
 - [Kapandı] Yedek P2'leri: v1 onay metni, düşen itiraz sayısı, yarıda kalan yazımın bildirimi (`applyBackup`), `extVersion` ≤ 32, sözleşme metni: [#48](https://github.com/tahircengiz/youtubeQS/pull/48) (`ae0fe0a`).
 - [Düşük] Yedek: `restoreReports` `updatedAt ≥ createdAt` ve gelecek tarih denetlemiyor (yalnız sıralama/görünüm).
 - [Kapandı] Sözleşme metni (indirme sertleştirmesi, SIGTERM/SIGHUP) ve `sanitize-settings.js` `Object.hasOwn`: [#50](https://github.com/tahircengiz/youtubeQS/pull/50).
-- [Düşük] `options.js:449` ve `:1664` hâlâ `in PRESETS` kullanıyor; zararsız (`resolveColors` prototip anahtarında null döndürüyor), tutarlılık için `Object.hasOwn` (qa + security notu, #50).
+- [Kapandı] `options.js` `in PRESETS` → `Object.hasOwn`: [#52](https://github.com/tahircengiz/youtubeQS/pull/52) (`49ec1e8`); headless geçici profilde kayıtlı `toString`/`constructor` artık `system`e dönüyor. Henüz bir release'te değil.
 - [Low] Ele geçirilmiş youtube.com sayfası `storage.local`'a sahte "hazır" durumu yazabilir (kozmetik); `setAccessLevel(TRUSTED_CONTEXTS)`.
 
 Açık riskler: [Orta] release/hesap ele geçirilirse mevcut izinler içinde kötü kod kurulabilir (K55 izin artışını
