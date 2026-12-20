@@ -218,8 +218,17 @@ describe("restoreReports", () => {
   });
   test("expanded-year stamps (+YYYYYY) are compared by time, not as text", () => {
     const far = new Date(Date.UTC(10000, 0, 1)).toISOString();
-    const items = [report("aaaaaaaaaaa", far, far), report("bbbbbbbbbbb", "2026-12-10T10:00:00.000Z")];
+    const items = [
+      report("aaaaaaaaaaa", far, far),
+      report("ccccccccccc", far, "2026-12-10T10:00:00.000Z"), // updated before created
+      report("bbbbbbbbbbb", "2026-12-10T10:00:00.000Z"),
+    ];
     assert.deepEqual(restoreReports({ v: 1, items }, NOW).items.map((r) => r.videoId), ["bbbbbbbbbbb"]);
+  });
+  test("negative-year stamps sort by time", () => {
+    const y = (n) => { const d = new Date(Date.UTC(2000, 0, 1)); d.setUTCFullYear(n); return d.toISOString(); };
+    const items = [report("aaaaaaaaaaa", y(-100)), report("bbbbbbbbbbb", y(-1))];
+    assert.deepEqual(restoreReports({ v: 1, items }, NOW).items.map((r) => r.videoId), ["bbbbbbbbbbb", "aaaaaaaaaaa"]);
   });
   test("parseBackup counts date-dropped reports", () => {
     const b = exported();

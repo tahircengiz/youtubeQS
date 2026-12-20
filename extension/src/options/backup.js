@@ -85,12 +85,12 @@ export function restoreReports(raw, now = new Date()) {
     });
     if (!r) continue;
     r.updatedAt = item.updatedAt;
-    restored.push(r);
+    restored.push({ r, created });
   }
-  restored.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
+  restored.sort((a, b) => b.created - a.created);
   const seen = new Set();
   const items = [];
-  for (const r of restored) {
+  for (const { r } of restored) {
     if (seen.has(r.videoId)) continue;
     seen.add(r.videoId);
     items.push(r);
