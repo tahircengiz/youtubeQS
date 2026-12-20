@@ -1,7 +1,7 @@
 # youtubeQS durum
 
-**Son güncelleme:** 2026-12-20 · **Sürüm:** v0.9.2 (`a370c54`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.9.2)
-· **Önceki:** v0.9.1 (`c1fd227`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.9.1); v0.9.2 = v0.9.1 + #50 (güncelleyici P2'leri), #51 (manifest)
+**Son güncelleme:** 2026-12-20 · **Sürüm:** v0.9.3 (`5bda351`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.9.3)
+· **Önceki:** v0.9.2 (`a370c54`) · [Release](https://github.com/tahircengiz/youtubeQS/releases/tag/v0.9.2); v0.9.3 = v0.9.2 + #52 (options `Object.hasOwn`), #53 (install.sh), #54 (yedek tarihleri), #55 (`storage.local` TRUSTED_CONTEXTS), #56 (manifest)
 
 ## Son iş: tek tıkla güncelleme (2026-12-19, kapandı)
 
@@ -54,6 +54,13 @@ Günlük Mac Chrome artık eklentiyi `~/Library/Application Support/youtubeQS/ex
 - ✔ Günlük Chrome'da popup'tan 0.9.1 → 0.9.2 (2026-12-20, kullanıcı): popup "0.9.2 · Güncel"; kurulu `updater.log` `update from=0.9.1 to=0.9.2` (08:33:29Z), diskte `current` 0.9.2, `previous` 0.9.1.
 - ◻ Günlük Mac'teki kurulu host (`~/Library/Application Support/youtubeQS/updater/host.py`) hâlâ v0.9.1 kodunda; popup Güncelle yalnız eklentiyi günceller. Yenilemek için checkout'ta `git pull` ve `tools/updater/install.sh` gerekir (kalıcı Mac değişikliği, `/mac-change`). Eski host 0.9.2 ile uyumlu.
 
+### v0.9.3 (2026-12-20)
+
+- ✔ [#56](https://github.com/tahircengiz/youtubeQS/pull/56) (`5bda351`), anotasyonlu etiket, release Latest (zip sha256 `6301a662…`, GitHub `digest` aynı); zip host denetimlerinden geçti, v0.9.2'ye göre izin farkı `[]`.
+- ✔ Geçici profilde gerçek kanaldan doğrulandı: 0.9.2 → v0.9.3. Popup "0.9.2 · v0.9.3 hazır", Güncelle'den 1,5 sn sonra diskte 0.9.3, popup "0.9.3 · Güncel".
+- ◻ Günlük Chrome'da popup'tan 0.9.2 → 0.9.3: kullanıcıda.
+- ◻ Kurulu host ve install.sh değişiklikleri (#53, `O_NOFOLLOW`) günlük Mac'e ancak checkout'ta `git pull` + `install.sh` ile gelir (`/mac-change`); eski host uyumlu.
+
 Önceki devir planı (tamamlandı):
 
 Hedef: aşağıdaki "Açık iş" listesinden güncelleyiciye dokunan P2'leri kapatmak, v0.9.2'yi yayınlamak ve günlük Chrome'da
@@ -78,10 +85,10 @@ Açık iş (kapanış drift kontrolü ve review notları; intake kaydı yok, bur
 - [Kapandı] `install.sh` kalanlar: [#53](https://github.com/tahircengiz/youtubeQS/pull/53) (`4c1b2a1`). `--uninstall` kilit altında, yalnız `.lock` kalmış dizini siliyor, `updater` symlink ise reddediyor; `--from ""` reddediliyor; yazılabilirlik denetimi macOS `allow` ACL'lerini ve sahibi başkası olan yolları görüyor; `NativeMessagingHosts` dizini denetleniyor ve symlink host manifest reddediliyor; host `Lock` `O_NOFOLLOW` kullanıyor. qa kabul etti; security 2. turda kabul etti. Host'taki `O_NOFOLLOW` değişikliği bir sonraki release'e kadar yalnız checkout'ta; kurulu host `install.sh` yeniden çalıştırılınca alır.
 - [Kapandı] Host ve SW P2'leri (istisna, log komutu, `_string_set`, `native_error`/`bad_response`): [#50](https://github.com/tahircengiz/youtubeQS/pull/50) (`cb26a5f`).
 - [Kapandı] Yedek P2'leri: v1 onay metni, düşen itiraz sayısı, yarıda kalan yazımın bildirimi (`applyBackup`), `extVersion` ≤ 32, sözleşme metni: [#48](https://github.com/tahircengiz/youtubeQS/pull/48) (`ae0fe0a`).
-- [Kapandı] Yedek tarih denetimi: [#54](https://github.com/tahircengiz/youtubeQS/pull/54) (`6c4af1d`). `updatedAt < createdAt` olan ya da içe aktarmadan 1 günden ileri tarihli öğe düşürülüp sayılıyor; tarihler zaman olarak karşılaştırılıyor (+YYYYYY açığı qa'da bulundu); sıralama da sayısal. Henüz bir release'te değil.
+- [Kapandı] Yedek tarih denetimi: [#54](https://github.com/tahircengiz/youtubeQS/pull/54) (`6c4af1d`). `updatedAt < createdAt` olan ya da içe aktarmadan 1 günden ileri tarihli öğe düşürülüp sayılıyor; tarihler zaman olarak karşılaştırılıyor (+YYYYYY açığı qa'da bulundu); sıralama da sayısal. v0.9.3'te.
 - [Kapandı] Sözleşme metni (indirme sertleştirmesi, SIGTERM/SIGHUP) ve `sanitize-settings.js` `Object.hasOwn`: [#50](https://github.com/tahircengiz/youtubeQS/pull/50).
-- [Kapandı] `options.js` `in PRESETS` → `Object.hasOwn`: [#52](https://github.com/tahircengiz/youtubeQS/pull/52) (`49ec1e8`); headless geçici profilde kayıtlı `toString`/`constructor` artık `system`e dönüyor. Henüz bir release'te değil.
-- [Kapandı] `storage.local` content script'lere kapalı (`TRUSTED_CONTEXTS`, SW her başlangıçta ve `onStartup`'ta): [#55](https://github.com/tahircengiz/youtubeQS/pull/55) (`9d4f668`). Watch paneli itirazı `SCORE_REPORT_GET` ile SW'den okuyor. Headless Chrome 159'da ölçüldü: content script local get/set hata veriyor, SW durunca kısıt sürüyor; tarayıcı yeniden başlarkenki kısa pencere doğrulanmadı. Henüz bir release'te değil.
+- [Kapandı] `options.js` `in PRESETS` → `Object.hasOwn`: [#52](https://github.com/tahircengiz/youtubeQS/pull/52) (`49ec1e8`); headless geçici profilde kayıtlı `toString`/`constructor` artık `system`e dönüyor. v0.9.3'te.
+- [Kapandı] `storage.local` content script'lere kapalı (`TRUSTED_CONTEXTS`, SW her başlangıçta ve `onStartup`'ta): [#55](https://github.com/tahircengiz/youtubeQS/pull/55) (`9d4f668`). Watch paneli itirazı `SCORE_REPORT_GET` ile SW'den okuyor. Headless Chrome 159'da ölçüldü: content script local get/set hata veriyor, SW durunca kısıt sürüyor; tarayıcı yeniden başlarkenki kısa pencere doğrulanmadı. v0.9.3'te.
 - [Low, security notu #55] Content script `storage.sync`'teki `yqs_settings`'i (API key dahil) okuyup yazabiliyor; kapatmak ayar okuma/yazma/değişiklik bildirimini SW'ye taşımayı ister (büyük iş).
 - [Low, ön-mevcut, security notu #55] `HEATMAP_REPORT` `videoId`'yi doğrulamıyor; ele geçirilmiş renderer heatmap önbelleğini kirletebilir.
 
