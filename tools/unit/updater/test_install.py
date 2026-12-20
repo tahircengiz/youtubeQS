@@ -285,9 +285,38 @@ class InstallTests(unittest.TestCase):
             subprocess.run(["chmod", "+a", "everyone deny delete", str(self.root)], check=True)
             r = self.install_from(self.src)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            # an allow entry for the current user is not "others"
+            subprocess.run(["chmod", "-N", str(self.root)], check=True)
+            me = subprocess.run(["id", "-un"], capture_output=True, text=True, check=True).stdout.strip()
+            subprocess.run(["chmod", "+a", "user:%s allow add_file,delete_child" % me, str(self.root)], check=True)
+            r = self.install_from(self.src)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         finally:
             # tearDown removes the temp dir; a deny-delete entry would block that
             subprocess.run(["chmod", "-N", str(self.root)], check=True)
+
+    def test_uninstall_refuses_symlinked_updater_dir(self):
+        target = Path(self.tmp.name) / "target"
+        target.mkdir()
+        (target / ".lock").write_text("")
+        self.root.mkdir(parents=True)
+        os.symlink(str(target), str(self.root / "updater"))
+        self.nmh.parent.mkdir(parents=True)
+        self.nmh.write_text("{}")
+        r = self.run_install("--uninstall", "--root", str(self.root), "--profile", str(self.profile))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("symlink", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertTrue((target / ".lock").exists())
+        self.assertTrue(self.nmh.exists())
+
+    def test_new_native_messaging_dir_is_not_group_writable(self):
+        r = subprocess.run(["bash", "-c", 'umask 002; exec bash "$@"', "x", str(INSTALL), "--from", str(self.src),
+                            "--root", str(self.root), "--profile", str(self.profile)],
+                           input="", capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.mode(self.nmh.parent), 0o755)
+        self.assertTrue(self.nmh.exists())
 
 if __name__ == "__main__":
     unittest.main()

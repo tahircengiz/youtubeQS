@@ -63,6 +63,9 @@ import host
 
 root, nmh = sys.argv[2], sys.argv[3]
 upd = os.path.join(root, "updater")
+if os.path.islink(upd):
+    print("refusing: %s is a symlink" % upd, file=sys.stderr)
+    sys.exit(1)
 try:
     with open(os.path.join(upd, "config.json"), encoding="utf-8") as f:
         ours = json.load(f).get("install_root") == os.path.realpath(root)
@@ -87,15 +90,24 @@ except host.HostError as e:
   exit 0
 fi
 
-# Refuse paths that group or others can write (K56), by mode bits or, on macOS, by an
-# ACL entry that allows a write-type right to anyone but the current user.
-ACL_WRITE_RE='(^|[ ,])(write|append|add_file|add_subdirectory|delete|delete_child|writeattr|writeextattr|writesecurity|chown)(,|$)'
+# Refuse paths that group or others can write (K56): by mode bits, by an owner other than
+# the current user (who could change mode or ACL back later) or, on macOS, by an ACL entry
+# that allows a write-type right to anyone but the current user. The ACL lines are read
+# whole by awk (no early-exit pipe) and the user is compared as a plain string.
+ACL_WRITE_RIGHTS="write append add_file add_subdirectory delete delete_child writeattr writeextattr writesecurity chown"
 writable_by_others() {
   [ -e "$1" ] || return 1
   [ -n "$(find "$1" -maxdepth 0 \( -perm -020 -o -perm -002 \) -print)" ] && return 0
+  [ -n "$(find "$1" -maxdepth 0 ! -user "$(id -u)" -print)" ] && return 0
   if [ "$(uname)" = "Darwin" ]; then
-    ls -lde "$1" | sed 1d | grep ' allow ' | grep -v -E "^ *[0-9]+: user:$(id -un) " \
-      | grep -q -E "$ACL_WRITE_RE" && return 0
+    [ -n "$(ls -lde "$1" | awk -v me="user:$(id -un)" -v rights="$ACL_WRITE_RIGHTS" '
+      BEGIN { n = split(rights, r, " "); for (i = 1; i <= n; i++) w[r[i]] = 1 }
+      NR > 1 {
+        for (i = 3; i <= NF; i++) if ($i == "allow") break
+        if (i >= NF || $2 == me) next
+        k = split($(i + 1), got, ",")
+        for (j = 1; j <= k; j++) if (got[j] in w) { print; break }
+      }')" ] && return 0
   fi
   return 1
 }
@@ -107,7 +119,7 @@ fi
 CHECK_PATHS=("$ROOT" "$ROOT/updater" "$ROOT/updater/host.py" "$ROOT/updater/config.json" "$NMH_DIR" "$NMH_FILE")
 for p in "${CHECK_PATHS[@]}"; do
   if writable_by_others "$p"; then
-    echo "refusing: $p is writable by group or others" >&2
+    echo "refusing: $p is writable by group or others, or not owned by you" >&2
     exit 1
   fi
 done
@@ -213,7 +225,11 @@ with open(out, "w", encoding="utf-8") as f:
 ' "$ROOT" "$ORIGIN" "$ROOT/updater/config.json"
 chmod 644 "$ROOT/updater/config.json"
 
-mkdir -p "$NMH_DIR"
+# A new directory gets 0755 whatever the umask, or the check below would refuse it.
+if [ ! -d "$NMH_DIR" ]; then
+  mkdir -p "$NMH_DIR"
+  chmod 755 "$NMH_DIR"
+fi
 python3 -I -c '
 import json, sys
 template, host_path, origin, out = sys.argv[1:5]
@@ -228,7 +244,7 @@ chmod 644 "$NMH_FILE"
 for p in "${CHECK_PATHS[@]}"; do
   if writable_by_others "$p"; then
     rm -f "$NMH_FILE"
-    echo "refusing: $p is writable by group or others (host manifest removed)" >&2
+    echo "refusing: $p is writable by group or others, or not owned by you (host manifest removed)" >&2
     exit 1
   fi
 done

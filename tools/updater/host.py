@@ -507,7 +507,7 @@ class Lock:
 
     def __enter__(self):
         try:
-            self.fd = os.open(str(self.path), os.O_CREAT | os.O_RDWR, 0o600)
+            self.fd = os.open(str(self.path), os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
             fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             self._close()

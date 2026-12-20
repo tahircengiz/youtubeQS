@@ -228,8 +228,9 @@ günlük Chrome'a kalıcı kurulum bu spec'te yok ve ayrıca onay ister. Onay
 **Host sertleştirme (K56):** shebang `#!/usr/bin/python3 -I` (PYTHONPATH ve user site yok sayılır); `argv[1]` izinli
 origin değilse red; `install.sh` kurulum kökünü 0700, `host.py`'yi 0755, host manifest'ini 0644 yapar ve bunlardan biri
 ya da `NativeMessagingHosts` dizini grup/herkes tarafından yazılabilirse kurmayı reddeder. Mod bitlerine ek olarak macOS'ta
-geçerli kullanıcı dışındaki birine yazma türü bir hak veren `allow` ACL girdisi de reddedilir (`deny` girdileri serbest).
-Host manifest yolu symlink ise yazılmaz.
+geçerli kullanıcı dışındaki birine yazma türü bir hak veren `allow` ACL girdisi ve sahibi geçerli kullanıcı olmayan yol
+da reddedilir (`deny` girdileri serbest). Host manifest yolu symlink ise yazılmaz; yeni oluşturulan `NativeMessagingHosts`
+dizini umask'tan bağımsız 0755 olur.
 
 ## 9. Operations
 
@@ -241,7 +242,7 @@ Host manifest yolu symlink ise yazılmaz.
 - **Kaldırma:** `tools/updater/install.sh --uninstall [--root] [--profile]` host manifest'ini ve `updater/` dizinini
   güncelleme kilidi altında siler (popup güncellemesi sürüyorsa `busy` ile reddeder); `extension/` dizinine ve eklenti
   verisine dokunmaz. Yalnız kendi yazdığı dizini siler: `config.json` bu kökü gösteriyorsa ya da dizinde yalnız `.lock`
-  kalmışsa (erken başarısız olmuş ilk kurulum). Boş `--root`, `--profile` ve `--from` reddedilir.
+  kalmışsa (erken başarısız olmuş ilk kurulum); `updater` symlink ise reddeder. Boş `--root`, `--profile` ve `--from` reddedilir.
 - **Geri alma (sürüm):** `previous/` → `current/` elle rename + `chrome://extensions` yenile (README'de tek satır).
 - **İzleme:** log dosyası; popup hata metni.
 
