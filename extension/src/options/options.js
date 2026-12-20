@@ -446,7 +446,7 @@ function collectSettings(base) {
   settings.themeMode = getStoredTheme();
   if ($("ytPalette-selected")) {
     const v = $("ytPalette-selected").value;
-    settings.ytPalette = (v in PRESETS || v === "custom") ? v : "system";
+    settings.ytPalette = (Object.hasOwn(PRESETS, v) || v === "custom") ? v : "system";
   }
   if ($("ytAccent")) {
     const v = $("ytAccent").value;
@@ -1661,7 +1661,7 @@ function loadThemeTab(settings) {
   }
 
   const palette = settings.ytPalette || "system";
-  selectPalette(palette in PRESETS || palette === "custom" ? palette : "system");
+  selectPalette(Object.hasOwn(PRESETS, palette) || palette === "custom" ? palette : "system");
 
   if ($("ytAccent")) {
     $("ytAccent").value = ACCENT_NAMES.includes(settings.ytAccent) ? settings.ytAccent : "default";
