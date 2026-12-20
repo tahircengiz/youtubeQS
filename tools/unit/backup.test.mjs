@@ -216,6 +216,11 @@ describe("restoreReports", () => {
     ];
     assert.deepEqual(restoreReports({ v: 1, items }, NOW).items.map((r) => r.videoId), ["ccccccccccc"]);
   });
+  test("expanded-year stamps (+YYYYYY) are compared by time, not as text", () => {
+    const far = new Date(Date.UTC(10000, 0, 1)).toISOString();
+    const items = [report("aaaaaaaaaaa", far, far), report("bbbbbbbbbbb", "2026-12-10T10:00:00.000Z")];
+    assert.deepEqual(restoreReports({ v: 1, items }, NOW).items.map((r) => r.videoId), ["bbbbbbbbbbb"]);
+  });
   test("parseBackup counts date-dropped reports", () => {
     const b = exported();
     b.scoreReports = { v: 1, items: [...REPORTS.items, report("ccccccccccc", "2030-01-01T00:00:00.000Z")] };

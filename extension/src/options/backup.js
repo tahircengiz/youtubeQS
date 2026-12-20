@@ -57,12 +57,14 @@ function isIsoStamp(s) {
 // createdAt from `now`, so it gets the item's own createdAt). `now` is the import time.
 export function restoreReports(raw, now = new Date()) {
   if (!isPlainObject(raw) || !Array.isArray(raw.items)) return null;
-  const latest = new Date(now.getTime() + MAX_FUTURE_MS).toISOString();
+  const latest = now.getTime() + MAX_FUTURE_MS;
   const restored = [];
   for (const item of raw.items) {
     if (!isPlainObject(item) || !isIsoStamp(item.createdAt) || !isIsoStamp(item.updatedAt)) continue;
-    // Same-format ISO stamps compare as strings.
-    if (item.updatedAt < item.createdAt || item.updatedAt > latest) continue;
+    // Compare as times: toISOString writes years past 9999 as "+YYYYYY", which sorts wrong as text.
+    const created = Date.parse(item.createdAt);
+    const updated = Date.parse(item.updatedAt);
+    if (updated < created || updated > latest) continue;
     const r = sanitizeReport({
       videoId: item.videoId,
       direction: item.direction,
