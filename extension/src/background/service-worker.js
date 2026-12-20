@@ -14,9 +14,20 @@ import {
 } from "./cache.js";
 import { getQuota } from "./quota-tracker.js";
 import { recordTimeSaved, getTimeSaved } from "./time-saved.js";
-import { saveReport, deleteReport } from "./score-reports-store.js";
+import { saveReport, deleteReport, getReport } from "./score-reports-store.js";
 import { computeScore, tierFor, parseDurationSeconds } from "./score-calculator.js";
 import { NATIVE_HOST, isTrustedSender, runCheck, runInstall } from "../shared/updater.js";
+
+// Content scripts reach storage.local only through this SW (a compromised renderer of a
+// youtube.com tab must not write the update state or the reports). Runs on every SW start;
+// the onStartup listener makes Chrome start the SW (and so this) right at browser start.
+function restrictLocalStorage() {
+  if (typeof chrome.storage.local.setAccessLevel !== "function") return;
+  chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" })
+    .catch((err) => console.error("[yqs] storage.local access level", err));
+}
+restrictLocalStorage();
+chrome.runtime.onStartup.addListener(restrictLocalStorage);
 
 chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === "install") {
@@ -150,6 +161,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       getTimeSaved()
         .then((stats) => sendResponse({ ok: true, stats }))
         .catch((err) => sendResponse({ ok: false, error: err.message }));
+      return true;
+
+    case MESSAGES.SCORE_REPORT_GET:
+      if (sender?.id !== chrome.runtime.id) {
+        sendResponse({ ok: false, error: "INVALID_REPORT" });
+        return false;
+      }
+      getReport(message.videoId).then((report) => sendResponse({ ok: true, report }));
       return true;
 
     case MESSAGES.SCORE_REPORT_SAVE:

@@ -36,6 +36,17 @@ export function saveReport(input, { now = new Date(), extVersion } = {}) {
   }).catch(() => ({ ok: false, error: "STORAGE_FAILED" }));
 }
 
+// The watch panel's read: storage.local is closed to content scripts (TRUSTED_CONTEXTS),
+// so they ask the SW. Any failure reads as "not marked".
+export async function getReport(videoId) {
+  if (typeof videoId !== "string" || !VIDEO_ID_RE.test(videoId)) return null;
+  try {
+    return (await readItems()).find((r) => r && r.videoId === videoId) || null;
+  } catch {
+    return null;
+  }
+}
+
 export function deleteReport(videoId) {
   if (typeof videoId !== "string" || !VIDEO_ID_RE.test(videoId)) {
     return Promise.resolve({ ok: false, error: "INVALID_REPORT" });

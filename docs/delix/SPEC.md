@@ -205,7 +205,10 @@ Design system: popup'ın mevcut CSS değişkenleri (`extension/src/popup/popup.h
 **Saldırgan / yüzey:**
 1. Kötü niyetli web sayfası / ele geçirilmiş youtube.com renderer'ı → content script `connectNative` çağıramaz; SW'ye
    `UPDATE_*` mesajı atabilir, bu yüzden SW gönderen kuralını uygular (yalnız eklenti sayfaları, §6, K57).
-   `allowed_origins` yalnız yeni ID (K44).
+   `allowed_origins` yalnız yeni ID (K44). SW her başlangıçta (ve `runtime.onStartup`'ta) `storage.local`'ı
+   `TRUSTED_CONTEXTS` yapar: content script `yqs_update_check`'e ya da itirazlara yazamaz, watch paneli kaydı SW'den
+   `SCORE_REPORT_GET` ile okur. Kısıt SW uykuya geçince sürer (Chrome 159'da ölçüldü); tarayıcı yeniden başlarken SW
+   çalışana kadar geçen kısa pencere doğrulanmadı.
 2. Ele geçirilmiş eklenti sayfası (XSS) → host parametre almaz (`cmd` dışında alan yok sayılır); yapabileceği en kötü şey
    sabit depodaki son release'i kurmaktır.
 3. GitHub hesabı/release ele geçirilmesi → kötü zip kurulabilir (tedarik zinciri). Önlem: yalnız sahibin release'i,
