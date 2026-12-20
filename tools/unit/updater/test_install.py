@@ -6,6 +6,7 @@ import json
 import os
 import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -214,6 +215,79 @@ class InstallTests(unittest.TestCase):
         self.assertIn("version_mismatch", r.stderr)
         self.assertFalse((self.root / "extension" / "current").exists())
 
+
+    # --- low-priority leftovers (STATUS "Açık iş": install.sh kalanlar) ---
+
+    def test_uninstall_busy_when_update_holds_lock(self):
+        self.assertEqual(self.install_from(self.src).returncode, 0)
+        fd = os.open(str(self.root / "updater" / ".lock"), os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            r = self.run_install("--uninstall", "--root", str(self.root), "--profile", str(self.profile))
+        finally:
+            os.close(fd)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("busy", r.stderr)
+        self.assertTrue((self.root / "updater" / "host.py").is_file())
+        self.assertTrue(self.nmh.is_file())
+
+    def test_uninstall_removes_lock_only_leftover(self):
+        leftover = self.root / "updater"
+        leftover.mkdir(parents=True)
+        (leftover / ".lock").write_text("")
+        r = self.run_install("--uninstall", "--root", str(self.root), "--profile", str(self.profile))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse(leftover.exists())
+        # anything else next to the lock is still someone else's directory
+        leftover.mkdir()
+        (leftover / ".lock").write_text("")
+        (leftover / "notes.txt").write_text("keep me")
+        r = self.run_install("--uninstall", "--root", str(self.root), "--profile", str(self.profile))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertTrue((leftover / "notes.txt").is_file())
+
+    def test_rejects_empty_from(self):
+        r = self.run_install("--from", "", "--root", str(self.root), "--profile", str(self.profile))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertFalse(self.root.exists())
+
+    def test_refuses_writable_native_messaging_dir(self):
+        nmh_dir = self.nmh.parent
+        nmh_dir.mkdir(parents=True)
+        os.chmod(nmh_dir, 0o777)
+        r = self.install_from(self.src)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("NativeMessagingHosts", r.stderr)
+        self.assertFalse(self.nmh.exists())
+
+    def test_refuses_symlinked_host_manifest(self):
+        target = Path(self.tmp.name) / "elsewhere.json"
+        target.write_text("{}")
+        self.nmh.parent.mkdir(parents=True)
+        os.symlink(str(target), str(self.nmh))
+        r = self.install_from(self.src)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("symlink", r.stderr)
+        self.assertEqual(target.read_text(), "{}")
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS ACLs")
+    def test_refuses_acl_that_lets_others_write(self):
+        self.root.mkdir(parents=True)
+        os.chmod(self.root, 0o700)
+        try:
+            subprocess.run(["chmod", "+a", "everyone allow add_file", str(self.root)], check=True)
+            r = self.install_from(self.src)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("writable by group or others", r.stderr)
+            self.assertFalse((self.root / "extension" / "current").exists())
+            # a deny entry (like ~/Library's "everyone deny delete") is fine
+            subprocess.run(["chmod", "-N", str(self.root)], check=True)
+            subprocess.run(["chmod", "+a", "everyone deny delete", str(self.root)], check=True)
+            r = self.install_from(self.src)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        finally:
+            # tearDown removes the temp dir; a deny-delete entry would block that
+            subprocess.run(["chmod", "-N", str(self.root)], check=True)
 
 if __name__ == "__main__":
     unittest.main()
