@@ -103,9 +103,9 @@ writable_by_others() {
     [ -n "$(ls -lde "$1" | awk -v me="user:$(id -un)" -v rights="$ACL_WRITE_RIGHTS" '
       BEGIN { n = split(rights, r, " "); for (i = 1; i <= n; i++) w[r[i]] = 1 }
       NR > 1 {
-        for (i = 3; i <= NF; i++) if ($i == "allow") break
-        if (i >= NF || $2 == me) next
-        k = split($(i + 1), got, ",")
+        # "N: principal [inherited] allow|deny rights": the rights are always the last field
+        if (NF < 4 || $(NF - 1) != "allow" || $2 == me) next
+        k = split($NF, got, ",")
         for (j = 1; j <= k; j++) if (got[j] in w) { print; break }
       }')" ] && return 0
   fi
